@@ -448,6 +448,15 @@ tr:hover td{background:var(--surface-2);}
 .age-bar.old span{background:var(--danger)}
 @media (max-width:640px){ .grid.age-grid{grid-template-columns:repeat(2,minmax(0,1fr))} }
 .cs-sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+/* م281: مركز المورد */
+.sv-age{display:flex;height:8px;border-radius:4px;overflow:hidden;background:var(--surface-2);margin-top:8px}
+.sv-age span{display:block;height:100%}
+.sv-legend{font-size:11.5px;color:var(--muted);margin-top:5px;display:flex;gap:10px;flex-wrap:wrap}
+.sv-chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:8px}
+tr.ss-day td{border-top:2px solid var(--surface-3)}
+tr.ss-tot td{font-weight:800;background:var(--surface-2);border-top:2px solid var(--border)}
+.ss-sub{font-size:12px;line-height:1.9;margin-top:6px}
+.ss-sub b{font-weight:800}
 /* م276: تنبيه «محتاج تراجع» · كارت «النهارده» · جدول مقارنة البنود · المراجعة */
 .anom-box{border:1px solid var(--danger);border-radius:12px;padding:10px 12px;margin-bottom:14px;background:var(--surface)}
 .anom-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;color:var(--danger);margin-bottom:6px}
@@ -1601,6 +1610,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
   const protectedJobs = [], invToMerge = new Map();
   const rescued = [], blocked = [];
   const custKept = [], custAlert = [];   /* م263: العهد */
+  const invKept283 = [];   /* م283 */
   ups.forEach(u=>{
     const rem = remote.get(u.id);
     if(!u.data) return;
@@ -1609,6 +1619,14 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
     let base = null;
     try{ const s0 = shadow.get(u.id); if(s0) base = JSON.parse(s0); }catch(e){}
     const remRm = (rem._rm && typeof rem._rm === 'object') ? rem._rm : {};
+    /* م283 (مراجعة): فاتورة اتلغت على السيرفر (وتحصيلها اتعكس) ونسخة قديمة هنا لسه «سارية» ⇒ الإلغاء يفضل — مايرجعش «سارية» ويمسح العكس */
+    if(key === 'invoices' && rem.cancelled && !u.data.cancelled){
+      ['cancelled', 'cancelledAt', 'cancelReason', 'payReversal'].forEach(k=>{ if(rem[k] !== undefined) u.data[k] = JSON.parse(JSON.stringify(rem[k])); });
+      const hk = h=>JSON.stringify([h && h.at, h && h.action]), seenH = new Set((rem.history || []).map(hk));
+      u.data.history = (rem.history || []).concat((u.data.history || []).filter(h=>!seenH.has(hk(h))));
+      invKept283.push({ x:u.data, revived:true });
+      changed = true;
+    }
     const invJ = invByJob && invByJob.get(u.id);
     const pre260 = invJ ? JSON.parse(JSON.stringify(u.data)) : null;   /* م260: نسخة الجهاز قبل الدمج العادي — عشان نعرف الموظف عدّل ولا النسخة بس قديمة */
     fields.forEach(f=>{
@@ -1710,6 +1728,11 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
       if(pr.changed){ changed = true; protectedJobs.push({ id:u.id, jobNo:u.data.jobNo, invNo:invJ.invNo, pr }); }
       if(!DB.invoices.some(i=>i.id === invJ.id)) invToMerge.set(invJ.id, invJ);   // الجهاز مايعرفش الفاتورة دي
     }
+    /* م283 (مراجعة): الفاتورة اتلغت هنا (أوفلاين / بعد انقطاع) وجهاز تاني حصّل عليها وهي لسه سارية على السيرفر ⇒ نفس التنبيه المالي */
+    if(key === 'invoices' && u.data.cancelled && !invKept283.some(k=>k.x === u.data)){
+      const baseIds = new Set(((base && base.payments) || []).map(x=>x && x.id).filter(Boolean));
+      if((u.data.payments || []).some(x=>x && x.id && !x.reversed && !x.depositId && (Number(x.amount) || 0) > 0.005 && !baseIds.has(x.id))) invKept283.push({ x:u.data, revived:false });
+    }
     if(changed && nextShadow) nextShadow.set(u.id, JSON.stringify(u.data));
   });
   /* الجهاز القديم يتعرّف على الفاتورة (الأمر عنده «تم التسليم» بس من غير فاتورة فكان لسه ظاهر مفتوح) — نفس مسار المزامنة اللحظية، ومن غير ما نكتب فوق تعديل لسه ماوصلش */
@@ -1722,6 +1745,21 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
     protectedJobs.forEach(_protQueue260);   // الإشعار والسجل بعد نجاح الرفع (في _persistKey)
     setTimeout(()=>{ try{
       lost.forEach(p=>toast('أمر #'+p.jobNo+' اتفوتر من جهاز تاني — '+(p.pr.lostItems ? 'التعديلات على بنوده ماتحفظتش' : 'تعديلاتك عليه ماتحفظتش'), true));
+      refreshContent();
+    }catch(e){} }, 0);
+  }
+  if(invKept283.length){
+    setTimeout(()=>{ try{
+      invKept283.forEach(({ x, revived })=>{
+        const extra = (x.payments || []).filter(p=>p && !p.reversed && !p.depositId && (Number(p.amount) || 0) > 0.005);
+        const amt = _r2_207(extra.reduce((t, p)=>t + (Number(p.amount) || 0), 0));
+        if(!revived && !(amt > 0.005)) return;
+        const txt = (revived ? '🛡️ جهاز بنسخة قديمة حاول يرجّع فاتورة #' + x.invNo + ' «سارية» بعد ما اتلغت — الإلغاء فضل' : '⚠️ فاتورة #' + x.invNo + ' اتلغت')
+          + (amt > 0.005 ? ' · ⚠️ اتسجّل عليها تحصيل ' + money(amt) + ' من جهاز تاني بعد الإلغاء — راجعه (يترد للعميل أو يتحصّل على الفاتورة الجديدة)' : '');
+        if(DB.notifications.some(n=>n.type === 'concurrent_merge' && n.refId === x.id && n.action === txt)) return;
+        logAction(txt);
+        notify('concurrent_merge', txt, { category:'financial', refType:'invoice', refId:x.id, refNo:x.invNo, priority:'high', system:true });
+      });
       refreshContent();
     }catch(e){} }, 0);
   }
@@ -2080,7 +2118,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v299';
+const APP_VERSION = 'v303';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2549,6 +2587,29 @@ async function reserveNoRaw(counter, floor){
   }
   try{ notify('dup_number', '⚠️ تعذر حجز رقم «'+counter+'» من القاعدة (النت) — اتستخدم الترقيم المحلي مؤقتاً، راجع التكرار', { category:'system', system:true }); }catch(e){}
   return null;
+}
+/* ============ م280: رقم المصروف — من العدّاد المركزي (زي الفواتير وأوامر الشغل · م164) ============
+   حادثتين: (1) جهازين (الموارد البشرية والحسابات) سجّلوا في نفس الدقيقة ⇐ نفس الرقم (#0368 · #0536 …)
+   (2) مصروف #0972 اتمسح ⇐ اللي بعده أخد #0972 تاني (والخزنة فيها «رجوع مصروف #0972»).
+   دلوقتي: الرقم بيتحجز من القاعدة — مابيتكررش بين الأجهزة ومابيرجعش لرقم اتمسح (أرقام المحذوف محسوبة من سطر «↩ رجوع مصروف»).
+   النت واقع ⇐ نفس الحساب محلي (أكبر من أي رقم اتستخدم حتى المحذوف) + إشعار «تعذر حجز رقم».
+   ⚠️ مراجعة م280: الحجز (await) لازم يبقى **قبل** فحص السيرفر وقبل أي تعديل في الذاكرة — زي الفواتير (م164).
+   حجز بعد التعديل = تحديث لحظي من جهاز تاني ممكن يمسح التعديل والفلوس تخرج (سلفة ماتتحسبش · عربون يترد مرتين). */
+function expNoFloorList(){ return DB.expenses.concat((DB.finMoves || []).filter(m=>m.kind === 'reversal' && m.expNo)); }
+function nextExpNo(){ return nextNo(expNoFloorList(), 'expNo'); }
+async function reserveExpNo(){ return reserveNo('expNo', expNoFloorList(), 'expNo'); }
+/* أكتر من رقم مرة واحدة (تسوية العهدة · المرتبات) — كل رقم بيحسب اللي اتحجز قبله، فحتى الترقيم المحلي (النت واقع) مابيكررش */
+async function reserveExpNos(n){
+  const out = [];
+  let local = false;   /* أول ما الحجز يقع (النت) ⇐ باقي المجموعة محلي علطول — من غير ما نستنى 3 محاولات لكل رقم ولا إشعار لكل رقم */
+  for(let i = 0; i < n; i++){
+    let mx = 0;
+    expNoFloorList().concat(out.map(x=>({ expNo:x }))).forEach(x=>{ const v = parseInt(x.expNo, 10); if(!isNaN(v) && v > mx) mx = v; });
+    const got = local ? null : await reserveNoRaw('expNo', mx);
+    if(got == null) local = true;
+    out.push(String(got || (mx + 1)).padStart(4, '0'));
+  }
+  return out;
 }
 async function reserveNo(counter, list, field){
   let mx = 0;
@@ -9551,13 +9612,19 @@ async function saveDepositRefund(jobId){
   /* م260: العربون ممكن يكون اتطبق على فاتورة من جهاز تاني وجهازنا لسه شايفه «مفتوح» — الاسترداد كان هيصرف فلوسه تاني. السيرفر الأول وقبل أي أثر. */
   { const depPre260 = jobOpenDeposit(job);   // بنرفض بس لو الفاتورة الشغالة طبّقت العربون ده فعلاً (دفعة بـdepositId) — عربون مفتوح فعلاً بيتسترد عادي
     if(depPre260 && await jobInvoicedGuard260(job, 'مفيش استرداد عربون عليه — العربون اتطبق على الفاتورة', inv=>(inv.payments || []).some(p=>p.depositId === depPre260.id))) return; }
-  const dep = jobOpenDeposit(job);
+  let dep = jobOpenDeposit(job);
   if(!dep){ toast('مفيش عربون مفتوح على الأمر ده', true); return; }
   const accId = (document.getElementById('depRefAcc')||{}).value;
   const reason = ((document.getElementById('depRefReason')||{}).value||'').trim();
   const acc = DB.finAccounts.find(a=>a.id===accId);
   if(!acc){ toast('اختار حساب الصرف', true); return; }
   if(!reason){ toast('اكتب سبب الاسترداد — إلزامي', true); return; }
+  /* م280: حجز رقم المصروف بعد التحقق ⇐ وبعده فحص السيرفر تاني — مفيش await بين آخر قراية للسيرفر والتعديلات */
+  const depId280 = dep.id;
+  const expNo280 = await reserveExpNo();
+  if(await jobInvoicedGuard260(job, 'مفيش استرداد عربون عليه — العربون اتطبق على الفاتورة', inv=>(inv.payments || []).some(p=>p.depositId === depId280))) return;
+  dep = jobOpenDeposit(job);
+  if(!dep || dep.id !== depId280){ toast('العربون ده اتغيّر من جهاز تاني — افتح الأمر تاني', true); refreshContent(); return; }
   const cust = DB.customers.find(c=>c.id===job.customerId)||{};
   const stamp = new Date().toISOString();
   dep.status = 'refunded';
@@ -9565,7 +9632,7 @@ async function saveDepositRefund(jobId){
   const rfm = addFinMove(acc.id, 'out', dep.amount, 'cust_deposit_refund',
     'استرداد عربون أمر شغل #'+job.jobNo+' — '+(cust.name||'')+' (إيصال #'+dep.depNo+')');
   /* م125: صف مقفول في السجل المالي الموحد */
-  DB.expenses.push({ id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'deposit_refund',
+  DB.expenses.push({ id:uid('exp'), expNo:expNo280, txnType:'deposit_refund',
     category:'استرداد عربون', description:'استرداد عربون أمر شغل #'+job.jobNo+' — '+(cust.name||'')+' — السبب: '+reason,
     amount:dep.amount, date:stamp, payAccount:acc.name, accountId:acc.id,
     customerId:job.customerId, jobId:job.id, jobNo:job.jobNo, depositId:dep.id, finMoveId:rfm.id,
@@ -10177,11 +10244,17 @@ function activeSuppliers(){ return DB.suppliers.filter(s=>!s.archived); }
 /* ⚠️ م92: نفس قاعدة الحسابات — قائمة مورّدين **لسجل موجود** لازم تفضل عارضة
    المورد المؤرشف طالما هو المربوط بالسجل. من غير كده المتصفح بيختار أول
    خيار تلقائياً، فالحفظ يغيّر المورد أو يشيله من غير ما حد يقصد. */
+/* م282 (طلب سيف: «الموردين كتروا»): كل خانة «المورد» بقت بحث ذكي — بالاسم أو بجزء من التليفون */
+const SUP_SS282 = 'data-ss data-ss-ph="🔎 اكتب جزء من اسم المورد أو تليفونه…" data-ss-empty="مفيش مورد بالاسم ده"';
+function supOpt282(s, selectedId){
+  return `<option value="${escAttr(s.id)}" data-k="${escAttr([s.phone, s.phone2].filter(Boolean).map(x=>{ const dg = String(x).replace(/\D/g, ''); return dg && dg !== String(x) ? x + ' ' + dg : x; }).join(' '))}"${selectedId && s.id === selectedId ? ' selected' : ''}>${escNote(s.name)}${s.archived ? ' (مؤرشف)' : ''}</option>`;
+}
+function supOptsSorted282(selectedId){ return [...DB.suppliers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(s=>supOpt282(s, selectedId)).join(''); }
 function supplierOptions(selectedId){
   const list = activeSuppliers();
   const sel = selectedId && DB.suppliers.find(s=>s.id===selectedId);
   if(sel && sel.archived) list.unshift(sel);
-  return list.map(s=>`<option value="${s.id}" ${s.id===selectedId?'selected':''}>${s.name}${s.archived?' (مؤرشف)':''}</option>`).join('');
+  return list.map(s=>supOpt282(s, selectedId)).join('');
 }
 let invShowArchived = false;
 function toggleInvArchived(){ invShowArchived = !invShowArchived; refreshContent(); }
@@ -11339,11 +11412,11 @@ async function saveNewPart(){
 function openStockInModal(partId){
   const p = DB.inventory.find(x=>x.id===partId);
   if(p && p.archived){ toast('الصنف مؤرشف — استرجعه الأول من الأرشيف قبل التوريد', true); return; }
-  const supplierOpts = activeSuppliers().map(s=>`<option value="${s.id}">${s.name}</option>`).join('');
+  const supplierOpts = activeSuppliers().map(s=>supOpt282(s)).join('');
   openModal(`
     <h3>توريد مخزون — ${p.name}</h3>
     <div class="form-row"><label class="f-label">المورد</label>
-      <select class="f" id="inSupplier">
+      <select class="f" id="inSupplier" ${SUP_SS282} data-ss-blank>
         <option value="">بدون مورد (توريد نقدي فوري)</option>
         ${supplierOpts}
       </select>
@@ -11593,7 +11666,7 @@ function renderStockMoves(){
     <div class="grid g2">
       <div class="form-row"><label class="f-label">اسم القطعة</label><input class="f" id="exName" placeholder="مثال: طرمبة بنزين" autocomplete="off"></div>
       <div class="form-row"><label class="f-label">المورد</label>
-        <select class="f" id="exSupplier"><option value="">— بدون (شراء نقدي مباشر) —</option>${activeSuppliers().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+        <select class="f" id="exSupplier" ${SUP_SS282} data-ss-blank><option value="">— بدون (شراء نقدي مباشر) —</option>${activeSuppliers().map(s=>supOpt282(s)).join('')}</select>
       </div>
     </div>
     <div class="grid g4">
@@ -11669,9 +11742,9 @@ function renderStockMoves(){
         </select>
       </div>
       <div class="form-row"><label class="f-label">المورد</label>
-        <select class="f" onchange="mvFilters.supplierId=this.value;refreshMvTable()">
+        <select class="f" onchange="mvFilters.supplierId=this.value;refreshMvTable()" ${SUP_SS282} data-ss-blank>
           <option value="">الكل</option>
-          ${DB.suppliers.map(s=>`<option value="${s.id}" ${mvFilters.supplierId===s.id?'selected':''}>${s.name}</option>`).join('')}
+          ${DB.suppliers.map(s=>supOpt282(s, mvFilters.supplierId)).join('')}
         </select>
       </div>
     </div>
@@ -12609,7 +12682,7 @@ function openPurchaseView(purchaseId){
     <tbody>${(pu.items||[]).map(it=>{
       const ip = it.partId?DB.inventory.find(x=>x.id===it.partId):null;
       const nm = ip ? `<a onclick="openItemCard('${ip.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${it.name}</a>` : it.name;
-      return `<tr><td>${nm}${it.forJobNo?` <span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${it.forJobNo}</span>`:''}</td><td>${it.qty}</td><td>${money(it.unitCost)}</td><td>${money(it.qty*it.unitCost)}</td></tr>`;
+      return `<tr><td>${nm}${it.forJobNo?` <span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${it.forJobNo}</span>`:''}${purItemRetTag280(pu, it)}</td><td>${it.qty}</td><td>${money(it.unitCost)}</td><td>${money(it.qty*it.unitCost)}</td></tr>`;
     }).join('')}</tbody></table>
     <div class="grid g3" style="margin-bottom:12px">
       ${stat(money(pu.total),'إجمالي الفاتورة')}
@@ -15161,9 +15234,9 @@ function itemCardHTML(partId){
       <option value="return">مرتجع مورد</option>
       <option value="adjustment">تسوية</option>
     </select>
-    <select class="f" onchange="icFilters.supplierId=this.value; refreshItemLedger('${partId}')">
+    <select class="f" onchange="icFilters.supplierId=this.value; refreshItemLedger('${partId}')" ${SUP_SS282} data-ss-blank>
       <option value="">كل الموردين</option>
-      ${DB.suppliers.map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}
+      ${DB.suppliers.map(s=>supOpt282(s, icFilters.supplierId)).join('')}
     </select>
   </div>
   <input class="f" placeholder="رقم أمر شغل معين" style="margin-bottom:14px" oninput="icFilters.jobNo=this.value; refreshItemLedger('${partId}')">
@@ -15271,7 +15344,7 @@ function openExtItemModal(jobId, kind){
       :'شغل اتنفذ خارج المركز عند طرف تالت (خراطة، سمكرة، دهان، برمجة...).'}</div>
     <div class="form-row"><label class="f-label">${isPart?'اسم القطعة':'اسم الخدمة الخارجية'}</label><input class="f" id="extName" placeholder="${isPart?'مثال: طرمبة بنزين':'مثال: خراطة ديسكات'}"></div>
     <div class="form-row"><label class="f-label">${isPart?'المورد':'الجهة المنفذة / المورد'}</label>
-      <select class="f" id="extSupplier"><option value="">— بدون (شراء نقدي مباشر) —</option>${activeSuppliers().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+      <select class="f" id="extSupplier" ${SUP_SS282} data-ss-blank><option value="">— بدون (شراء نقدي مباشر) —</option>${activeSuppliers().map(s=>supOpt282(s)).join('')}</select>
     </div>
     <div class="grid g2">
       ${isPart?`<div class="form-row"><label class="f-label">الكمية</label><input class="f" id="extQty" type="number" min="1" value="1"></div>`:'<input type="hidden" id="extQty" value="1">'}
@@ -15765,6 +15838,9 @@ async function saveInternalUse(){
   const note = ((document.getElementById('iuNote')||{}).value||'').trim();
   if(qty<=0){ toast('اكتب كمية صحيحة', true); return; }
   if(qty>p.qty){ toast('الكمية أكبر من المتاح في المخزون ('+p.qty+')', true); return; }
+  const expNo280 = await reserveExpNo();   /* م280: قبل أي تعديل */
+  if(DB.inventory.find(x=>x.id===partId) !== p){ toast('الصنف ده اتعدّل من جهاز تاني — جرّب تاني', true); return; }
+  if(qty>p.qty){ toast('الكمية أكبر من المتاح في المخزون ('+p.qty+')', true); return; }   /* بعد الانتظار: المخزون ممكن اتغيّر من جهاز تاني */
   const cost = p.costPrice||0;
   const total = Math.round(qty*cost*100)/100;
   p.qty -= qty;
@@ -15773,7 +15849,7 @@ async function saveInternalUse(){
     note:'استهلاك داخلي — '+target+(note?' — '+note:'')};
   pushStockMove(mv);
   /* صف مصروف تشغيلي غير نقدي في السجل المالي الموحد — مربوط بالحركة */
-  DB.expenses.push({ id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'internal_use',
+  DB.expenses.push({ id:uid('exp'), expNo:expNo280, txnType:'internal_use',
     category:'استهلاك داخلي', description:'استهلاك داخلي: '+qty+' × '+p.name+' — '+target+(note?' — '+note:''),
     amount: total, date:new Date().toISOString(), payAccount:'غير نقدي — من المخزون',
     partId, moveId:mv.id, recordedBy:actorName(), system:true });
@@ -15827,7 +15903,7 @@ function openScrapModal(){
         <div class="form-row"><label class="f-label">الفني المتسبب (اختياري)</label>
           <select class="f" id="scTech">${techOptionsHTML()}</select></div>
         <div class="form-row"><label class="f-label">المورد (اختياري)</label>
-          <select class="f" id="scSupplier"><option value="">— بدون —</option>${activeSuppliers().map(s=>`<option value="${s.id}">${s.name}</option>`).join('')}</select>
+          <select class="f" id="scSupplier" ${SUP_SS282} data-ss-blank><option value="">— بدون —</option>${activeSuppliers().map(s=>supOpt282(s)).join('')}</select>
         </div>
       </div>
       <div class="form-row"><label class="f-label">ملاحظات داخلية (اختياري)</label><input class="f" id="scNote"></div>
@@ -16183,7 +16259,7 @@ function purApplyPayEffect(p, accountId){
       const fm = addFinMove(acc.id, 'out', remaining, 'supplier', 'دفع فاتورة شراء #'+p.purchaseNo+' — '+supName(p.supplierId), { refPurchase:p.id });
       pay.finMoveId = fm.id;
       /* م125: صف تلقائي مقفول في السجل المالي الموحد — مربوط بالفاتورة والدفعة والحركة */
-      const payRow = { id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'purchase_payment',
+      const payRow = { id:uid('exp'), expNo:nextExpNo(), txnType:'purchase_payment',
         category:'سداد فاتورة مورد', description:'سداد فاتورة شراء #'+p.purchaseNo+' — '+supName(p.supplierId),
         amount: remaining, date:new Date().toISOString(), payAccount:acc.name, accountId:acc.id,
         supplierId:p.supplierId, purchaseId:p.id, purchaseNo:p.purchaseNo,
@@ -16307,27 +16383,72 @@ function supAvgPaymentDays(supplierId){
   return Math.round(days.reduce((s,d)=>s+d,0)/days.length);
 }
 /* كشف حساب موحّد بالترتيب الزمني: افتتاحي + فواتير + مدفوعات + مرتجعات + خصومات + تسويات */
+/* ============ م281: تفاصيل سداد الفاتورة — منين · مين · إمتى (زي السداد العام) ============
+   الجديد متسجل على الدفعة نفسها · القديم بنجيبه من سطر المصروف المربوط بالفاتورة (أو حركة الخزنة) — عرض بس */
+/* فهارس بتتبني مرة واحدة للصفحة/الكشف (مراجعة م281: كان بيلف على كل المصروفات لكل دفعة ولكل فاتورة ⇒ بطء مع مورد كبير) */
+function supCtx281(supplierId){
+  const byPay = new Map(), byPur = new Map(), rets = new Map();
+  DB.expenses.forEach(e=>{
+    if(!e || e.supplierId !== supplierId) return;
+    if(e.payId) byPay.set(e.payId, e);
+    new Set([e.purchaseId].concat(e.purchaseIds || [])).forEach(id=>{ if(id){ if(!byPur.has(id)) byPur.set(id, []); byPur.get(id).push(e); } });
+  });
+  DB.supplierReturns.forEach(r=>{ if(r && r.invoiceId){ if(!rets.has(r.invoiceId)) rets.set(r.invoiceId, []); rets.get(r.invoiceId).push(r); } });
+  let fm = null, fifo = null;
+  return { byPay, byPur, rets,
+    fm:id=>{ if(!fm){ fm = new Map(); DB.finMoves.forEach(m=>fm.set(m.id, m)); } return fm.get(id); },
+    /* الباقي على الفاتورة بعد توزيع السداد العام على الأقدم الأول (نفس «أعمار المديونية» و«متأخر») */
+    fifoOf:pid=>{ if(!fifo){ fifo = new Map(); supAging(supplierId).items.forEach(x=>{ if(x.pid) fifo.set(x.pid, x.amt); }); } return fifo.get(pid) || 0; } };
+}
+function supPayInfo281(p, pay, ctx){
+  const i = { method:'', by:pay.by || '', voucherNo:pay.voucherNo || '', notes:pay.notes || '' };
+  /* اسم الحساب الحالي الأول (لو الخزنة اتغيّر اسمها) — وبعدين الاسم اللي اتسجل وقت الدفع */
+  if(pay.fromCustody){ const c = DB.custodies.find(x=>x.id === pay.fromCustody); if(c) i.method = custodyPayLabel(c); }
+  else if(pay.accountId){ const a = DB.finAccounts.find(x=>x.id === pay.accountId); if(a) i.method = a.name; }
+  if(!i.method) i.method = pay.method || '';
+  ctx = ctx || supCtx281(p.supplierId);
+  if(!i.method || !i.by){
+    const t = new Date(pay.date).getTime(), amt = Number(pay.amount) || 0, dt = x=>Math.abs(new Date(x.date).getTime() - t);
+    let e = pay.id ? ctx.byPay.get(pay.id) : null;
+    if(!e){   /* سطر مصروف لنفس الفاتورة خلال 3 دقايق ومش مربوط بدفعة تانية — الأقرب في المبلغ ثم في الوقت */
+      const c = (ctx.byPur.get(p.id) || []).filter(x=>!x.payId && dt(x) < 180000);
+      c.sort((a, b)=>(Math.abs((Number(a.amount) || 0) - amt) - Math.abs((Number(b.amount) || 0) - amt)) || (dt(a) - dt(b)));
+      e = c[0] || null;
+    }
+    if(e){ if(!i.method) i.method = e.payAccount || ''; if(!i.by) i.by = e.recordedBy || e.actor || ''; }
+  }
+  if(!i.by && pay.finMoveId){ const m = ctx.fm(pay.finMoveId); if(m) i.by = m.actor || ''; }
+  return i;
+}
+let _supTF281 = null;   /* مُنسّق واحد بدل ما نبني واحد لكل سطر (كان أبطأ حاجة في الكشف) */
+function supTime281(d){ try{ const x = new Date(d); if(isNaN(x.getTime())) return ''; _supTF281 = _supTF281 || new Intl.DateTimeFormat(NUM_LOCALE, { hour:'2-digit', minute:'2-digit' }); return _noBidi(_supTF281.format(x)); }catch(e){ return ''; } }
+function supPayDesc281(on, i, date){
+  return [on, i.method ? 'من ' + i.method : '', i.voucherNo ? 'سند رقم: ' + i.voucherNo : '', i.notes || '', 'بواسطة ' + (i.by || '—'), supTime281(date)].filter(Boolean).join(' · ');
+}
 function supplierStatement(supplierId){
   const sup = DB.suppliers.find(s=>s.id===supplierId);
   const rows = [];
+  const ctx281 = supCtx281(supplierId);
   const op = supOpeningSigned(sup);
-  if(op !== 0) rows.push({ date: sup.createdAt||'2000-01-01', type:'رصيد افتتاحي', desc: sup.openingType==='debit'?'له عندنا':'علينا له', amount: op });
+  if(op !== 0) rows.push({ date: sup.createdAt||'2000-01-01', type:'رصيد افتتاحي', kind:'open', desc: sup.openingType==='debit'?'له عندنا':'علينا له', amount: op });
   DB.purchases.filter(p=>p.supplierId===supplierId).forEach(p=>{
     /* م162: الكاش المنتظر بيظهر في الكشف للعلم بس — بأثر صفر لحد الاعتماد،
        عشان الكشف يفضل مطابق لرقم المديونية في الملخص مليم بمليم */
     if(purCountsInDebt(p)){
-      rows.push({ date:p.date, type:'فاتورة شراء', desc:'#'+p.purchaseNo, amount:p.total, purchaseId:p.id });   /* م273: البنود تحت الفاتورة */
-      (p.payments||[]).forEach(pay=>rows.push({ date:pay.date, type:'سداد', desc:'على فاتورة #'+p.purchaseNo, amount:-pay.amount }));
+      rows.push({ date:p.date, type:'فاتورة شراء', kind:'inv', desc:'#'+p.purchaseNo, amount:p.total, purchaseId:p.id });   /* م273: البنود تحت الفاتورة */
+      (p.payments||[]).forEach(pay=>rows.push({ date:pay.date, type:'سداد', kind:'pay', payOf:p.id,
+        desc:supPayDesc281('على فاتورة #'+p.purchaseNo, supPayInfo281(p, pay, ctx281), pay.date), amount:-pay.amount }));   /* م281 */
     } else {
-      rows.push({ date:p.date, type:'فاتورة شراء', purchaseId:p.id, desc:'#'+p.purchaseNo+' — ⏳ كاش بانتظار الاعتماد المالي (قيمتها '+money(p.total)+') — غير محسوبة في المديونية', amount:0 });
+      rows.push({ date:p.date, type:'فاتورة شراء', kind:'inv', purchaseId:p.id, desc:'#'+p.purchaseNo+' — ⏳ كاش بانتظار الاعتماد المالي (قيمتها '+money(p.total)+') — غير محسوبة في المديونية', amount:0 });
     }
   });
   DB.supplierReturns.filter(r=>r.supplierId===supplierId).forEach(r=>{
     const src = r.invoiceId ? DB.purchases.find(p=>p.id===r.invoiceId) : null;
     if(src && !purCountsInDebt(src)){
-      rows.push({ date:r.date, type:'مرتجع للمورد', desc:(r.name||'—')+' — ⏳ على فاتورة كاش منتظرة — غير محسوب', amount:0 });
+      rows.push({ date:r.date, type:'مرتجع للمورد', kind:'ret', desc:(r.name||'—')+' — ⏳ على فاتورة كاش منتظرة — غير محسوب', amount:0 });
     } else {
-      rows.push({ date:r.date, type:'مرتجع للمورد', desc:r.name||'—', amount:-(r.total||0) });
+      /* م281: الصنف والكمية ومن أنهي فاتورة والسبب */
+      rows.push({ date:r.date, type:'مرتجع للمورد', kind:'ret', desc:[(r.name||'—')+(r.qty ? ' ×'+r.qty : ''), src ? 'من فاتورة #'+src.purchaseNo : '', r.note||''].filter(Boolean).join(' · '), amount:-(r.total||0) });
     }
   });
   supLedger(sup).forEach(e=>{
@@ -16342,7 +16463,8 @@ function supplierStatement(supplierId){
     if(e.voucherNo) bits.push('سند رقم: '+e.voucherNo);
     if(e.notes)     bits.push(e.notes);
     bits.push('بواسطة '+(e.by||'—'));
-    rows.push({ date:e.date, type: t, desc: bits.filter(Boolean).join(' · '),
+    bits.push(supTime281(e.date));   /* م281: الساعة */
+    rows.push({ date:e.date, type: t, kind: e.kind==='payment' ? 'pay' : (e.kind==='refund' ? 'refund' : 'adj'), desc: bits.filter(Boolean).join(' · '),
       balanceBefore: e.balanceBefore, balanceAfter: e.balanceAfter,
       amount: (e.kind==='discount'||e.kind==='payment') ? -(e.amount||0) : (e.amount||0) });   // الاسترداد والتسوية بيزوّدوا الرصيد نحو الصفر
   });
@@ -16367,7 +16489,7 @@ function supAging(supplierId, asOf){
   if(op > 0.005) items.push({ date:sup.createdAt || '2026-07-20', amt:op, ref:'رصيد افتتاحي' });
   DB.purchases.filter(p=>p.supplierId === supplierId && purCountsInDebt(p)).forEach(p=>{
     const o = purchaseOutstanding(p);
-    if(o > 0.005) items.push({ date:p.date, amt:o, ref:'فاتورة #' + p.purchaseNo });
+    if(o > 0.005) items.push({ date:p.date, amt:o, ref:'فاتورة #' + p.purchaseNo, pid:p.id });
   });
   supLedger(sup).forEach(e=>{
     if((e.kind === 'adjustment' && (+e.amount || 0) > 0) || e.kind === 'refund') items.push({ date:e.date, amt:+e.amount || 0, ref:e.kind === 'refund' ? 'استرداد' : 'تسوية' });
@@ -16594,6 +16716,7 @@ function supRepPeriodLabel(){
 function supRepSet(k, v){ supRepFilter[k]=v; if(k==='preset'&&v!=='custom'){ supRepFilter.from=''; supRepFilter.to=''; } _supRepRerender(); }
 function _supRepRerender(){
   const { kind, supplierId } = _supRepCtx;
+  if(kind==='page'){ supRefresh281(supplierId); return; }   /* م281: صفحة المورد نفسها */
   if(kind==='invoices') openSupInvoicesReport(supplierId, true);
   else if(kind==='statement') openSupStatementReport(supplierId, true);
   else if(kind==='returns') openSupReturnsReport(supplierId, true);
@@ -16607,7 +16730,7 @@ function supRepToggle(id){
 function supRepHeaderHTML(title, sup, printFn){
   return `
   <div class="flex-between" style="gap:10px;flex-wrap:wrap;margin-bottom:8px">
-    <h3 style="margin:0">${title} — ${sup.name}</h3>
+    <h3 style="margin:0">${title} — ${escNote(sup.name)}</h3>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn btn-sm" onclick="${printFn}('${sup.id}')">🖨 طباعة التقرير</button>
       <button class="btn btn-sm" onclick="openSupplierDetail('${sup.id}')">↩️ رجوع لتفاصيل المورد</button>
@@ -16675,7 +16798,7 @@ function printSupInvoicesReport(supplierId){
   const html = `
   <div style="direction:rtl;text-align:right;font-size:13px">
     <h2 style="text-align:center;margin:4px 0">${DB.settings.centerName||''} — تقرير فواتير المورد</h2>
-    <div style="text-align:center;margin-bottom:10px">المورد: <b>${sup.name}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة · الإجمالي: <b>${money(totalSum)}</b></div>
+    <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة · الإجمالي: <b>${money(totalSum)}</b></div>
     ${list.map(p=>`
       <div style="border:1px solid #999;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid">
         <div style="font-weight:800">فاتورة #${p.purchaseNo} | ${fmtDate(p.date)} | ${money(p.total)} | ${p.paymentMethod||'—'} | أدخلها: ${purCreator(p)}</div>
@@ -16702,7 +16825,8 @@ function supStmtRepRows(supplierId){
    دوسة على سطر «فاتورة شراء» ⇐ بنودها تنزل تحته (الصنف · الكمية · سعر الشراء · الإجمالي · المخزن) — ودوسة تانية تقفلها.
    «📋 اعرض كل البنود» بيفتحهم كلهم · الطباعة بتطلع اللي مفتوح (كشف تفصيلي) — عرض بس: ولا رقم ولا رصيد اتغيّر. */
 var supStmtOpen = new Set();
-function supStmtItemsHTML(pu, forPrint){
+function supStmtItemsHTML(pu, forPrint, ctx){
+  ctx = ctx || supCtx281(pu.supplierId);
   const items = (pu && pu.items) || [];
   const body = items.length ? items.map(it=>{
     const ret = it.partId ? supRetReturnedQty(pu.id, it.partId) : 0;
@@ -16711,62 +16835,123 @@ function supStmtItemsHTML(pu, forPrint){
       <td>${it.qty}</td><td>${money(Number(it.unitCost)||0)}</td><td>${money((Number(it.qty)||0)*(Number(it.unitCost)||0))}</td>
       <td class="muted">${wid ? escNote(whName(wid)) : '—'}</td></tr>`;
   }).join('') : `<tr><td colspan="5" class="muted">مفيش بنود على الفاتورة</td></tr>`;
+  /* م281 (سيف): تحت الأصناف ⇐ الإجمالي · المرتجع منها · اتدفع عليها كام ومنين ومين · الباقي */
+  const rets = ctx.rets.get(pu.id) || [];
+  const pays = (pu.payments || []).map(x=>({ x, i:supPayInfo281(pu, x, ctx) }));
+  /* الباقي = بعد السداد العام «على الحساب» (بيتخصم من أقدم فاتورة الأول) — نفس رقم «علينا» و«متأخر» (مراجعة م281) */
+  const out = purCountsInDebt(pu) ? purchaseOutstanding(pu) : null, left = out == null ? null : Math.min(out, ctx.fifoOf(pu.id)), cov = out == null ? 0 : out - left;
   return `<table style="margin:0;font-size:12px;width:100%;background:transparent">
     <thead><tr style="font-size:11px"><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th><th>المخزن</th></tr></thead>
-    <tbody>${body}</tbody></table>
+    <tbody>${body}</tbody>
+    <tfoot><tr><td colspan="3" style="font-weight:800">إجمالي الفاتورة</td><td style="font-weight:800">${money(pu.total)}</td><td></td></tr></tfoot></table>
+    <div class="ss-sub">
+      ${rets.map(r=>`<div>↩ <b>مرتجع:</b> ${escNote(r.name||'—')} ×${r.qty} = ${money(r.total)} · ${fmtDate(r.date)}${r.note ? ' · ' + escNote(r.note) : ''}</div>`).join('')}
+      ${pays.map(({ x, i })=>`<div>💵 <b>اتدفع:</b> ${money(x.amount)} · ${fmtDate(x.date)} ${supTime281(x.date)}${i.method ? ' · من ' + escNote(i.method) : ''} · بواسطة ${escNote(i.by || '—')}</div>`).join('')}
+      ${out != null ? `<div><b>${left > 0.005 ? 'الباقي عليها: <span style="color:var(--danger)">' + money(left) + '</span>' : '✅ اتسددت كلها'}</b>${cov > 0.005 ? ` <span class="muted">(${left > 0.005 ? money(cov) + ' منها اتغطّت' : 'اتغطّت'} من السداد العام على الحساب)</span>` : ''}</div>` : ''}
+    </div>
     ${forPrint ? '' : `<div style="display:flex;gap:8px;align-items:center;margin-top:6px">${purPhotoTag(pu)}<button class="btn btn-sm" onclick="openPurchaseView('${pu.id}')">فتح الفاتورة</button></div>`}`;
 }
 function supStmtToggle(pid){
   if(supStmtOpen.has(pid)) supStmtOpen.delete(pid); else supStmtOpen.add(pid);
   const on = supStmtOpen.has(pid);
   const d = document.getElementById('ssd_' + pid); if(d) d.style.display = on ? '' : 'none';
+  const c = on ? document.getElementById('ssc_' + pid) : null;   /* م281: البنود بتتبني أول ما تتفتح بس */
+  if(c && !String(c.innerHTML || '').trim()){ const pu = DB.purchases.find(x=>x.id === pid); if(pu) c.innerHTML = supStmtItemsHTML(pu); }
   const a = document.getElementById('ssa_' + pid); if(a) a.textContent = on ? '▾' : '▸';
 }
-function supStmtInvIds(supplierId){ return supStmtRepRows(supplierId).rows.filter(x=>x.purchaseId).map(x=>x.purchaseId); }
-function supStmtAllOpen(supplierId){ const ids = supStmtInvIds(supplierId); return ids.length > 0 && ids.every(id=>supStmtOpen.has(id)); }
+function supStmtInvIds(supplierId, rows){ return (rows || supStmtRepRows(supplierId).rows).filter(x=>x.purchaseId && supStmtTypeOk281(x)).map(x=>x.purchaseId); }   /* م281: الفواتير الظاهرة بالفلتر بس */
+function supStmtAllOpen(supplierId, rows){ const ids = supStmtInvIds(supplierId, rows); return ids.length > 0 && ids.every(id=>supStmtOpen.has(id)); }
 function supStmtToggleAll(supplierId){
   const ids = supStmtInvIds(supplierId), open = !supStmtAllOpen(supplierId);
   ids.forEach(id=>{ if(open) supStmtOpen.add(id); else supStmtOpen.delete(id); });
-  openSupStatementReport(supplierId, true);
+  if(_supRepCtx.kind === 'page') supRefresh281(supplierId); else openSupStatementReport(supplierId, true);   /* م281: جوه صفحة المورد */
 }
-function supStmtTableHTML(supplierId, forPrint){
-  const { prev, rows } = supStmtRepRows(supplierId);
+/* م281: فلتر نوع الحركة في الكشف (الرصيد الجاري بيفضل محسوب على كل الحركات — الفلتر بيخبّي بس) */
+var supStmtType281 = 'all';
+const SUP_STMT_TYPES281 = [['all','الكل'],['inv','🧾 فواتير'],['pay','💵 سداد'],['ret','↩️ مرتجعات'],['other','⚖️ خصومات وتسويات']];
+function supStmtTypeOk281(x){
+  const t = supStmtType281, k = x.kind || '';
+  return t === 'all' || (t === 'other' ? !['inv', 'pay', 'ret'].includes(k) : k === t);
+}
+function setSupStmtType281(t){ supStmtType281 = t; _supRepRerender(); }
+function supStmtTypeChipsHTML281(){
+  return `<div class="sv-chips">${SUP_STMT_TYPES281.map(([k, l])=>`<button class="btn btn-sm ${supStmtType281 === k ? 'btn-accent' : ''}" onclick="setSupStmtType281('${k}')">${l}</button>`).join('')}</div>`;
+}
+/* الرصيد السالب = المورد مديون لنا ⇐ بيتكتب «دائن» بدل علامة الناقص (زي صفحة المورد القديمة) */
+function supRunHTML281(v){ return v < -0.005 ? money(-v) + ' <span style="color:var(--accent);font-size:10.5px">دائن</span>' : money(v); }
+function supStmtTableHTML(supplierId, forPrint, rr){
+  const { prev, rows } = rr || supStmtRepRows(supplierId);
+  const ctx = supCtx281(supplierId);
   const r = supRepRange();
+  const shown = rows.filter(supStmtTypeOk281);
+  const od = supOverdue281(supplierId);
+  const closing = rows.length ? rows[rows.length - 1].running : prev;
+  const deb = shown.reduce((s, x)=>s + (x.amount > 0 ? x.amount : 0), 0), cre = shown.reduce((s, x)=>s + (x.amount < 0 ? -x.amount : 0), 0);
+  let lastDay = '';
   return `<table class="tcompact"><thead><tr><th>التاريخ</th><th>نوع الحركة</th><th>المرجع / البيان</th>
     <th style="color:var(--danger)">مدين (علينا)</th><th style="color:var(--accent)">دائن</th><th>الرصيد</th></tr></thead>
   <tbody>
-    ${r?`<tr style="font-weight:700"><td colspan="5">⏮ رصيد ما قبل الفترة</td><td>${money(prev)}</td></tr>`:''}
-    ${rows.length? rows.map(x=>{
+    ${r?`<tr style="font-weight:700"><td colspan="5">⏮ رصيد ما قبل الفترة</td><td>${supRunHTML281(prev)}</td></tr>`:''}
+    ${shown.length? shown.map(x=>{
+      const day = fmtDate(x.date), newDay = day !== lastDay && lastDay !== ''; lastDay = day;
       const pu = x.purchaseId ? DB.purchases.find(p=>p.id===x.purchaseId) : null;
       const open = !!pu && supStmtOpen.has(pu.id);
-      if(forPrint && pu && !open) return supStmtRowHTML(x, '');
-      const head = supStmtRowHTML(x, pu && !forPrint ? `id="ssr_${pu.id}" style="cursor:pointer" title="دوس تشوف بنود الفاتورة" onclick="supStmtToggle('${pu.id}')"` : '', pu && !forPrint ? `<span id="ssa_${pu.id}" style="font-weight:800">${open ? '▾' : '▸'}</span> ` : '');
-      return pu ? head + `<tr id="ssd_${pu.id}" style="${open ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px">${supStmtItemsHTML(pu, forPrint)}</td></tr>` : head;
+      const dayCls = newDay ? (forPrint ? ' style="border-top:2px solid #888"' : ' class="ss-day"') : '';
+      if(forPrint && pu && !open) return supStmtRowHTML(x, dayCls, '', pu, od);
+      const head = supStmtRowHTML(x, (pu && !forPrint ? `id="ssr_${pu.id}" style="cursor:pointer" title="دوس تشوف بنود الفاتورة" onclick="supStmtToggle('${pu.id}')"` : '') + dayCls, pu && !forPrint ? `<span id="ssa_${pu.id}" style="font-weight:800">${open ? '▾' : '▸'}</span> ` : '', pu, od);
+      return pu ? head + `<tr id="ssd_${pu.id}" style="${open ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px"><div id="ssc_${pu.id}">${open ? supStmtItemsHTML(pu, forPrint, ctx) : ''}</div></td></tr>` : head;
     }).join('')
-      : `<tr><td colspan="6" class="empty">مفيش حركات في الفترة دي</td></tr>`}
+      : `<tr><td colspan="6" class="empty">مفيش حركات${supStmtType281 !== 'all' ? ' من النوع ده' : ''} في الفترة دي</td></tr>`}
+    <tr class="ss-tot"><td colspan="3" data-label="">${supStmtType281 !== 'all' ? 'إجمالي اللي ظاهر' : 'إجمالي الفترة'} · رصيد آخر الفترة</td>
+      <td style="color:var(--danger)">${money(deb)}</td><td style="color:var(--accent)">${money(cre)}</td><td>${supRunHTML281(closing)}</td></tr>
   </tbody></table>`;
 }
-function supStmtRowHTML(x, attrs, arrow){
+function supStmtRowHTML(x, attrs, arrow, pu, od){
+  const ico = { inv:'🧾', pay:'💵', ret:'↩️', open:'⏮', refund:'💰', adj:'⚖️' }[x.kind] || '';
+  let extra = '', desc = escNote(x.desc) || '—';
+  if(pu){
+    extra = purRetTag280(pu);
+    const lateDays = od && od.byNo['#' + pu.purchaseNo];
+    if(lateDays) extra += ` <span class="tag tag-unpaid" style="font-size:9.5px">⏰ متأخرة ${lateDays} يوم</span>`;
+    desc += ' · ' + ((pu.items || []).length) + ' صنف';
+  }
   return `<tr ${attrs||''}>
-      <td style="white-space:nowrap">${arrow||''}${fmtDate(x.date)}</td><td>${x.type}</td><td class="muted" style="font-size:11.5px">${escNote(x.desc)||'—'}</td>
+      <td style="white-space:nowrap">${arrow||''}${fmtDate(x.date)}</td><td>${ico ? ico + ' ' : ''}${x.type}${extra}</td><td class="muted" style="font-size:11.5px">${desc}</td>
       <td style="color:var(--danger)">${x.amount>0?money(x.amount):'—'}</td>
       <td style="color:var(--accent)">${x.amount<0?money(-x.amount):'—'}</td>
-      <td style="font-weight:700">${money(x.running)}</td></tr>`;
+      <td style="font-weight:700;white-space:nowrap">${supRunHTML281(x.running)}</td></tr>`;
+}
+/* ============ م281: المتأخر — من «شروط السداد» المكتوبة للمورد (زي «15 يوم» · «30 يوم») ============
+   بنستخدم نفس توزيع «أعمار المديونية» (الدفعات اللي على الحساب بتتخصم من أقدم فواتير الأول) ⇒ الأرقام متطابقة.
+   شروط من غير عدد أيام (كاش / فاضية) ⇐ مفيش «متأخر». */
+function supTermDays281(sup){
+  const t = String((sup && sup.paymentTerms) || '').replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const m = t.match(/(\d+)\s*(يوم|ايام|أيام|day)/i);
+  return m ? Number(m[1]) : null;
+}
+function supOverdue281(supplierId){
+  const sup = DB.suppliers.find(x=>x.id === supplierId), td = supTermDays281(sup);
+  if(td == null) return null;
+  const a = supAging(supplierId), byNo = {};
+  let total = 0;
+  a.items.forEach(x=>{ if(x.days > td && x.amt > 0.005){ total += x.amt; const m = /^فاتورة (#\S+)/.exec(x.ref || ''); if(m) byNo[m[1]] = x.days - td; } });
+  return { days:td, total:_r2_241(total), byNo };
 }
 function openSupStatementReport(supplierId, keep){
   const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
-  if(!keep){ supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); }   /* م273: فتحة جديدة ⇐ البنود مقفولة */
+  if(!keep){ supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; }   /* م273: فتحة جديدة ⇐ البنود مقفولة */
   _supRepCtx = { kind:'statement', supplierId };
-  const { rows } = supStmtRepRows(supplierId);
-  const nInv = rows.filter(x=>x.purchaseId).length;
+  const rr = supStmtRepRows(supplierId), { rows } = rr;
+  const nInv = supStmtInvIds(supplierId, rows).length;
   openModal(`
   ${supRepHeaderHTML('📄 تقرير كشف حساب المورد', sup, 'printSupStatementReport')}
   <div class="flex-between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
     <div class="muted" style="font-size:12px">الفترة: <b>${supRepPeriodLabel()}</b> · ${rows.length} حركة · الرصيد الحالي الكلي: <b>${money(supplierBalance(supplierId).balance)}</b></div>
-    ${nInv ? `<button class="btn btn-sm" onclick="supStmtToggleAll('${supplierId}')">${supStmtAllOpen(supplierId) ? '📋 اخفي كل البنود' : '📋 اعرض كل البنود'}</button>` : ''}
+    ${nInv ? `<button class="btn btn-sm" onclick="supStmtToggleAll('${supplierId}')">${supStmtAllOpen(supplierId, rows) ? '📋 اخفي كل البنود' : '📋 اعرض كل البنود'}</button>` : ''}
   </div>
   <div class="muted" style="font-size:11.5px;margin-bottom:6px">💡 دوس على أي «فاتورة شراء» تشوف بنودها تحتها · والطباعة بتطلع البنود المفتوحة (كشف تفصيلي)</div>
-  ${supStmtTableHTML(supplierId)}
+  ${supStmtTypeChipsHTML281()}
+  ${supStmtTableHTML(supplierId, false, rr)}
   `, 'xwide');
 }
 function printSupStatementReport(supplierId){
@@ -16774,7 +16959,8 @@ function printSupStatementReport(supplierId){
   const html = `
   <div style="direction:rtl;text-align:right;font-size:13px">
     <h2 style="text-align:center;margin:4px 0">${DB.settings.centerName||''} — تقرير كشف حساب المورد${supStmtInvIds(supplierId).some(id=>supStmtOpen.has(id)) ? ' (تفصيلي)' : ''}</h2>
-    <div style="text-align:center;margin-bottom:10px">المورد: <b>${sup.name}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · الرصيد الحالي: <b>${money(supplierBalance(supplierId).balance)}</b></div>
+    <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · الرصيد الحالي: <b>${money(supplierBalance(supplierId).balance)}</b></div>
+    ${supStmtType281 !== 'all' ? `<div style="text-align:center;margin-bottom:6px">الحركات: <b>${(SUP_STMT_TYPES281.find(x=>x[0] === supStmtType281) || ['',''])[1]}</b> بس</div>` : ''}
     ${supStmtTableHTML(supplierId, true)}
   </div>`;
   logAction('🖨 طباعة تقرير كشف حساب المورد «'+sup.name+'» ('+supRepPeriodLabel()+')');
@@ -16827,7 +17013,7 @@ function printSupReturnsReport(supplierId){
   const html = `
   <div style="direction:rtl;text-align:right;font-size:13px">
     <h2 style="text-align:center;margin:4px 0">${DB.settings.centerName||''} — تقرير مرتجعات المورد</h2>
-    <div style="text-align:center;margin-bottom:10px">المورد: <b>${sup.name}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} مرتجع · الإجمالي: <b>${money(totalSum)}</b></div>
+    <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} مرتجع · الإجمالي: <b>${money(totalSum)}</b></div>
     ${list.map(r=>`
       <div style="border:1px solid #999;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid">
         <div style="font-weight:800">${r.purchaseNo?'مرتجع فاتورة #'+r.purchaseNo:'مرتجع'} | ${fmtDate(r.date)} | ${money(r.total)} | بواسطة: ${r.by||'—'}</div>
@@ -17133,7 +17319,9 @@ function supGRepOpen(kind, id){
   try{
     const ov = document.getElementById('modalOverlay');
     const box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
-    if(box) box.innerHTML = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupGlobalReport(true)">↩️ رجوع لتقرير الموردين</button></div>` + box.innerHTML;
+    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupGlobalReport(true)">↩️ رجوع لتقرير الموردين</button></div>`;
+    /* م282: من غير ما نعيد بناء النافذة — إعادة البناء كانت بتموّت البحث الذكي اللي جواها */
+    if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
   }catch(e){ /* شريط الرجوع تحسيني — المستند نفسه مفتوح عادي */ }
 }
 function supGRepTotalsHTML(rows){
@@ -17164,9 +17352,9 @@ function openSupGlobalReport(keep){
     </div>`:''}
     <div class="grid g3" style="margin-top:8px">
       <div class="form-row" style="margin:0"><label class="f-label">المورد</label>
-        <select class="f" onchange="supGRepSet('supplierId',this.value)">
+        <select class="f" onchange="supGRepSet('supplierId',this.value)" ${SUP_SS282} data-ss-blank>
           <option value="">كل الموردين</option>
-          ${[...DB.suppliers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(s=>`<option value="${s.id}" ${f.supplierId===s.id?'selected':''}>${s.name}${s.archived?' (مؤرشف)':''}</option>`).join('')}
+          ${supOptsSorted282(f.supplierId)}
         </select></div>
       <div class="form-row" style="margin:0"><label class="f-label">المخزن</label>
         <select class="f" onchange="supGRepSet('warehouseId',this.value)">
@@ -17352,7 +17540,9 @@ function supInvRepOpen(purchaseId){
   try{
     const ov = document.getElementById('modalOverlay');
     const box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
-    if(box) box.innerHTML = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupInvReport(true)">↩️ رجوع لتقرير فواتير الموردين</button></div>` + box.innerHTML;
+    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupInvReport(true)">↩️ رجوع لتقرير فواتير الموردين</button></div>`;
+    /* م282: من غير ما نعيد بناء النافذة — إعادة البناء كانت بتموّت البحث الذكي اللي جواها */
+    if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
   }catch(e){ /* شريط الرجوع تحسيني */ }
 }
 function openSupInvReport(keep){
@@ -17374,9 +17564,9 @@ function openSupInvReport(keep){
     </div>`:''}
     <div class="grid g4" style="margin-top:8px">
       <div class="form-row" style="margin:0"><label class="f-label">المورد</label>
-        <select class="f" onchange="supInvRepSet('supplierId',this.value)">
+        <select class="f" onchange="supInvRepSet('supplierId',this.value)" ${SUP_SS282} data-ss-blank>
           <option value="">كل الموردين</option>
-          ${[...DB.suppliers].sort((a,b)=>String(a.name).localeCompare(String(b.name),'ar')).map(s=>`<option value="${s.id}" ${f.supplierId===s.id?'selected':''}>${s.name}${s.archived?' (مؤرشف)':''}</option>`).join('')}
+          ${supOptsSorted282(f.supplierId)}
         </select></div>
       <div class="form-row" style="margin:0"><label class="f-label">المخزن</label>
         <select class="f" onchange="supInvRepSet('warehouseId',this.value)">
@@ -17532,28 +17722,54 @@ async function saveEditSupplier(supplierId){
 }
 function openSupplierDetail(supplierId){
   // الملاحظة 72: نافذة عريضة جداً — كل التفاصيل في شاشة واحدة بدون لف يمين وشمال
+  if(_supLast281 !== supplierId){ supTab281 = 'stmt'; supInvFilter281 = 'all'; supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; }   /* م281 */
+  _supLast281 = supplierId;
+  _supRepCtx = { kind:'page', supplierId };
   openModal(supplierDetailHTML(supplierId), 'xwide');
 }
-function supplierDetailHTML(supplierId){
+/* ============ م281: صفحة المورد — «مركز المورد» (طلب سيف: زي «سجل العميل» — سهلة المراجعة والمتابعة) ============
+   فوق: الاسم والتواصل والأزرار + 4 أرقام (علينا · منها متأخر · دائن لنا · اشترينا الشهر ده) + شريط أعمار الدين.
+   تابات: 📒 كشف الحساب (جدول مدين/دائن/رصيد · فلتر النوع والفترة · البنود تحت الفاتورة) · 🧾 الفواتير · 💵 المدفوعات
+   · ↩️ المرتجعات · 📦 الأصناف · 🏭 البيانات. عرض بس — ولا رقم ولا رصيد بيتغيّر. */
+var supTab281 = 'stmt', supInvFilter281 = 'all', _supLast281 = null;
+function supplierDetailHTML(supplierId){ return `<div id="sdRoot">${supViewHTML281(supplierId)}</div>`; }
+function supRefresh281(supplierId){
+  const r = document.getElementById('sdRoot');
+  if(r) r.innerHTML = supViewHTML281(supplierId); else openSupplierDetail(supplierId);
+}
+function setSupTab281(supplierId, t){ supTab281 = t; supRefresh281(supplierId); }
+function setSupInvFilter281(supplierId, f){ supInvFilter281 = f; supRefresh281(supplierId); }
+function supViewHTML281(supplierId){
   const sup = DB.suppliers.find(s=>s.id===supplierId);
+  if(!sup) return `<div class="empty">المورد مش موجود</div>`;
   const purchases = [...DB.purchases.filter(p=>p.supplierId===supplierId)].sort((a,b)=>new Date(b.date)-new Date(a.date));
   const returns = [...DB.supplierReturns.filter(r=>r.supplierId===supplierId)].sort((a,b)=>new Date(b.date)-new Date(a.date));
   const b = supplierBalance(supplierId);
   const lastPurchase = purchases[0];
   let lastPayment = null;
   purchases.forEach(p=>(p.payments||[]).forEach(pay=>{ if(!lastPayment || new Date(pay.date)>new Date(lastPayment.date)) lastPayment = pay; }));
+  supLedger(sup).forEach(e=>{ if(e.kind === 'payment' && (!lastPayment || new Date(e.date) > new Date(lastPayment.date))) lastPayment = e; });
   const avgDays = supAvgPaymentDays(supplierId);
-  const stmt = supplierStatement(supplierId);
+  const od = supOverdue281(supplierId), ag = supAging(supplierId);
+  const mr = periodRange({ preset:'this_month' });
+  const monthBuy = purchases.filter(p=>purCountsInDebt(p) && inPeriod(p.date, mr)).reduce((t,p)=>t + (Number(p.total)||0), 0);
+  const wa = sup.phone ? apptWaPhone(sup.phone) : '';
+  const tabs = [['stmt','📒 كشف الحساب'],['inv','🧾 الفواتير ('+purchases.length+')'],['pay','💵 المدفوعات'],['ret','↩️ المرتجعات ('+returns.length+')'],['items','📦 الأصناف'],['info','🏭 البيانات']];
+  const ageCols = ['#97C459', '#EF9F27', '#D85A30', 'var(--danger)'];
+  const ageAll = ag.b.reduce((t,v)=>t+v, 0);
   return `
-  <!-- ============ الملاحظة 72: كشف حساب المورد بالعرض — كل حاجة في شاشة واحدة ============ -->
-  <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0">كشف حساب المورد — ${sup.name}${sup.archived?' <span class="muted" style="font-size:12px">🗄️ مؤرشف</span>':''}</h3>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn btn-sm" onclick="openEditSupplierModal('${supplierId}')">✏️ تعديل</button>
-      <button class="btn btn-sm" onclick="openSupReconModal('${supplierId}')">🤝 مطابقة مع كشف المورد</button>
+  <div class="flex-between" style="margin-bottom:8px;gap:10px;flex-wrap:wrap;align-items:flex-start;padding-left:40px">
+    <div style="min-width:0">
+      <h3 style="margin:0">كشف حساب المورد — ${escNote(sup.name)}${sup.archived?' <span class="muted" style="font-size:12px">🗄️ مؤرشف</span>':''}</h3>
+      <div class="ch-meta">${sup.phone ? `<a class="ap-tel" href="tel:${escAttr(sup.phone)}">${escNote(sup.phone)}</a>` : '—'}${sup.contactPerson ? ' · ' + escNote(sup.contactPerson) : ''} · شروط السداد: ${escNote(sup.paymentTerms || '—')}${avgDays !== null ? ' · متوسط السداد ' + avgDays + ' يوم' : ''}</div>
+    </div>
+    <div class="ch-acts">
+      ${wa.length >= 8 ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/${wa}">💬 واتساب</a>` : ''}
       ${b.liability>0 && can('sup.pay') ? `<button class="btn btn-sm btn-accent" onclick="openSupplierPaymentModal('${supplierId}')">💵 تسديد</button>`:''}
       ${b.creditBalance>0 && can('sup.refund') ? `<button class="btn btn-sm" onclick="openSupplierRefundModal('${supplierId}')">↩️ استرداد (${money(b.creditBalance)})</button>`:''}
       ${can('sup.return')?`<button class="btn btn-sm" onclick="openSupplierReturnModal('${supplierId}')">${ICONS.plus} مرتجع</button>`:''}
+      <button class="btn btn-sm" onclick="openSupReconModal('${supplierId}')">🤝 مطابقة مع كشف المورد</button>
+      <button class="btn btn-sm" onclick="openEditSupplierModal('${supplierId}')">✏️ تعديل</button>
       ${isOwnerSession()?`<button class="btn btn-sm" onclick="openSupplierAdjustModal('${supplierId}')">⚖️ تسوية</button>`:''}
     </div>
   </div>
@@ -17570,6 +17786,143 @@ function supplierDetailHTML(supplierId){
     </div>`;
   })()}
 
+  <div class="ch-kpis">
+    ${stat(money(b.liability), '🔴 علينا للمورد', b.liability > 0.005)}
+    ${stat(od ? money(od.total) : '—', od ? '⏰ منها متأخر (أكتر من ' + od.days + ' يوم)' : '⏰ متأخر (مفيش مدة سداد بالأيام)', !!(od && od.total > 0.005))}
+    ${stat(money(b.creditBalance), '🟢 دائن لنا عنده')}
+    ${stat(money(monthBuy), '🛒 اشترينا الشهر ده')}
+  </div>
+  ${ageAll > 0.005 ? `<div class="sv-age">${ag.b.map((v,i)=>v > 0.005 ? `<span style="flex:${v};background:${ageCols[i]}" title="${SUP_AGE_LBL[i]}: ${money(v)}"></span>` : '').join('')}</div>
+    <div class="sv-legend">${ag.b.map((v,i)=>`<span>${SUP_AGE_LBL[i]}: <b>${money(v)}</b></span>`).join('')}</div>` : ''}
+  <div class="sv-legend" style="margin-bottom:8px">آخر شراء: <b>${lastPurchase ? fmtDate(lastPurchase.date) : '—'}</b> · آخر سداد: <b>${lastPayment ? fmtDate(lastPayment.date) : '—'}</b> · آخر مطابقة: ${supReconTag(supLastRecon(sup))}</div>
+  <div class="ch-tabs" style="margin-top:6px">
+    ${tabs.map(([k,l])=>`<button class="btn btn-sm${supTab281===k?' btn-accent':''}" onclick="setSupTab281('${supplierId}','${k}')">${l}</button>`).join('')}
+    <span style="flex:1"></span>
+    <button class="btn btn-sm" onclick="openSupStatementReport('${sup.id}')">📊 تقرير الكشف</button>
+    <button class="btn btn-sm" onclick="openSupInvoicesReport('${sup.id}')">📊 تقرير الفواتير</button>
+    <button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقرير المرتجعات</button>
+  </div>
+  ${supTab281 === 'inv' ? supInvTabHTML281(sup, purchases, od) : supTab281 === 'pay' ? supPayTabHTML281(sup)
+    : supTab281 === 'ret' ? supRetTabHTML281(sup, returns, b) : supTab281 === 'items' ? supItemsTabHTML281(sup)
+    : supTab281 === 'info' ? supInfoTabHTML281(sup, purchases, b, lastPurchase, lastPayment, avgDays) : supStmtTabHTML281(sup)}`;
+}
+function supStmtTabHTML281(sup){
+  const rr = supStmtRepRows(sup.id), { rows } = rr;
+  const nInv = supStmtInvIds(sup.id, rows).length;
+  return `<div class="card" style="padding:8px 10px;margin-bottom:8px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap">${SUP_REP_PRESETS.map(([id,lbl])=>`<button class="btn btn-sm ${supRepFilter.preset===id?'btn-accent':''}" onclick="supRepSet('preset','${id}')">${lbl}</button>`).join('')}</div>
+      ${supRepFilter.preset==='custom'?`<div class="grid g2" style="max-width:420px;margin-top:8px">
+        <div class="form-row" style="margin:0"><label class="f-label">من تاريخ</label><input class="f" type="date" value="${escAttr(supRepFilter.from)}" onchange="supRepSet('from',this.value)"></div>
+        <div class="form-row" style="margin:0"><label class="f-label">إلى تاريخ</label><input class="f" type="date" value="${escAttr(supRepFilter.to)}" onchange="supRepSet('to',this.value)"></div></div>`:''}
+    </div>
+    <div class="flex-between" style="gap:8px;flex-wrap:wrap">${supStmtTypeChipsHTML281()}
+      ${nInv ? `<button class="btn btn-sm" onclick="supStmtToggleAll('${sup.id}')">${supStmtAllOpen(sup.id, rows) ? '📋 اخفي كل البنود' : '📋 اعرض كل البنود'}</button>` : ''}</div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:6px">💡 دوس على أي «فاتورة شراء» تشوف أصنافها تحت بعض + المرتجع منها + اتدفع عليها كام ومنين + الباقي</div>
+    ${supStmtTableHTML(sup.id, false, rr)}`;
+}
+function supInvTabHTML281(sup, purchases, od){
+  const f = supInvFilter281, ctx = supCtx281(sup.id);
+  const leftOf = p=>purCountsInDebt(p) ? Math.min(purchaseOutstanding(p), ctx.fifoOf(p.id)) : purchaseOutstanding(p);   /* بعد السداد العام على الحساب */
+  const invList = purchases.filter(p=>f === 'open' ? (purCountsInDebt(p) && leftOf(p) > 0.005) : f === 'late' ? !!(od && od.byNo['#' + p.purchaseNo]) : true);
+  return `<div class="sv-chips">
+      ${[['all','الكل'],['open','💰 اللي لسه عليها فلوس'],['late','⏰ المتأخرة']].map(([k,l])=>`<button class="btn btn-sm ${f===k?'btn-accent':''}" onclick="setSupInvFilter281('${sup.id}','${k}')">${l}</button>`).join('')}
+      <span class="muted" style="font-size:11.5px">${invList.length} فاتورة — اضغط الفاتورة لبنودها</span></div>
+  <div class="card" style="margin:0;padding:6px">
+  ${invList.length? invList.map(p=>{
+    const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
+    const st = paid<=0?['غير مدفوعة','tag-unpaid']:(paid<p.total?['مدفوعة جزئياً','tag-partial']:['مدفوعة','tag-paid']);
+    const out = leftOf(p);
+    return `
+    <div style="border-bottom:1px solid var(--border);padding:6px 4px">
+      <div class="flex-between" style="cursor:pointer;gap:6px;flex-wrap:wrap" onclick="const d=document.getElementById('pu_${p.id}'); d.style.display=d.style.display==='none'?'block':'none';">
+        <div style="font-size:12px">
+          <b>#${p.purchaseNo}</b>
+          <span class="muted" style="margin-right:6px">${fmtDate(p.date)}</span>
+          ${p.paymentMethod?`<span class="muted" style="margin-right:6px">${p.paymentMethod}</span>`:''}
+          ${purPhotoTag(p)}
+          ${purRetTag280(p)}
+          ${od && od.byNo['#' + p.purchaseNo] ? `<span class="tag tag-unpaid" style="font-size:9.5px">⏰ متأخرة ${od.byNo['#' + p.purchaseNo]} يوم</span>` : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px">
+          ${purStatusTag(p)}
+          <b style="font-size:12px">${money(p.total)}</b>
+          ${out>0?`<span class="muted">متبقي ${money(out)}</span>`:''}
+          <span class="tag ${st[1]}" style="font-size:9px">${st[0]}</span>
+        </div>
+      </div>
+      <div id="pu_${p.id}" style="display:none;margin-top:6px;border-top:1px dashed var(--border);padding-top:6px">
+        ${supStmtItemsHTML(p, true, ctx)}
+        ${!p.extKind && (purPhotoList(p).length || purCanAddPhoto(p)) ? `<div style="margin-top:6px">${purPhotosViewHTML(p, 'sup')}</div>` : ''}
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+          ${purStatus(p)==='pending' && !p.extKind && (can('pur.review')||can('pur.approve')||canEditPurchaseAny())?`<button class="btn btn-sm btn-accent" onclick="openPurReview('${p.id}')">🧾 مراجعة / اعتماد</button>`:''}
+          ${!purIsClosed(p) && !p.extKind && can('pur.fin_approve')?`<button class="btn btn-sm" style="border-color:var(--accent)" onclick="openPurApprove('${p.id}')">${purFinBtnLbl269(p)}</button>`:''}
+          ${canEditPurchase(p).ok?`<button class="btn btn-sm" onclick="openEditPurchase('${p.id}')">✏️ الكميات/الأسعار</button>`:''}
+          ${purStatus(p)==='approved' && can('pur.reopen')?`<button class="btn btn-sm" onclick="reopenPurchase('${p.id}')">🔄 إعادة فتح</button>`:''}
+          <button class="btn btn-sm" onclick="openPurchaseHistory('${p.id}')">🕘 السجل</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('') : `<div class="empty">${purchases.length ? 'مفيش فواتير بالفلتر ده' : 'لسه مفيش فواتير شراء من المورد ده'}</div>`}
+  </div>`;
+}
+function supPayTabHTML281(sup){
+  const ctx = supCtx281(sup.id), out = [];
+  DB.purchases.filter(p=>p.supplierId === sup.id && purCountsInDebt(p)).forEach(p=>(p.payments || []).forEach(pay=>{
+    const i = supPayInfo281(p, pay, ctx);
+    out.push({ date:pay.date, amount:Number(pay.amount) || 0, method:i.method, by:i.by, on:'فاتورة #' + p.purchaseNo, voucher:i.voucherNo, notes:i.notes });
+  }));
+  supLedger(sup).filter(e=>e.kind === 'payment' || e.kind === 'refund').forEach(e=>out.push({ date:e.date, amount:Number(e.amount) || 0, method:e.method || '', by:e.by || '',
+    on:e.kind === 'refund' ? '💰 استرداد رصيد (فلوس رجعتلنا)' : (e.reason || 'دفعة على الحساب'), voucher:e.voucherNo || '', notes:e.notes || '', refund:e.kind === 'refund' }));
+  out.sort((a, b)=>new Date(b.date) - new Date(a.date));
+  const tot = out.filter(x=>!x.refund).reduce((t, x)=>t + x.amount, 0);
+  return `<div class="muted" style="font-size:12px;margin-bottom:6px">${out.length} حركة · إجمالي المدفوع للمورد: <b>${money(tot)}</b></div>
+  <table class="tcompact"><thead><tr><th>التاريخ والساعة</th><th>المبلغ</th><th>منين</th><th>على</th><th>بواسطة</th><th>سند / ملاحظات</th></tr></thead><tbody>
+    ${out.length ? out.map(x=>`<tr><td style="white-space:nowrap">${fmtDate(x.date)} ${supTime281(x.date)}</td><td style="font-weight:800;color:${x.refund ? 'var(--success)' : 'inherit'}">${money(x.amount)}</td>
+      <td>${escNote(x.method || '—')}</td><td>${escNote(x.on)}</td><td>${escNote(x.by || '—')}</td><td class="muted" style="font-size:11.5px">${escNote([x.voucher ? 'سند ' + x.voucher : '', x.notes].filter(Boolean).join(' · ') || '—')}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty">لسه مفيش مدفوعات للمورد ده</td></tr>'}
+  </tbody></table>`;
+}
+function supRetTabHTML281(sup, returns, b){
+  return returns.length ? `
+
+  <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>↩️ المرتجعات (${returns.length} — ${money(b.totalReturns)})</span><button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقارير</button></div>
+  <div class="card" style="margin:0 0 8px;padding:6px">
+  <table class="tcompact"><thead><tr><th>التاريخ</th><th>الصنف</th><th>القيمة</th><th>الفاتورة</th><th>الأثر المالي</th><th>ملاحظة</th></tr></thead>
+  <tbody>
+  ${returns.map(r=>{ const inv=r.invoiceId?DB.purchases.find(x=>x.id===r.invoiceId):null;
+    const eff = (r.creditAmount>0)
+      ? '<span class="tag tag-paid" style="font-size:9px">رصيد دائن '+money(r.creditAmount)+'</span>'+(r.payableReduction>0?' + خصم '+money(r.payableReduction):'')
+      : (r.payableReduction>0?'<span class="muted">خصم من المديونية '+money(r.payableReduction)+'</span>':'<span class="muted">—</span>');
+    return `<tr><td style="white-space:nowrap">${fmtDate(r.date)}</td><td>${escNote(r.name||'—')} ×${r.qty}</td><td>${money(r.total)}</td><td class="muted">${inv?'#'+inv.purchaseNo:'—'}</td><td>${eff}</td><td class="muted">${escNote(r.note||'—')}</td></tr>`;
+  }).join('')}
+  </tbody></table></div>` : `<div class="empty">مفيش مرتجعات للمورد ده</div>`;
+}
+/* 📦 الأصناف: كل صنف اشتريناه من المورد ده — الكمية · كام مرة · آخر سعر (زاد ولا قلّ عن اللي قبله) · اترجع منه كام */
+function supItemsTabHTML281(sup){
+  const by = new Map();
+  DB.purchases.filter(p=>p.supplierId === sup.id).sort((a, b)=>new Date(a.date) - new Date(b.date)).forEach(p=>(p.items || []).forEach(it=>{
+    const k = it.partId || ('n:' + normPartKey(it.name || ''));
+    const r = by.get(k) || { name:it.name || '—', partId:it.partId || null, qty:0, times:0, value:0, last:null, prev:null, lastDate:null, ret:0 };
+    const q = Number(it.qty) || 0, c = Number(it.unitCost) || 0;
+    r.qty += q; r.times++; r.value += q * c;
+    if(r.last != null && Math.abs(c - r.last) > 0.005) r.prev = r.last;
+    r.last = c; r.lastDate = p.date; r.name = it.name || r.name;
+    by.set(k, r);
+  }));
+  DB.supplierReturns.filter(x=>x.supplierId === sup.id && x.partId).forEach(x=>{ const r = by.get(x.partId); if(r) r.ret += Number(x.qty) || 0; });
+  const rows = [...by.values()].sort((a, b)=>new Date(b.lastDate) - new Date(a.lastDate));
+  return rows.length ? `<div class="muted" style="font-size:12px;margin-bottom:6px">${rows.length} صنف · الأحدث شراءً فوق</div>
+  <table class="tcompact"><thead><tr><th>الصنف</th><th>اشترينا</th><th>كام مرة</th><th>آخر سعر</th><th>إجمالي</th><th>اترجع</th><th>آخر شراء</th></tr></thead><tbody>
+    ${rows.map(r=>{
+      const ch = r.prev != null ? (r.last > r.prev ? ` <span style="color:var(--danger);font-size:11px">⬆ كان ${money(r.prev)}</span>` : ` <span style="color:var(--success);font-size:11px">⬇ كان ${money(r.prev)}</span>`) : '';
+      return `<tr><td>${r.partId ? `<a onclick="openItemCard('${r.partId}')" style="cursor:pointer;color:var(--accent);font-weight:600">${escNote(r.name)}</a>` : escNote(r.name)}</td>
+        <td>${r.qty}</td><td>${r.times}</td><td style="white-space:nowrap">${money(r.last)}${ch}</td><td>${money(r.value)}</td>
+        <td>${r.ret ? `<span class="tag tag-partial" style="font-size:9.5px">↩ ${r.ret}</span>` : '—'}</td><td style="white-space:nowrap">${fmtDate(r.lastDate)}</td></tr>`;
+    }).join('')}</tbody></table>` : `<div class="empty">لسه مفيش أصناف اتشرت من المورد ده</div>`;
+}
+function supInfoTabHTML281(sup, purchases, b, lastPurchase, lastPayment, avgDays){
+  const supplierId = sup.id;
+  return `
   <!-- الأرصدة: خانات واضحة الحدود، كلها ظاهرة بدون لف -->
   <div class="dsec" style="margin-top:0">💰 الأرصدة والملخص المالي</div>
   <div class="igrid" style="margin-bottom:10px">
@@ -17593,89 +17946,21 @@ function supplierDetailHTML(supplierId){
   <!-- بيانات المورد: خانات منفصلة واضحة بدل سطر متلزق -->
   <div class="dsec">🏭 بيانات المورد</div>
   <div class="igrid" style="margin-bottom:10px">
-    <div class="icell"><span class="ik">تليفون</span><span class="iv" style="direction:ltr;text-align:right">${sup.phone||'—'}</span></div>
-    <div class="icell"><span class="ik">تليفون إضافي</span><span class="iv" style="direction:ltr;text-align:right">${sup.phone2||'—'}</span></div>
-    <div class="icell"><span class="ik">مسؤول التواصل</span><span class="iv">${sup.contactPerson||'—'}</span></div>
-    <div class="icell"><span class="ik">المنطقة / المدينة</span><span class="iv">${[sup.area,sup.city].filter(Boolean).join(' — ')||'—'}</span></div>
-    <div class="icell"><span class="ik">الإيميل</span><span class="iv" style="direction:ltr;text-align:right">${sup.email||'—'}</span></div>
-    <div class="icell"><span class="ik">شروط السداد</span><span class="iv">${sup.paymentTerms||'—'}</span></div>
+    <div class="icell"><span class="ik">تليفون</span><span class="iv" style="direction:ltr;text-align:right">${escNote(sup.phone||'—')}</span></div>
+    <div class="icell"><span class="ik">تليفون إضافي</span><span class="iv" style="direction:ltr;text-align:right">${escNote(sup.phone2||'—')}</span></div>
+    <div class="icell"><span class="ik">مسؤول التواصل</span><span class="iv">${escNote(sup.contactPerson||'—')}</span></div>
+    <div class="icell"><span class="ik">المنطقة / المدينة</span><span class="iv">${escNote([sup.area,sup.city].filter(Boolean).join(' — ')||'—')}</span></div>
+    <div class="icell"><span class="ik">الإيميل</span><span class="iv" style="direction:ltr;text-align:right">${escNote(sup.email||'—')}</span></div>
+    <div class="icell"><span class="ik">شروط السداد</span><span class="iv">${escNote(sup.paymentTerms||'—')}</span></div>
     <div class="icell"><span class="ik">حد الائتمان</span><span class="iv">${sup.creditLimit?money(sup.creditLimit):'—'}</span></div>
-    <div class="icell"><span class="ik">العنوان</span><span class="iv">${sup.address||'—'}</span></div>
-    ${sup.note?`<div class="icell" style="grid-column:1/-1"><span class="ik">📝 ملاحظات</span><span class="iv" style="font-weight:500">${sup.note}</span></div>`:''}
+    <div class="icell"><span class="ik">العنوان</span><span class="iv">${escNote(sup.address||'—')}</span></div>
+    ${sup.note?`<div class="icell" style="grid-column:1/-1"><span class="ik">📝 ملاحظات</span><span class="iv" style="font-weight:500">${escNote(sup.note)}</span></div>`:''}
   </div>
 
-  <!-- كشف الحساب + الفواتير جنب بعض (عمودين على الشاشات الكبيرة) -->
-  <div class="grid g2" style="gap:12px;align-items:start">
-  <div style="min-width:0">
-  <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>📄 كشف الحساب الموحّد (${stmt.length} حركة)</span><button class="btn btn-sm" onclick="openSupStatementReport('${sup.id}')">📊 تقارير</button></div>
-  <div class="card" style="margin:0;max-height:41vh;overflow:auto;padding:6px">
-    <table class="tcompact"><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th style="color:var(--danger)">مدين</th><th style="color:var(--accent)">دائن</th><th>الرصيد</th></tr></thead>
-    <tbody>${stmt.length? stmt.map(r=>`<tr>
-      <td style="white-space:nowrap">${fmtDate(r.date)}</td>
-      <td>${r.type}</td>
-      <td class="muted" style="max-width:240px;overflow:hidden;text-overflow:ellipsis">${escNote(r.desc)||'—'}</td>
-      <td style="color:var(--danger)">${r.amount>0?money(r.amount):''}</td>
-      <td style="color:var(--accent)">${r.amount<0?money(-r.amount):''}</td>
-      <td style="font-weight:800;color:${r.running<0?'var(--accent)':''}">${money(Math.abs(r.running))}${r.running<0?' <span style="font-size:9px">دائن</span>':''}</td></tr>`).join('') : '<tr><td colspan="6" class="empty">مفيش حركات</td></tr>'}
-    </tbody></table>
-  </div>
-  </div>
-  <div style="min-width:0">
-  <div class="dsec" style="margin-top:0;display:flex;justify-content:space-between;align-items:center;gap:8px"><span>🧾 فواتير الشراء (${purchases.length}) — اضغط الفاتورة لبنودها</span><button class="btn btn-sm" onclick="openSupInvoicesReport('${sup.id}')">📊 تقارير</button></div>
-  <div class="card" style="margin:0;max-height:41vh;overflow:auto;padding:6px">
-  ${purchases.length? purchases.map(p=>{
-    const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
-    const st = paid<=0?['غير مدفوعة','tag-unpaid']:(paid<p.total?['مدفوعة جزئياً','tag-partial']:['مدفوعة','tag-paid']);
-    const out = purchaseOutstanding(p);
-    return `
-    <div style="border-bottom:1px solid var(--border);padding:6px 4px">
-      <div class="flex-between" style="cursor:pointer;gap:6px;flex-wrap:wrap" onclick="const d=document.getElementById('pu_${p.id}'); d.style.display=d.style.display==='none'?'block':'none';">
-        <div style="font-size:12px">
-          <b>#${p.purchaseNo}</b>
-          <span class="muted" style="margin-right:6px">${fmtDate(p.date)}</span>
-          ${p.paymentMethod?`<span class="muted" style="margin-right:6px">${p.paymentMethod}</span>`:''}
-          ${purPhotoTag(p)}
-        </div>
-        <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:11px">
-          ${purStatusTag(p)}
-          <b style="font-size:12px">${money(p.total)}</b>
-          ${out>0?`<span class="muted">متبقي ${money(out)}</span>`:''}
-          <span class="tag ${st[1]}" style="font-size:9px">${st[0]}</span>
-        </div>
-      </div>
-      <div id="pu_${p.id}" style="display:none;margin-top:6px;border-top:1px dashed var(--border);padding-top:6px">
-        <table class="tcompact"><thead><tr><th>الصنف</th><th>الكمية</th><th>سعر الشراء</th><th>الإجمالي</th></tr></thead>
-        <tbody>${(p.items||[]).map(it=>`<tr><td>${it.name}</td><td>${it.qty}</td><td>${money(it.unitCost)}</td><td>${money(it.qty*it.unitCost)}</td></tr>`).join('')}</tbody></table>
-        ${(p.payments||[]).length?`<div class="muted" style="font-size:11px;margin-top:5px">الدفعات: ${p.payments.map(x=>money(x.amount)+' ('+fmtDate(x.date)+')').join(' · ')}</div>`:''}
-        ${!p.extKind && (purPhotoList(p).length || purCanAddPhoto(p)) ? `<div style="margin-top:6px">${purPhotosViewHTML(p, 'sup')}</div>` : ''}
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-          ${purStatus(p)==='pending' && !p.extKind && (can('pur.review')||can('pur.approve')||canEditPurchaseAny())?`<button class="btn btn-sm btn-accent" onclick="openPurReview('${p.id}')">🧾 مراجعة / اعتماد</button>`:''}
-          ${!purIsClosed(p) && !p.extKind && can('pur.fin_approve')?`<button class="btn btn-sm" style="border-color:var(--accent)" onclick="openPurApprove('${p.id}')">${purFinBtnLbl269(p)}</button>`:''}
-          ${canEditPurchase(p).ok?`<button class="btn btn-sm" onclick="openEditPurchase('${p.id}')">✏️ الكميات/الأسعار</button>`:''}
-          ${purStatus(p)==='approved' && can('pur.reopen')?`<button class="btn btn-sm" onclick="reopenPurchase('${p.id}')">🔄 إعادة فتح</button>`:''}
-          <button class="btn btn-sm" onclick="openPurchaseHistory('${p.id}')">🕘 السجل</button>
-        </div>
-      </div>
-    </div>`;
-  }).join('') : `<div class="empty">لسه مفيش فواتير شراء من المورد ده</div>`}
-  </div>
-  </div>
-  </div>
-  ${returns.length ? `
-  <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>↩️ المرتجعات (${returns.length} — ${money(b.totalReturns)})</span><button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقارير</button></div>
-  <div class="card" style="margin:0 0 8px;max-height:20vh;overflow:auto;padding:6px">
-  <table class="tcompact"><thead><tr><th>التاريخ</th><th>الصنف</th><th>القيمة</th><th>الفاتورة</th><th>الأثر المالي</th><th>ملاحظة</th></tr></thead>
-  <tbody>
-  ${returns.map(r=>{ const inv=r.invoiceId?DB.purchases.find(x=>x.id===r.invoiceId):null;
-    const eff = (r.creditAmount>0)
-      ? '<span class="tag tag-paid" style="font-size:9px">رصيد دائن '+money(r.creditAmount)+'</span>'+(r.payableReduction>0?' + خصم '+money(r.payableReduction):'')
-      : (r.payableReduction>0?'<span class="muted">خصم من المديونية '+money(r.payableReduction)+'</span>':'<span class="muted">—</span>');
-    return `<tr><td style="white-space:nowrap">${fmtDate(r.date)}</td><td>${r.name} ×${r.qty}</td><td>${money(r.total)}</td><td class="muted">${inv?'#'+inv.purchaseNo:'—'}</td><td>${eff}</td><td class="muted">${r.note||'—'}</td></tr>`;
-  }).join('')}
-  </tbody></table></div>` : ''}
   ${isOwnerSession() ? (sup.archived
     ? `<button class="btn" style="width:100%;margin-top:8px" onclick="restoreSupplier('${supplierId}')">♻️ استرجاع المورد من الأرشيف</button>`
     : `<button class="btn" style="width:100%;margin-top:8px;border-color:var(--danger);color:var(--danger)" onclick="archiveSupplier('${supplierId}')">🗄️ أرشفة المورد (بديل الحذف — بيتطلب رصيد صفر)</button>`) : ''}
+  
   `;
 }
 /* ============================================================
@@ -17706,6 +17991,14 @@ function supRetLines(supplierId){
   return out;
 }
 /* الكمية اللي اترجعت قبل كده من نفس البند (نفس الفاتورة + نفس الصنف) */
+/* م280 (سيف): نفس علامة «↩ اترجع منه N» اللي في كشف حساب المورد — في صفحة المورد ونافذة «فتح الفاتورة» كمان */
+function purItemRetTag280(p, it){
+  const ret = (p && it && it.partId) ? supRetReturnedQty(p.id, it.partId) : 0;
+  return ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : '';
+}
+function purRetTag280(p){
+  return p && (DB.supplierReturns || []).some(r=>r.invoiceId === p.id) ? `<span class="tag tag-partial" style="font-size:9.5px;margin-right:4px">↩ فيها مرتجع</span>` : '';
+}
 function supRetReturnedQty(invoiceId, partId){
   return DB.supplierReturns
     .filter(r=>r.invoiceId===invoiceId && r.partId===partId)
@@ -18224,6 +18517,7 @@ async function purFinApproveCus267(purchaseId, cusId, reason, wantMethod, amount
   if(!DB.custodies.find(c=>c.id===cusId)){ toast('العهدة دي مش مفتوحة', true); return; }
   /* م268 (مراجعة v287): مع صف العهدة بنقرا صف الفاتورة نفسها من السيرفر كمان — جهاز تاني اعتمدها أو دفع عليها
      في نفس اللحظة ⇒ مرفوض بدل ما تتدفع مرتين (المسار ده محتاج نت أصلاً، فالقراءة دي مالهاش تكلفة زيادة) */
+  const expNo280 = await reserveExpNo();   /* م280: قبل قراية السيرفر — مفيش await بين القراية والتعديلات */
   const [rd, rp] = await Promise.all([custodyServerRow263(cusId), purServerRow268(purchaseId)]);
   if(!rd.ok || !rp.ok){ toast('الدفع من العهدة محتاج نت عشان نتأكد إن العهدة لسه مفتوحة — جرّب تاني أو اختار حساب', true); return; }
   /* بعد الانتظار: السجلات ممكن اتبدّلت بالمزامنة اللحظية ⇒ نجيبها من جديد ونتحقق تاني */
@@ -18253,9 +18547,9 @@ async function purFinApproveCus267(purchaseId, cusId, reason, wantMethod, amount
   const reversed = purReversePayEffect(p);   // دفعة كاش قديمة من حساب ⇒ ترجع للحساب (مفيش ازدواج)
   p.paymentMethod = wantMethod;             // «كاش» — من غير دفعة تلقائية: المدفوع متسجّل من العهدة تحت
   const supNm = supName(p.supplierId), now = new Date().toISOString(), by = actorName(), src = custodySrcName(cus);
-  const spay = { id:uid('spay'), amount:pay, date:now, fromCustody:cus.id };
+  const spay = { id:uid('spay'), amount:pay, date:now, fromCustody:cus.id, method:custodyPayLabel(cus), by:actorName() };   /* م281 */
   p.payments = p.payments || []; p.payments.push(spay);
-  const supExp = { id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'supplier_payment', category:'سداد مورد',
+  const supExp = { id:uid('exp'), expNo:expNo280, txnType:'supplier_payment', category:'سداد مورد',
     amount:pay, note:supNm, description:'سداد فاتورة شراء #'+p.purchaseNo+' للمورد '+supNm, supplierId:p.supplierId,
     accountId:null, payAccount:custodyPayLabel(cus), fromCustody:cus.id, purchaseId:p.id, purchaseNo:p.purchaseNo, payId:spay.id,
     date:now, recordedBy:by, system:true };
@@ -18379,6 +18673,7 @@ async function purPayCredit269(pid, amount, accId, reason){
   if(!DB.finAccounts.find(a=>a.id===accId)){ toast('الحساب ده مش موجود', true); return; }
   /* م269 (مراجعة مستقلة): جهاز تاني دفع على الفاتورة أو قفلها وإحنا فاتحين الشباك (والمزامنة اللحظية لسه ماوصلتش) ⇒ مرفوض بدل الدفع مرتين.
      بنقرا صف الفاتورة من السيرفر «لو متاح» — النت واقع ⇒ الدفع من حساب بيكمل أوفلاين زي الأول (العهدة بس اللي محتاجة نت). */
+  const expNo280 = await reserveExpNo();   /* م280: قبل قراية السيرفر */
   const rp = await purServerRow268(pid);
   const p = DB.purchases.find(x=>x.id===pid);   // بعد الانتظار: السجل ممكن اتبدّل بالمزامنة اللحظية
   if(!p){ toast('الفاتورة غير موجودة', true); return; }
@@ -18393,9 +18688,9 @@ async function purPayCredit269(pid, amount, accId, reason){
   const rest = Math.round((c.cap - amount)*100)/100;
   const beforeBal = supplierBalance(p.supplierId).balance;
   const fm = addFinMove(acc.id, 'out', amount, 'supplier', 'سداد فاتورة شراء #'+p.purchaseNo+' — '+supNm, { refPurchase:p.id });
-  const spay = { id:uid('spay'), amount, date:now, accountId:acc.id, finMoveId:fm.id };
+  const spay = { id:uid('spay'), amount, date:now, accountId:acc.id, finMoveId:fm.id, method:acc.name, by:actorName() };   /* م281 */
   p.payments = p.payments || []; p.payments.push(spay);
-  DB.expenses.push({ id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'supplier_payment', category:'سداد مورد',
+  DB.expenses.push({ id:uid('exp'), expNo:expNo280, txnType:'supplier_payment', category:'سداد مورد',
     amount, note:supNm, description:'سداد فاتورة شراء #'+p.purchaseNo+' للمورد '+supNm, supplierId:p.supplierId,
     accountId:acc.id, payAccount:acc.name, purchaseId:p.id, purchaseNo:p.purchaseNo, payId:spay.id, finMoveId:fm.id,
     date:now, recordedBy:by, system:true });
@@ -18590,6 +18885,7 @@ async function saveSupplierPayment(supplierId){
   const voucherNo = ((document.getElementById('supPayVoucher')||{}).value||'').trim();
   const payNote = ((document.getElementById('supPayNote')||{}).value||'').trim();
   const paidTotal = amount;   // المبلغ المكتوب (قبل ما يتوزّع)
+  const expNo280 = paidTotal > 0 ? await reserveExpNo() : null;   /* م280: قبل قراية العهدة من السيرفر وقبل أي تعديل */
   /* م263: الدفع من عهدة موظف (الخيار «cus:<id>» في «الدفع من») — نفس صلاحية السداد من حساب (sup.pay فوق).
      (1) نقرا صف العهدة من السيرفر ونتبنّى حالته (مقفولة؟ استخدامات جهاز تاني؟) — جهاز قديم كان بيسدد من عهدة اتقفلت من جهاز تاني
          وحفظة الصف الكامل كانت بتفتحها تاني. النت واقع/المهلة (5 ثواني) ⇒ مرفوض (السداد من حساب عادي أوفلاين زي ما هو).
@@ -18607,9 +18903,9 @@ async function saveSupplierPayment(supplierId){
     if(payCus.status!=='open'){ toast('العهدة دي مش مفتوحة', true); refreshContent(); return; }
     const availCus = custodyAvailable(payCus);
     if(amount > availCus + 0.005){ toast('المتاح في العهدة #'+payCus.custodyNo+' '+money(availCus)+' بس', true); return; }
-    const bal2 = supplierBalance(supplierId).liability;   // المديونية ممكن اتغيّرت أثناء الانتظار
-    if(discAmt + amount > bal2 + 0.001){ toast('الخصم + المدفوع أكبر من المديونية علينا ('+money(bal2)+')', true); return; }
   }
+  { const bal2 = supplierBalance(supplierId).liability;   // المديونية ممكن اتغيّرت أثناء الانتظار (حجز الرقم / قراية العهدة) — م280: للحساب كمان مش للعهدة بس
+    if(discAmt + amount > bal2 + 0.001){ toast('الخصم + المدفوع أكبر من المديونية علينا ('+money(bal2)+')', true); return; } }
   const payCusId = payCus ? payCus.id : null;
   const accSel = payCusId ? null : DB.finAccounts.find(a=>a.id===payFromRaw);   /* من عهدة ⇒ مفيش حركة على أي حساب (الفلوس خرجت يوم إصدار العهدة) */
   const payMethodName = payCus ? custodyPayLabel(payCus) : (accSel ? accSel.name : null);   /* طريقة الدفع في كشف المورد */
@@ -18640,7 +18936,10 @@ async function saveSupplierPayment(supplierId){
         if(remaining<=0) continue;   // مسدَّدة بالكامل — مابتتسددش تاني
         const toPay = Math.min(remaining, amount);
         p.payments = p.payments || [];
-        const spay = {id:uid('spay'), amount:toPay, date:new Date().toISOString()};
+        const spay = {id:uid('spay'), amount:toPay, date:new Date().toISOString(), by:actorName()};   /* م281: نفس تفاصيل السداد العام */
+        if(payMethodName) spay.method = payMethodName;
+        if(voucherNo) spay.voucherNo = voucherNo;
+        if(payNote) spay.notes = payNote;
         if(payCusId) spay.fromCustody = payCusId;   /* م263 */
         p.payments.push(spay);
         amount -= toPay;
@@ -18668,7 +18967,7 @@ async function saveSupplierPayment(supplierId){
     if(accSel) addFinMove(accSel.id, 'out', paidTotal, 'supplier', 'سداد مورد: '+supNm);
     // also log as an expense so it reflects in accounts/reports
     // م80: supplierId متسجّل على المصروف — عشان أي مراجعة تقدر تطابق المدفوع من الخزنة بالمحسوب على المورد
-    supExp = {id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'supplier_payment', category:'سداد مورد',
+    supExp = {id:uid('exp'), expNo:expNo280 || nextExpNo(), txnType:'supplier_payment', category:'سداد مورد',
       amount: paidTotal, note: supNm, description:'سداد للمورد '+supNm, supplierId,
       accountId:accSel?accSel.id:null, payAccount:accSel?accSel.name:null, date:new Date().toISOString(),
       recordedBy:actorName(), system:true};
@@ -18930,7 +19229,7 @@ function renderNewPurchaseInvoice(){
   <div class="card" style="margin-bottom:18px">
     <div class="grid g4">
       <div class="form-row"><label class="f-label">المورد</label>
-        <select class="f" onchange="purchaseDraft.supplierId=this.value" data-ss data-ss-ph="🔎 اكتب جزء من اسم المورد…" data-ss-empty="مفيش مورد بالاسم ده">
+        <select class="f" onchange="purchaseDraft.supplierId=this.value" ${SUP_SS282}>
           <option value="">— اختار المورد —</option>
           ${supplierOptions(purchaseDraft.supplierId)}
         </select>
@@ -19136,17 +19435,17 @@ function ssEnhance(root){
   root.querySelectorAll('select[data-ss]').forEach(sel=>{ try{ ssMake(sel); }catch(e){ console.warn('ss', e); } });
 }
 function ssItems(sel){
-  const out = [];
+  const out = [], blank = sel.getAttribute('data-ss-blank') != null;   /* م282: «كل الموردين» / «بدون» يفضل اختيار */
   sel.querySelectorAll('option').forEach(o=>{
-    if(!o.value) return;
+    if(!o.value && !blank) return;
     const p = o.parentNode;
     const g = p && String(p.tagName||'').toUpperCase()==='OPTGROUP' ? (p.getAttribute('label')||'') : '';
-    out.push({ v:o.value, t:String(o.textContent||'').trim(), g });
+    out.push({ v:o.value, t:String(o.textContent||'').trim(), g, k:o.getAttribute('data-k') || '' });   /* م282: k = كلمات بحث زيادة (التليفون) */
   });
   return out;
 }
 /* الفلترة لوحدها (عشان تتختبر من غير متصفح) */
-function ssFilter(items, q){ return items.filter(x=>smartMatch(q, [x.t, x.g])); }
+function ssFilter(items, q){ return items.filter(x=>smartMatch(q, [x.t, x.g, x.k])); }
 function ssMake(sel){
   if(!sel || sel.getAttribute('data-ss-on')) return;
   sel.setAttribute('data-ss-on', '1');
@@ -19156,12 +19455,13 @@ function ssMake(sel){
   const inp = document.createElement('input');
   inp.className = 'f ss-in'; inp.type = 'text';
   inp.setAttribute('autocomplete', 'off');
-  inp.setAttribute('placeholder', sel.getAttribute('data-ss-ph') || '🔎 اكتب جزء من اسم النوع…');   /* م272: كل قايمة بكلامها */
+  inp.setAttribute('placeholder', sel.getAttribute('data-ss-ph') || '🔎 اكتب جزء من اسم النوع…');   /* م272: كل قايمة بكلامها (showCur بيظبطه تحت) */
   const list = document.createElement('div'); list.className = 'ss-list'; list.style.display = 'none';
   box.appendChild(inp); box.appendChild(list); box.appendChild(sel);
   sel.style.display = 'none';
   const cur = () => items.find(x=>x.v === sel.value);
-  const showCur = () => { const c = cur(); inp.value = c ? c.t : ''; };
+  const ph = sel.getAttribute('data-ss-ph') || '🔎 اكتب جزء من اسم النوع…';
+  const showCur = () => { const c = cur(); inp.value = c && c.v ? c.t : ''; inp.setAttribute('placeholder', c && !c.v ? c.t.replace(/^[\s—-]+|[\s—-]+$/g, '') + ' · 🔎 اكتب للبحث' : ph); };   /* الاختيار الفاضي ⇐ معناه ظاهر كتلميح */
   let hits = [], hi = 0;
   const draw = () => {
     const c = cur();
@@ -19174,9 +19474,10 @@ function ssMake(sel){
     }).join('') : `<div class="ss-empty">${escNote(sel.getAttribute('data-ss-empty') || 'مفيش نوع بالاسم ده')}</div>`;
     list.style.display = 'block';
   };
-  const mark = () => list.querySelectorAll('.ss-it').forEach(el=>el.classList.toggle('on', +el.getAttribute('data-i') === hi));
+  const mark = () => list.querySelectorAll('.ss-it').forEach(el=>{ const on = +el.getAttribute('data-i') === hi; el.classList.toggle('on', on); if(on && el.scrollIntoView) el.scrollIntoView({ block:'nearest' }); });
   const pick = i => {
     const x = hits[i]; if(!x) return;
+    hits = [];   /* م282: Enter تاني بعد الاختيار مايختارش أول سطر قديم («كل الموردين»/«بدون») */
     sel.value = x.v; showCur(); list.style.display = 'none';
     try{ sel.dispatchEvent(new Event('change', { bubbles:true })); }catch(e){}
   };
@@ -20146,6 +20447,121 @@ function applyCarryAndCredit(job, inv, total, depAmt, stamp){
   if(out.creditApplied > 0) inv.history[0].changes.push({ field:'💳 رصيد للعميل اتخصم', before:'—', after:money(out.creditApplied) });
   return out;
 }
+/* ============ م283 (قرار سيف 2026-11-23): إلغاء فاتورة متحصّلة ⇐ أثرها المالي يتعكس ============
+   بدل م207 («التحصيل بيتنقل للفاتورة الجديدة»): إلغاء الفاتورة أو إعادة فتح أمرها (لمن معاه الصلاحية) ⇐
+   كل دفعة عليها بتطلع تاني من نفس الحساب اللي دخلت فيه بحركة «↩ عكس تحصيل» بتاريخ يوم الإلغاء
+   (الأيام اللي فاتت زي ما هي — زي حذف المصروف م250). الفاتورة الجديدة بتبدأ نضيفة وتتحصّل عادي.
+   · العربون (depositId) مابيتعكسش — بيرجع مفتوح على أمر الشغل زي الأول (قرار سيف).
+   · «رصيد للعميل» اتخصم عليها (creditFromInvId) ⇐ الرصيد بيرجع للعميل (مفيش فلوس اتحركت أصلاً).
+   · دفعة من غير حساب ⇐ ماكانش ليها حركة خزنة ⇒ مفيش حاجة تتعكس.
+   · المخزون زي ما هو (م108). التحصيل المعلّق القديم (م207) لو موجود بيكمل زي ما هو. */
+function invRevPlan283(inv){
+  const plan = { acc:[], credit:[], none:[], total:0, creditTotal:0, byAcc:[], deposit:false };
+  ((inv && inv.payments) || []).forEach(p=>{
+    if(!p || p.reversed) return;
+    if(p.depositId){ plan.deposit = true; return; }
+    const a = _r2_207(p.amount);
+    if(!(a > 0.005)) return;
+    if(p.creditFromInvId){ plan.credit.push(p); plan.creditTotal = _r2_207(plan.creditTotal + a); }
+    else if(p.accountId){ plan.acc.push(p); plan.total = _r2_207(plan.total + a); }
+    else plan.none.push(p);
+  });
+  const m = new Map();
+  plan.acc.forEach(p=>m.set(p.accountId, _r2_207((m.get(p.accountId) || 0) + _r2_207(p.amount))));
+  plan.byAcc = [...m].map(([accountId, amount])=>{
+    const a = DB.finAccounts.find(x=>x.id === accountId);
+    return { accountId, name:a ? a.name : 'حساب مش موجود', amount, bal:a ? _r2_207(accBalance(accountId)) : 0 };
+  });
+  return plan;
+}
+/* «فلوس للعميل» لسه مفتوحة على الفاتورة (من نظام م207 القديم) ⇐ لازم تترد الأول — غير كده فلوس العميل تضيع مع الإلغاء */
+function invCredBlock283(inv){
+  const lost = ((inv && inv.payments) || []).find(p=>p && p.creditFromInvId && !p.reversed && (Number(p.amount) || 0) > 0.005 && (()=>{
+    const src = DB.invoices.find(i=>i.id === p.creditFromInvId); return !src || src.cancelled || !src.custCredit; })());
+  if(lost){ toast('الفاتورة دي اتخصم عليها رصيد للعميل (' + money(lost.amount) + ') من فاتورة اتلغت — الإلغاء محتاج تسوية يدوية مع المحاسب', true); return true; }
+  const cc = inv && inv.custCredit;
+  if(cc && (cc.status === 'open' || cc.status === 'credit') && Number(cc.remaining) > 0.005){
+    toast('الفاتورة دي عليها «فلوس للعميل» ' + money(cc.remaining) + ' لسه ماتردتش — ردّها للعميل الأول وبعدين الغي الفاتورة', true);
+    return true;
+  }
+  return false;
+}
+function invRevWarnHTML283(plan){
+  const short = plan.byAcc.filter(x=>x.bal - x.amount < -0.005);
+  let h = '';
+  if(plan.total > 0.005 || plan.creditTotal > 0.005){
+    h += '<div style="border-right:3px solid var(--danger);padding:6px 10px;margin:4px 0 10px;background:var(--surface-2)">↩ <b>التحصيل اللي على الفاتورة هيتعكس:</b><br>'
+      + plan.byAcc.map(x=>'• هيتشال <b>' + money(x.amount) + '</b> من ' + escNote(x.name)).join('<br>')
+      + (plan.creditTotal > 0.005 ? (plan.byAcc.length ? '<br>' : '') + '• رصيد العميل (' + money(plan.creditTotal) + ') هيرجعله تاني' : '')
+      + (short.length ? '<br><span style="color:var(--danger)">⚠️ ' + short.map(x=>'رصيد ' + escNote(x.name) + ' دلوقتي ' + money(x.bal) + ' — بعد العكس هيبقى بالسالب').join(' · ') + '</span>' : '')
+      + '<br><span class="muted">لو هتعمل فاتورة جديدة للأمر: حصّلها من جديد عادي (الفلوس اللي في الدرج). ولو مش هتتعمل تاني: الفلوس ترجع للعميل.</span></div>';
+  }
+  if(plan.deposit) h += '<div class="muted" style="margin-bottom:8px">💰 العربون مش هيتعكس — هيرجع مفتوح على أمر الشغل ويتخصم من الفاتورة الجديدة.</div>';
+  return h;
+}
+function invRevApply283(inv){
+  const plan = invRevPlan283(inv);
+  if(!plan.acc.length && !plan.credit.length && !plan.none.length) return null;
+  const at = new Date().toISOString(), by = actorName(), cust = DB.customers.find(c=>c.id === inv.customerId);
+  plan.acc.forEach(p=>{
+    /* رقم ثابت لكل دفعة (مراجعة م283): جهازين لغوا نفس الفاتورة (أوفلاين) أو الصادر اتعاد ⇒ صف واحد بس في القاعدة — مايتعكسش مرتين */
+    const fid = 'fmrev_' + inv.id + '_' + (p.id || ('n' + inv.payments.indexOf(p)));
+    if(!DB.finMoves.some(m=>m && m.id === fid)) addFinMove(p.accountId, 'out', _r2_207(p.amount), 'collection',
+      '↩ عكس تحصيل فاتورة #' + inv.invNo + ' (اتلغت)' + (cust ? ' — ' + cust.name : ''), { id:fid, invCancelRev:inv.id, revPayId:p.id || null });
+    p.reversed = { at, by, finMoveId:fid };
+  });
+  plan.credit.forEach(p=>{
+    const src = DB.invoices.find(i=>i.id === p.creditFromInvId), cc = src && !src.cancelled ? src.custCredit : null;
+    if(cc){
+      cc.remaining = _r2_207((Number(cc.remaining) || 0) + _r2_207(p.amount)); cc.status = 'credit';
+      cc.uses = (Array.isArray(cc.uses) ? cc.uses : []).filter(u=>u.invId !== inv.id);
+    }
+    p.reversed = { at, by, creditBack:!!cc };
+  });
+  plan.none.forEach(p=>{ p.reversed = { at, by, noMove:true }; });
+  inv.payReversal = { at, by, total:plan.total, creditBack:plan.creditTotal,
+    byAcc:plan.byAcc.map(x=>({ accountId:x.accountId, name:x.name, amount:x.amount })) };
+  return plan;
+}
+/* دفعات الفاتورة كأحداث بتاريخها (للتقارير اللي بتحسب «اتحصّل كام» بتاريخ الدفعة):
+   الفاتورة السارية ⇐ دفعاتها زي ما هي. الملغاة اللي تحصيلها اتعكس (م283) ⇐ الدفعة في يومها (+) والعكس في يوم الإلغاء (−) — زي الخزنة،
+   فالأيام والشهور اللي فاتت ماتتغيّرش. الملغاة قبل م283 (التحصيل اتنقل للفاتورة الجديدة) ⇐ برا زي الأول. */
+function invPayEvents283(inv, fn){
+  ((inv && inv.payments) || []).forEach(p=>{
+    if(!p) return;
+    const a = Number(p.amount) || 0;
+    if(!inv.cancelled){ fn(p.date, a, p); return; }
+    if(p.reversed && p.reversed.finMoveId){ fn(p.date, a, p); fn(p.reversed.at, -a, p); }
+  });
+}
+function invRevTxt283(rev){
+  if(!rev) return '—';
+  const parts = rev.byAcc.map(x=>money(x.amount) + ' من ' + x.name);
+  if(rev.creditTotal > 0.005) parts.push('رصيد العميل ' + money(rev.creditTotal) + ' رجعله');
+  return parts.join(' · ') || '—';
+}
+function invRevChanges283(rev){
+  if(!rev) return [];
+  return rev.byAcc.map(x=>({ field:'↩ عكس تحصيل — ' + escNote(x.name), before:money(x.amount), after:'اتشال من الحساب' }))
+    .concat(rev.creditTotal > 0.005 ? [{ field:'💳 رصيد العميل', before:money(rev.creditTotal), after:'رجع للعميل' }] : []);
+}
+function invRevTagHTML283(inv){
+  const r = inv && inv.cancelled && inv.payReversal;
+  if(!r || !(r.total > 0.005 || r.creditBack > 0.005)) return '';
+  return `<div class="muted" style="font-size:10.5px">↩ التحصيل اتعكس ${money(r.total)}${r.creditBack > 0.005 ? ' + رصيد ' + money(r.creditBack) : ''}</div>`;
+}
+/* م283: قبل الإلغاء — الفاتورة اتلغت أو اتحصّل عليها من جهاز تاني والمزامنة لسه ماوصلتش؟ ⇒ نوقف بدل ما نعكس غلط أو مرتين */
+function invCancelOk283(cur, rs){
+  if(!cur){ toast('الفاتورة غير موجودة', true); return false; }
+  const srv = rs && rs.ok ? rs.data : null;
+  if(cur.cancelled || (srv && srv.cancelled)){ toast('الفاتورة اتلغت بالفعل (يمكن من جهاز تاني)', true); return false; }
+  /* دفعة على السيرفر مش عندنا (اتحصّلت من جهاز تاني) ⇒ نوقف — عشان مانعكسش ناقص. دفعة عندنا لسه ماطلعتش للسيرفر (أوفلاين) عادي */
+  const sum = ps=>_r2_207((ps || []).reduce((t, x)=>t + (Number(x && x.amount) || 0), 0)), mine = new Set((cur.payments || []).map(x=>x && x.id).filter(Boolean));
+  const byId = new Map((cur.payments || []).filter(x=>x && x.id).map(x=>[x.id, x]));
+  const differs = x=>{ const l = x && x.id ? byId.get(x.id) : null; return !!l && (String(l.accountId || '') !== String(x.accountId || '') || Math.abs((Number(l.amount) || 0) - (Number(x.amount) || 0)) > 0.005); };
+  if(srv && ((srv.payments || []).some(x=>x && x.id && (!mine.has(x.id) || differs(x))) || sum(srv.payments) > sum(cur.payments) + 0.005)){ toast('اتسجّل تحصيل على الفاتورة دي من جهاز تاني — افتحها تاني وراجع قبل الإلغاء', true); return false; }
+  return !invCredBlock283(cur);
+}
 function invCarryNoteHTML(job){
   const c = jobPendingCarry(job), cr = custCreditsOf(job.customerId);
   let h = '';
@@ -20232,11 +20648,14 @@ async function saveCustRefund(kind, id){
   const acc = DB.finAccounts.find(a=>a.id===accId);
   if(!acc){ toast('اختار حساب الصرف', true); return; }
   if(!reason){ toast('اكتب السبب — إلزامي', true); return; }
+  const expNo280 = await reserveExpNo();   /* م280: قبل أي تعديل */
+  { const tNow = _custRefundTarget(kind, id);
+    if(!tNow || Math.abs((Number(tNow.amount) || 0) - (Number(t.amount) || 0)) > 0.005){ toast('الفلوس دي اتغيّرت أو اترجعت للعميل من جهاز تاني — افتح تاني', true); refreshContent(); return; } }
   const cust = DB.customers.find(x=>x.id===t.customerId)||{};
   const stamp = new Date().toISOString();
   const ref = t.kind==='inv' ? 'فاتورة #'+t.inv.invNo : 'أمر شغل #'+t.job.jobNo;
   const fm = addFinMove(acc.id, 'out', t.amount, 'cust_refund', 'رد فلوس للعميل — '+ref+' — '+(cust.name||''));
-  DB.expenses.push({ id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'cust_refund',
+  DB.expenses.push({ id:uid('exp'), expNo:expNo280, txnType:'cust_refund',
     category:'رد فلوس للعميل', description:'رد فلوس للعميل — '+ref+' — '+(cust.name||'')+' — السبب: '+reason,
     amount:t.amount, date:stamp, payAccount:acc.name, accountId:acc.id, customerId:t.customerId,
     ...(t.kind==='inv' ? { invoiceId:t.inv.id, invNo:t.inv.invNo } : { jobId:t.job.id, jobNo:t.job.jobNo }),
@@ -20580,12 +20999,12 @@ function invRowsHTML(){
       <td>#${inv.invNo}</td><td>${cust?escNote(cust.name):'—'}</td><td>${(cust&&cust.custType)||'فرد'}</td>
       <td>${job?'#'+job.jobNo:'—'}</td><td>${escNote(carTxt)}</td><td>${fmtDate(inv.date)}</td>
       <td>${money(inv.total)}</td><td>${money(paid)}${invPayBdHTML(inv)}</td>
-      <td>${inv.cancelled?'<span class="tag tag-cancel">ملغاة</span>':`<span class="tag ${map[st][1]}">${map[st][0]}</span>`}${custCreditTagHTML(inv)}</td>
+      <td>${inv.cancelled?'<span class="tag tag-cancel">ملغاة</span>':`<span class="tag ${map[st][1]}">${map[st][0]}</span>`}${custCreditTagHTML(inv)}${invRevTagHTML283(inv)}</td>
       <td><div class="row-actions">${!inv.cancelled && st!=='paid' && can('bill.collect')?`<button class="btn btn-sm btn-accent" onclick="openPaymentModal('${inv.id}')">تحصيل</button>`:''}
       ${!inv.cancelled && can('bill.edit')?`<button class="btn btn-sm" onclick="openEditInvoice('${inv.id}')">✏️ تعديل</button> `:''}
       ${!inv.cancelled && job && can('jobs.reopen')?`<button class="btn btn-sm" onclick="reopenJobOrder('${inv.id}')">🔄 إعادة فتح الأمر</button> `:''}
       ${!inv.cancelled && can('bill.cancel')?`<button class="btn btn-sm btn-danger" onclick="cancelInvoice('${inv.id}')">إلغاء</button>`:''}
-      ${!inv.cancelled && inv.custCredit && inv.custCredit.status==='open' && can('bill.refund')?`<button class="btn btn-sm btn-accent" onclick="openCustRefund('inv','${inv.id}')">💸 فلوس للعميل</button>`:''}
+      ${!inv.cancelled && inv.custCredit && (inv.custCredit.status==='open' || (inv.custCredit.status==='credit' && Number(inv.custCredit.remaining) > 0.005)) && can('bill.refund')?`<button class="btn btn-sm btn-accent" onclick="openCustRefund('inv','${inv.id}')">💸 فلوس للعميل</button>`:''}
       ${can('bill.history')?`<button class="btn btn-sm" onclick="openInvoiceHistory('${inv.id}')">🕘 السجل</button>`:''}${job?`<button class="btn btn-sm" onclick="openWorkOrderReport('${job.id}')">📈 الربحية</button> `:''}${can('bill.print')?`<button class="btn btn-sm" onclick="printInvoice('${inv.id}')">🖨</button> <button class="btn btn-sm" onclick="downloadInvoice('${inv.id}')">⬇ تحميل</button>${inv.cancelled?'':` <button class="btn btn-sm" onclick="printExitPermit('${inv.id}')" title="إذن تصريح خروج السيارة">🚗 إذن خروج</button>`}`:''}</div></td>
     </tr>`;
   }).join('') + pgRowHTML(k229, list.length, 10, 'refreshInvTable()');
@@ -20614,7 +21033,7 @@ function invoicesCSVContent(){
     rows.push(['#'+inv.invNo, fmtDate(inv.date), cust ? cust.name : '', cust ? (cust.phone||'') : '',
       carRow ? [carRow.make, carRow.model].filter(Boolean).join(' ') : '', carRow ? (carRow.plate||'') : '', job ? '#'+job.jobNo : '',
       (cust && cust.custType) || 'فرد', r2(sub), r2(inv.discount), r2(inv.vatAmount), r2(inv.total), paid,
-      bd.map(x=>x.amount + ' ' + x.label).join(' · '), rest, inv.cancelled ? 'ملغية' : 'سارية']);
+      bd.map(x=>x.amount + ' ' + x.label).join(' · '), rest, inv.cancelled ? 'ملغية' + (inv.payReversal && inv.payReversal.total > 0.005 ? ' — التحصيل اتعكس ' + inv.payReversal.total : '') : 'سارية']);
     if(inv.cancelled) return;
     live++;
     tot.sub += sub; tot.disc += +inv.discount||0; tot.vat += +inv.vatAmount||0; tot.total += +inv.total||0; tot.paid += paid; tot.rest += rest;
@@ -20737,8 +21156,9 @@ function editInvRecalc(invId){
 }
 async function saveEditInvoice(invId){
   if(!can('bill.edit')){ toast('مالكش صلاحية تعديل الفواتير', true); return; }
+  const rs283 = await invServerRow283(invId);   /* م283 (مراجعة): اتلغت من جهاز تاني؟ */
   const inv = DB.invoices.find(i=>i.id===invId);
-  if(!inv || inv.cancelled){ toast('الفاتورة غير متاحة للتعديل', true); return; }
+  if(!inv || inv.cancelled || (rs283.ok && rs283.data && rs283.data.cancelled)){ toast('الفاتورة غير متاحة للتعديل (يمكن اتلغت من جهاز تاني)', true); return; }
   const reason = (document.getElementById('eiReason')||{}).value.trim();
   if(!reason){ toast('اكتب سبب التعديل — بيتسجل في سجل الفاتورة', true); return; }
   const c = editInvCalc(inv);
@@ -20841,7 +21261,8 @@ function _invoiceHistoryModal(invId){
   `, true);
 }
 /* ---------- إعادة فتح أمر الشغل (لتعديل البنود) ---------- */
-/* ⚠️ قرار سيف (م108): إعادة فتح أمر الشغل **مترجّعش** حركات المخزون
+/* م283: التحصيل اللي على الفاتورة بيتعكس من الحسابات (زي إلغاء الفاتورة بالظبط).
+   ⚠️ قرار سيف (م108): إعادة فتح أمر الشغل **مترجّعش** حركات المخزون
    تلقائياً — مقصود. القطع ممكن تكون مركّبة، والأمر أصلاً بيترجع «جاري
    الشغل» ببنوده، فالرجوع التلقائي هيعمل ازدواج. التحذير مكتوب صريح في
    نص التأكيد تحت. متغيّرش ده من غير سيف. */
@@ -20852,102 +21273,115 @@ function reopenJobOrder(invId){
   if(inv.cancelled){ toast('الفاتورة ملغاة بالفعل — أمر الشغل مفتوح', true); return; }
   const job = DB.jobs.find(j=>j.id===inv.jobId);
   if(!job){ toast('أمر الشغل غير موجود', true); return; }
-  const paid = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
+  if(invCredBlock283(inv)) return;
   askConfirmReason(
     'إعادة فتح أمر الشغل #'+job.jobNo+'؟<br><br>'+
     '<span style="font-size:12.5px">هيحصل الآتي:<br>• <b>الفاتورة #'+inv.invNo+' هتتلغي</b> وتخرج من حسابات المبيعات والمديونيات.<br>'+
     '• أمر الشغل هيرجع «جاري الشغل» وتقدر تعدّل بنوده.<br>'+
     '• بعد ما تخلص التعديل <b>لازم تصدر فاتورة جديدة</b>.<br><br>'+
-    (invCarryAmount(inv)>0.005?'<b style="color:var(--accent)">💰 المحصّل على الفاتورة دي ('+money(invCarryAmount(inv))+') هيتنقل تلقائياً للفاتورة الجديدة لما تصدرها — <u>من غير</u> تحصيل جديد ولا حركة خزنة تانية. ولو الجديدة أقل، الفرق هيظهر «فلوس للعميل».</b><br><br>':'')+
+    invRevWarnHTML283(invRevPlan283(inv))+   /* م283 */
     '<b>مفيش أي حركة مخزون هترجع تلقائياً.</b></span>',
-    async (reason)=>{
-      inv.cancelled = true;
-      inv.cancelledAt = new Date().toISOString();
-      inv.cancelReason = 'إعادة فتح أمر الشغل — '+(reason||'');
-      /* م179ج: عربون كان متطبق على الفاتورة دي؟ يرجع «مفتوح» زي إلغاء الفاتورة بالظبط —
-         كان بيفضل «مُسوّى» على فاتورة ملغاة، فالفاتورة الجديدة تطلب من العميل المبلغ كامل رغم إن عربونه في الخزنة */
-      const dApplied179 = (job.deposits||[]).find(d=>d.status==='applied' && d.appliedInvoiceId===inv.id);
-      if(dApplied179){ dApplied179.status = 'open'; delete dApplied179.appliedInvoiceId; delete dApplied179.appliedInvoiceNo; delete dApplied179.appliedAt; }
-      const carry207 = stashPayCarry(job, inv);   /* م207: التحصيل بيستنى الفاتورة الجديدة */
-      invLog(inv, 'reopened', [
-        { field:'حالة الفاتورة', before:'صادرة', after:'ملغاة (إعادة فتح الأمر)' },
-        { field:'حالة أمر الشغل', before:job.status, after:'جاري الشغل' },
-        ...(carry207 ? [{ field:'💰 التحصيل', before:money(invCarryAmount(inv)), after:'هيتنقل للفاتورة الجديدة' }] : []),
-        ...(dApplied179 ? [{ field:'💰 العربون (إيصال #'+dApplied179.depNo+')', before:'مطبّق على الفاتورة', after:'رجع مفتوح على أمر الشغل' }] : [])
-      ], reason);
-      job.status = 'جاري الشغل';
-      job.deliveredAt = null;
-      job.reopenedAt = new Date().toISOString();
-      job.reopenedBy = actorName();
-      await Promise.all([saveKey('invoices', DB.invoices), saveKey('jobs', DB.jobs)]);
-      await logAction('🔄 إعادة فتح أمر الشغل #'+job.jobNo+auditDetails([
-        ['الفاتورة الملغاة', '#'+inv.invNo], ['إجمالي الفاتورة', money(inv.total)],
-        ['المحصّل عليها', paid>0?money(paid):'—'], ['السبب', reason||'—']
-      ]));
-      pushNotif({ category:'financial', type:'job_reopen', priority:'critical', amount:inv.total,
-        action:(actorName()||'مستخدم')+' أعاد فتح أمر الشغل #'+job.jobNo+' وألغى فاتورة #'+inv.invNo,
-        refType:'invoice', refNo:inv.invNo });
-      closeModal(); toast('اتفتح أمر الشغل #'+job.jobNo+' — عدّل البنود وبعدها اصدر فاتورة جديدة'); refreshContent();
-    });
+    (reason)=>doReopenJob283(invId, reason));   /* م283: عملية مسمّاة ⇒ قفل + سجل انقطاع الكهربا (م248) */
+}
+async function doReopenJob283(invId, reason){
+  if(!can('jobs.reopen')){ toast('مالكش صلاحية إعادة فتح أوامر الشغل', true); return; }
+  const rs = await invServerRow283(invId);   /* م283: قراية السيرفر قبل أي تعديل (قاعدة م280) */
+  const cur = DB.invoices.find(i=>i.id===invId), jb = cur ? DB.jobs.find(j=>j.id===cur.jobId) : null;   // بعد الانتظار: ممكن اتبدّلوا بالمزامنة
+  if(!invCancelOk283(cur, rs)){ refreshContent(); return; }
+  if(!jb){ toast('أمر الشغل غير موجود', true); return; }
+  const paid = (cur.payments||[]).reduce((s,p)=>s+p.amount,0);
+  const st0 = jb.status;
+  cur.cancelled = true;
+  cur.cancelledAt = new Date().toISOString();
+  cur.cancelReason = 'إعادة فتح أمر الشغل — '+(reason||'');
+  /* م179ج: عربون كان متطبق على الفاتورة دي؟ يرجع «مفتوح» زي إلغاء الفاتورة بالظبط —
+     كان بيفضل «مُسوّى» على فاتورة ملغاة، فالفاتورة الجديدة تطلب من العميل المبلغ كامل رغم إن عربونه في الخزنة */
+  const dApplied179 = (jb.deposits||[]).find(d=>d.status==='applied' && d.appliedInvoiceId===cur.id);
+  if(dApplied179){ dApplied179.status = 'open'; delete dApplied179.appliedInvoiceId; delete dApplied179.appliedInvoiceNo; delete dApplied179.appliedAt; }
+  const rev = invRevApply283(cur);   /* م283: التحصيل بيتعكس من الحسابات (بدل ما يستنى الفاتورة الجديدة) */
+  invLog(cur, 'reopened', [
+    { field:'حالة الفاتورة', before:'صادرة', after:'ملغاة (إعادة فتح الأمر)' },
+    { field:'حالة أمر الشغل', before:st0, after:'جاري الشغل' },
+    ...invRevChanges283(rev),
+    ...(dApplied179 ? [{ field:'💰 العربون (إيصال #'+dApplied179.depNo+')', before:'مطبّق على الفاتورة', after:'رجع مفتوح على أمر الشغل' }] : [])
+  ], reason);
+  jb.status = 'جاري الشغل';
+  jb.deliveredAt = null;
+  jb.reopenedAt = new Date().toISOString();
+  jb.reopenedBy = actorName();
+  await Promise.all([saveKey('invoices', DB.invoices), saveKey('jobs', DB.jobs), ...(rev && rev.acc.length ? [saveKey('finMoves', DB.finMoves)] : [])]);
+  await logAction('🔄 إعادة فتح أمر الشغل #'+jb.jobNo+auditDetails([
+    ['الفاتورة الملغاة', '#'+cur.invNo], ['إجمالي الفاتورة', money(cur.total)],
+    ['المحصّل عليها', paid>0?money(paid):'—'], ['التحصيل اللي اتعكس', rev ? invRevTxt283(rev) : null], ['السبب', reason||'—']
+  ]));
+  pushNotif({ category:'financial', type:'job_reopen', priority:'critical', amount:cur.total,
+    action:(actorName()||'مستخدم')+' أعاد فتح أمر الشغل #'+jb.jobNo+' وألغى فاتورة #'+cur.invNo+(rev && rev.total > 0.005 ? ' (اتعكس تحصيل '+money(rev.total)+')' : ''),
+    refType:'invoice', refNo:cur.invNo });
+  closeModal(); toast('اتفتح أمر الشغل #'+jb.jobNo+(rev && rev.total > 0.005 ? ' واتعكس التحصيل ('+money(rev.total)+')' : '')+' — عدّل البنود وبعدها اصدر فاتورة جديدة'); refreshContent();
 }
 /* ---------- إلغاء الفاتورة (حتى لو محصّلة — لصاحب الصلاحية) ----------
-   ⚠️ قرار سيف (م108): الإلغاء **مايرجّعش** المخزون ولا يعكس القيود المالية
-   تلقائياً — مقصود. التسوية بتتعمل يدوي من الشاشات المخصصة، والتحذير
-   مكتوب صريح في نص التأكيد. متغيّرش ده من غير سيف. */
+   ⚠️ قرار سيف (م108): الإلغاء **مايرجّعش** المخزون تلقائياً — مقصود.
+   م283 (قرار سيف): أثرها المالي بيتعكس — التحصيل بيطلع من نفس الحسابات (invRevApply283)، والعربون بيرجع مفتوح على الأمر. */
 function cancelInvoice(invId){
   if(!can('bill.cancel')){ toast('مالكش صلاحية إلغاء الفواتير', true); return; }
   const inv = DB.invoices.find(i=>i.id===invId);
   if(!inv){ toast('الفاتورة غير موجودة', true); return; }
   if(inv.cancelled){ toast('الفاتورة ملغاة بالفعل', true); return; }
-  const paid = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
-  const warn = paid>0
-    ? 'الفاتورة #'+inv.invNo+' <b>محصّل عليها '+money(paid)+' بالفعل</b>.<br><br>'+
-      '<span style="font-size:12.5px">إلغاء الفاتورة <b>مش هيرجّع حركات المخزون تلقائياً</b>.<br>'+
-      (inv.jobId && invCarryAmount(inv)>0.005
-        ? '💰 المحصّل ('+money(invCarryAmount(inv))+') هيفضل على أمر الشغل ويتنقل <b>تلقائياً</b> للفاتورة الجديدة لما تصدرها — من غير تحصيل جديد. ولو مش هتصدر فاتورة تانية، رد الفلوس للعميل من أمر الشغل.<br><br>تحب تكمّل؟</span>'
-        : 'لو محتاج تصحيح في المخزون أو الحسابات، لازم تعمله يدوي من الشاشات المخصصة لكده.<br><br>تحب تكمّل؟</span>')
-    : 'إلغاء الفاتورة #'+inv.invNo+'؟<br><span style="font-size:12.5px">هتُستبعد من كل حسابات المبيعات والمديونيات، وتقدر تصدر فاتورة جديدة لنفس أمر الشغل. <b>مفيش حركة مخزون هترجع تلقائياً.</b></span>';
-  askConfirmReason(warn, async (reason)=>{
-    inv.cancelled = true;
-    inv.cancelledAt = new Date().toISOString();
-    inv.cancelReason = reason||'';
-    /* م127 (قرار سيف): عربون كان متطبق على الفاتورة دي؟ يرجع «مفتوح» على أمر الشغل —
-       الفلوس أصلاً في الخزنة ماتحركتش، وكده حماية الإلغاء تفضل شغالة والعربون مايضيعش */
-    let depReverted = null;
-    const depJob = inv.jobId ? DB.jobs.find(j=>j.id===inv.jobId) : null;
-    if(depJob){
-      const dApplied = (depJob.deposits||[]).find(d=>d.status==='applied' && d.appliedInvoiceId===inv.id);
-      if(dApplied){
-        dApplied.status = 'open';
-        delete dApplied.appliedInvoiceId; delete dApplied.appliedInvoiceNo; delete dApplied.appliedAt;
-        depReverted = dApplied;
-      }
+  if(invCredBlock283(inv)) return;
+  const paid0 = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
+  const warn = (paid0>0
+    ? 'الفاتورة #'+inv.invNo+' <b>محصّل عليها '+money(paid0)+' بالفعل</b>.<br><br><span style="font-size:12.5px">'
+    : 'إلغاء الفاتورة #'+inv.invNo+'؟<br><span style="font-size:12.5px">هتُستبعد من كل حسابات المبيعات والمديونيات، وتقدر تصدر فاتورة جديدة لنفس أمر الشغل. ')
+    + invRevWarnHTML283(invRevPlan283(inv))   /* م283 */
+    + '<b>مفيش حركة مخزون هترجع تلقائياً.</b>' + (paid0>0 ? '<br><br>تحب تكمّل؟' : '') + '</span>';
+  askConfirmReason(warn, (reason)=>doCancelInvoice283(invId, reason));   /* م283: عملية مسمّاة ⇒ قفل + سجل انقطاع الكهربا (م248) */
+}
+async function doCancelInvoice283(invId, reason){
+  if(!can('bill.cancel')){ toast('مالكش صلاحية إلغاء الفواتير', true); return; }
+  const rs = await invServerRow283(invId);   /* م283: قراية السيرفر قبل أي تعديل (قاعدة م280) */
+  const cur = DB.invoices.find(i=>i.id===invId);   // بعد الانتظار: ممكن اتبدّلت بالمزامنة
+  if(!invCancelOk283(cur, rs)){ refreshContent(); return; }
+  const paid = (cur.payments||[]).reduce((s,p)=>s+p.amount,0);
+  cur.cancelled = true;
+  cur.cancelledAt = new Date().toISOString();
+  cur.cancelReason = reason||'';
+  /* م127 (قرار سيف): عربون كان متطبق على الفاتورة دي؟ يرجع «مفتوح» على أمر الشغل —
+     الفلوس أصلاً في الخزنة ماتحركتش، وكده حماية الإلغاء تفضل شغالة والعربون مايضيعش */
+  let depReverted = null;
+  const depJob = cur.jobId ? DB.jobs.find(j=>j.id===cur.jobId) : null;
+  if(depJob){
+    const dApplied = (depJob.deposits||[]).find(d=>d.status==='applied' && d.appliedInvoiceId===cur.id);
+    if(dApplied){
+      dApplied.status = 'open';
+      delete dApplied.appliedInvoiceId; delete dApplied.appliedInvoiceNo; delete dApplied.appliedAt;
+      depReverted = dApplied;
     }
-    const carry207 = depJob ? stashPayCarry(depJob, inv) : null;   /* م207 */
-    invLog(inv, 'cancelled', [
-      { field:'حالة الفاتورة', before:'صادرة', after:'ملغاة' },
-      ...(paid>0 ? [{ field:'المحصّل وقت الإلغاء', before:money(paid), after: carry207 ? 'هيتنقل للفاتورة الجديدة' : 'محتاج تسوية يدوية' }] : []),
-      ...(depReverted ? [{ field:'💰 العربون (إيصال #'+depReverted.depNo+')', before:'مطبّق على الفاتورة', after:'رجع مفتوح على أمر الشغل' }] : [])
-    ], reason);
-    await saveKey('invoices', DB.invoices);
-    if(carry207 && !depReverted) await saveKey('jobs', DB.jobs);   /* م207 */
-    if(depReverted){
-      await saveKey('jobs', DB.jobs);
-      await logAction('💰 عربون '+money(depReverted.amount)+' (إيصال #'+depReverted.depNo+') رجع «مفتوح» بعد إلغاء فاتورة #'+inv.invNo);
-    }
-    const cstI = DB.customers.find(c=>c.id===inv.customerId);
-    await logAction('🚫 إلغاء فاتورة #'+inv.invNo+auditDetails([
-      ['العميل', cstI?cstI.name:null], ['تاريخ الفاتورة', fmtDate(inv.date)],
-      ['الإجمالي', money(inv.total)], ['المحصّل عليها', paid>0?money(paid):'—'],
-      ['الخصم', inv.discount?money(inv.discount):null],
-      ['الضريبة', inv.vatAmount?money(inv.vatAmount)+' ('+inv.vatRate+'%)':null],
-      ['عدد البنود', (inv.items||[]).length], ['السبب', reason||'—']
-    ]));
-    pushNotif({ category:'financial', type:'invoice_cancel', priority: paid>0?'critical':'high', amount:inv.total,
-      action:(actorName()||'مستخدم')+' ألغى فاتورة #'+inv.invNo+(paid>0?' (محصّل عليها '+money(paid)+')':''),
-      refType:'invoice', refNo:inv.invNo });
-    toast('تم إلغاء الفاتورة'); refreshContent();
-  });
+  }
+  const rev = invRevApply283(cur);   /* م283 */
+  invLog(cur, 'cancelled', [
+    { field:'حالة الفاتورة', before:'صادرة', after:'ملغاة' },
+    ...(paid>0 ? [{ field:'المحصّل وقت الإلغاء', before:money(paid), after: rev && (rev.total > 0.005 || rev.creditTotal > 0.005) ? '↩ اتعكس' : '—' }] : []),
+    ...invRevChanges283(rev),
+    ...(depReverted ? [{ field:'💰 العربون (إيصال #'+depReverted.depNo+')', before:'مطبّق على الفاتورة', after:'رجع مفتوح على أمر الشغل' }] : [])
+  ], reason);
+  await Promise.all([saveKey('invoices', DB.invoices), ...(rev && rev.acc.length ? [saveKey('finMoves', DB.finMoves)] : [])]);
+  if(depReverted){
+    await saveKey('jobs', DB.jobs);
+    await logAction('💰 عربون '+money(depReverted.amount)+' (إيصال #'+depReverted.depNo+') رجع «مفتوح» بعد إلغاء فاتورة #'+cur.invNo);
+  }
+  const cstI = DB.customers.find(c=>c.id===cur.customerId);
+  await logAction('🚫 إلغاء فاتورة #'+cur.invNo+auditDetails([
+    ['العميل', cstI?cstI.name:null], ['تاريخ الفاتورة', fmtDate(cur.date)],
+    ['الإجمالي', money(cur.total)], ['المحصّل عليها', paid>0?money(paid):'—'],
+    ['التحصيل اللي اتعكس', rev ? invRevTxt283(rev) : null],
+    ['الخصم', cur.discount?money(cur.discount):null],
+    ['الضريبة', cur.vatAmount?money(cur.vatAmount)+' ('+cur.vatRate+'%)':null],
+    ['عدد البنود', (cur.items||[]).length], ['السبب', reason||'—']
+  ]));
+  pushNotif({ category:'financial', type:'invoice_cancel', priority: paid>0?'critical':'high', amount:cur.total,
+    action:(actorName()||'مستخدم')+' ألغى فاتورة #'+cur.invNo+(paid>0?' (محصّل عليها '+money(paid)+(rev && rev.total > 0.005 ? ' — اتعكس '+money(rev.total) : '')+')':''),
+    refType:'invoice', refNo:cur.invNo });
+  toast('تم إلغاء الفاتورة'+(rev && rev.total > 0.005 ? ' — واتعكس التحصيل ('+money(rev.total)+')' : '')); refreshContent();
 }
 /* ============ الملاحظة 62: تحصيل بوسائل سداد متعددة (Split Payment) ============
    الفاتورة الواحدة ممكن تتسدد بأكتر من وسيلة مع بعض (كاش + انستاباي + فيزا + تحويل...).
@@ -21030,6 +21464,9 @@ function payRecalc(invId){
 }
 async function savePayment(invId){
   if(!can('bill.collect')){ toast('مالكش صلاحية التحصيل', true); return; }
+  /* م283 (مراجعة): الفاتورة اتلغت من جهاز تاني والمزامنة لسه ماوصلتش ⇒ التحصيل كان بيرجّعها «سارية» ويمسح العكس */
+  const rs283 = await invServerRow283(invId);
+  if(rs283.ok && rs283.data && rs283.data.cancelled){ toast('الفاتورة دي اتلغت من جهاز تاني — مينفعش تحصيل عليها', true); closeModal(); refreshContent(); return; }
   const inv = DB.invoices.find(i=>i.id===invId);
   if(!inv){ toast('الفاتورة غير موجودة', true); return; }
   if(inv.cancelled){ toast('الفاتورة ملغاة — مينفعش تحصيل عليها', true); return; }
@@ -21598,11 +22035,11 @@ function renderReceivables(){
   // التحصيلات: الدفعات المحصلة فعلياً خلال الفترة (أياً كان تاريخ فاتورتها) + تقسيم وسائل السداد
   let collectedTotal = 0;
   const byMethod = {};
-  activeInvoices.forEach(inv=>(inv.payments||[]).forEach(p=>{
-    if(!inPeriod(p.date, range)) return;
-    collectedTotal += p.amount;
+  DB.invoices.forEach(inv=>invPayEvents283(inv, (dt, amt, p)=>{   /* م283: الملغاة اللي اتعكست ⇐ + يومها و− يوم الإلغاء */
+    if(!inPeriod(dt, range)) return;
+    collectedTotal += amt;
     const m = p.method || 'كاش';
-    byMethod[m] = (byMethod[m]||0) + p.amount;
+    byMethod[m] = (byMethod[m]||0) + amt;
   }));
   // المديونيات: المتبقي على فواتير الفترة، مقسمة أفراد/شركات + أكبر المدينين
   const debtorMap = {};
@@ -22069,7 +22506,7 @@ function setFinPreset(p){ finPeriod.preset = p; refreshContent(); }
 function renderFinance(){
   const range = periodRange(finPeriod);
   const pm = DB.finMoves.filter(m=>inPeriod(m.date, range));
-  const collections = pm.filter(m=>m.kind==='collection').reduce((s,m)=>s+m.amount,0);
+  const collections = pm.filter(m=>m.kind==='collection').reduce((s,m)=>s+(m.type==='out' ? -1 : 1)*m.amount,0);   /* م283: عكس تحصيل فاتورة ملغاة بيتخصم */
   /* م277 (سيف): «إجمالي المصروفات» = كل اللي اتصرف كمصروف — العادي + السلف + المكافآت + المرتبات (زي «تقارير المصروفات» من م251).
      كانت العادي بس، فسلف النهارده (7,600) ماكانتش باينة. الراجع لنفس النوع (زي إلغاء صرف مرتب) بيتخصم. الموردين كارتهم لوحدهم. */
   const EXP_KINDS277 = [['expense','مصروفات'],['advance','سلف'],['reward','مكافآت'],['salary','مرتبات']];
@@ -22163,6 +22600,7 @@ function finMvKindLbl278(m){
   if(m.kind === 'correction') return 'تصحيح وسيلة دفع';
   if(m.kind === 'custody_settle') return 'تسوية عهدة';
   if(m.kind === 'reversal') return 'رجوع / عكس قيود';
+  if(m.kind === 'collection' && m.type === 'out') return '↩ عكس تحصيل فاتورة ملغاة';   /* م283 */
   const base = FLOW_LBL276[m.kind] || 'أخرى';
   return (m.type === 'in' && FLOW_OUT276.includes(m.kind)) ? 'رجوع ' + base : base;
 }
@@ -22776,7 +23214,7 @@ function todayFlow276(){
   DB.finMoves.forEach(m=>{
     if(m.kind === 'transfer' || m.kind === 'correction' || m.kind === 'custody_settle' || !inPeriod(m.date, r)) return;   /* حركات داخلية بين حسابات */
     const a = Number(m.amount) || 0, base = FLOW_LBL276[m.kind] || 'أخرى';
-    const l = m.kind === 'reversal' ? 'رجوع / عكس قيود' : (m.type === 'in' && FLOW_OUT276.includes(m.kind)) ? 'رجوع ' + base : base;
+    const l = m.kind === 'reversal' ? 'رجوع / عكس قيود' : (m.kind === 'collection' && m.type === 'out') ? '↩ عكس تحصيل فواتير ملغاة' : (m.type === 'in' && FLOW_OUT276.includes(m.kind)) ? 'رجوع ' + base : base;
     if(m.type === 'in'){ o.in += a; o.inBy[l] = (o.inBy[l] || 0) + a; }
     else { o.out += a; o.outBy[l] = (o.outBy[l] || 0) + a; }
   });
@@ -23150,7 +23588,7 @@ function renderExpenseList(){
 function openNewExpenseModal(){
   if(DB.expenseCategories.length===0){ toast('كوّد أنواع المصروفات الأول من تبويب "أنواع المصروفات"', true); setExpenseView('categories'); return; }
   const today = attDateStr(Date.now());
-  const nextNoVal = nextNo(DB.expenses,'expNo');
+  const nextNoVal = nextExpNo();   /* م280: للعرض بس — الرقم الفعلي بيتحجز وقت الحفظ */
   _expPh = { expId:null, photos:[] };   /* م249 */
   _overOk275 = '';
   openModal(`
@@ -23445,7 +23883,8 @@ async function saveExpense(){
   /* م249: صور الفاتورة بتترفع لمخزن الصور الأول — النت فاصل ⇐ المصروف مايتسجلش والفلوس ماتتخصمش */
   const ph = (_expPh && !_expPh.expId) ? _expPh : null;
   const expId = (ph && ph.newId) || uid('exp');
-  const expNo = nextNo(DB.expenses,'expNo');
+  const expNo = (ph && ph.no) || await reserveExpNo();   /* م280: رقم واحد للمحاولة كلها — لو الرفع وقع وجربت تاني الصورة تفضل مطبوع عليها نفس الرقم */
+  if(ph) ph.no = expNo;
   let photos = [];
   if(ph && ph.photos.length){
     if(ph.photos.length > EXP_MAX_PHOTOS){ toast('أقصى حاجة صورتين للمصروف — شيل صورة', true); return; }
@@ -23659,13 +24098,16 @@ async function custodyServerRow263(custodyId){
   return { ok:true, data:(r && r.data) || null };
 }
 /* م268: نفس قراءة م263 لصف فاتورة شراء (نفس المهلة) — بيستخدمها الاعتماد من العهدة عشان جهازين مايدفعوش نفس الفاتورة */
-async function purServerRow268(purchaseId){
+async function purServerRow268(purchaseId){ return srvRow283('purchases', purchaseId); }
+function invServerRow283(invId){ return srvRow283('invoices', invId); }
+/* صف واحد من السيرفر «لو متاح» (مهلة قصيرة) — النت واقع ⇒ ok:false والعملية بتكمل باللي عندنا */
+async function srvRow283(key, purchaseId){
   const bad = { ok:false, data:null };
   if(!purchaseId || !sb || typeof sb.from !== 'function') return bad;
   let timer = null, res = null;
   try{
     res = await Promise.race([
-      sb.from(TABLE_MAP.purchases).select('id,data').eq('id', purchaseId),
+      sb.from(TABLE_MAP[key]).select('id,data').eq('id', purchaseId),
       new Promise((_, rej)=>{ timer = setTimeout(()=>rej(new Error('timeout')), _custodyReadMs); })
     ]);
   }catch(e){ return bad; }
@@ -23916,6 +24358,7 @@ async function saveSettleCustody(custodyId, opts){
   const notes = opts.notes !== undefined ? opts.notes : ((document.getElementById('clNotes')||{}).value||'').trim();
   /* م263 (مراجعة): قبل الحساب بنقرا صف العهدة من السيرفر (5 ثواني): جهاز تاني ممكن يكون سدد منها (استخداماته تدخل التسوية) أو قفلها (مانقفلهاش
      مرتين ومانرجّعش المتبقي مرتين). النت واقع/المهلة ⇒ نكمّل بالبيانات المحلية زي ما كانت التسوية دايماً — والدمج وقت الحفظ بيبلّغ المالك لو سداد وصل بعدها. */
+  const nos280 = await reserveExpNos(_custodyLines.length);   /* م280: قبل قراية السيرفر — مفيش await بعدها لحد التعديلات */
   const rd = await custodyServerRow263(custodyId);
   c = DB.custodies.find(x=>x.id===custodyId) || c;   // السجل ممكن اتبدّل بالمزامنة اللحظية أثناء الانتظار
   if(rd.ok && rd.data){
@@ -23950,8 +24393,8 @@ async function saveSettleCustody(custodyId, opts){
   const emp = DB.employees.find(e=>e.id===c.employeeId);
   // 1) حوّل كل بند لمصروف حقيقي (بدون خصم من حساب — الفلوس خرجت وقت إصدار العهدة)
   const createdExpenses = [];
-  _custodyLines.forEach(l=>{
-    const exp = { id:uid('exp'), expNo: nextNo(DB.expenses,'expNo'),
+  _custodyLines.forEach((l, i280)=>{
+    const exp = { id:uid('exp'), expNo: nos280[i280] || nextExpNo(),
       category:l.catName, categoryId:l.categoryId, group:l.group,
       description:l.description, note:l.description, amount:l.amount,
       accountId:null, payAccount:'عهدة #'+c.custodyNo, fromCustody:c.id,
@@ -25277,10 +25720,7 @@ function repStats(range){
   })).sort((a,b)=>b.total-a.total);
   /* حركة الفلوس (برة حساب الربح): المحصّل بتاريخ الدفعة (نفس collectedTotal في renderReceivables) + سداد الموردين والاستردادات */
   let collected = 0, supplierPaid = 0, depositRefunds = 0, custRefunds = 0;
-  DB.invoices.forEach(inv=>{
-    if(inv.cancelled) return;
-    (inv.payments||[]).forEach(p=>{ if(inPeriod(p.date, range)) collected += p.amount||0; });
-  });
+  DB.invoices.forEach(inv=>invPayEvents283(inv, (dt, amt)=>{ if(inPeriod(dt, range)) collected += amt; }));   /* م283 */
   DB.expenses.forEach(e=>{
     if(!inPeriod(e.date, range)) return;
     const tt = expTxnType(e);
@@ -30066,6 +30506,8 @@ function empLastCatId(e, kind, type){
    (3) صف في سجل المصروفات بنوع «سلفة موظف» — وهو السجل المركزي للتقارير.
    غير المكود: مفيش ملف موظف أبداً — بس extEmpId بيربط سلف نفس الاسم. */
 async function _writeAdvance({ emp, extName, extEmpId, date, amount, reason, note, acc, cat }){
+  const expNo280 = await reserveExpNo();   /* م280: قبل أي تعديل — بعدها كل حاجة في الذاكرة مرة واحدة */
+  if(emp) emp = DB.employees.find(x=>x.id === emp.id) || emp;   /* بعد الانتظار: الملف ممكن اتبدّل بالمزامنة */
   const dispName = emp ? emp.name : normEmpName(extName);
   let advanceId = null;
   if(emp){
@@ -30075,7 +30517,7 @@ async function _writeAdvance({ emp, extName, extEmpId, date, amount, reason, not
     advanceId = adv.id;
   }
   const advFm = addFinMove(acc.id, 'out', amount, 'advance', 'سلفة موظف: '+dispName+(emp?'':' (غير مكود)')+(reason?' — '+reason:''));
-  DB.expenses.push({ id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'advance', ...staffCatFields(cat, 'سلفة موظف'),
+  DB.expenses.push({ id:uid('exp'), expNo:expNo280, txnType:'advance', ...staffCatFields(cat, 'سلفة موظف'),
     description:'سلفة — '+dispName+(emp?'':' (غير مكود)')+(reason?' — '+reason:''), amount, date:expDayISO(date),
     payAccount:acc.name, accountId:acc.id,
     employeeId: emp ? emp.id : null, advanceId,
@@ -30277,11 +30719,13 @@ async function saveBonus(empId){
 }
 /* م251: المكافأة اللي بتتصرف دلوقتي — زي السلفة بالظبط: ملف الموظف + حركة خزنة + صف في المصروفات تحت نوعه */
 async function _writeReward({ emp, date, amount, type, reason, note, acc, cat }){
+  const expNo280 = await reserveExpNo();   /* م280: قبل أي تعديل */
+  emp = DB.employees.find(x=>x.id === emp.id) || emp;
   const b = { id:uid('bon'), date, amount, type, reason, note, pay:'cash', accountId:acc.id, categoryId:cat ? cat.id : null,
     recordedBy:actorName(), createdAt:new Date().toISOString() };
   (emp.bonuses = emp.bonuses || []).push(b);
   const fm = addFinMove(acc.id, 'out', amount, 'reward', 'مكافأة ('+type+'): '+emp.name+(reason?' — '+reason:''));
-  const ex = { id:uid('exp'), expNo:nextNo(DB.expenses,'expNo'), txnType:'reward', ...staffCatFields(cat, 'مكافأة موظف'),
+  const ex = { id:uid('exp'), expNo:expNo280, txnType:'reward', ...staffCatFields(cat, 'مكافأة موظف'),
     description:type+' — '+emp.name+(reason?' — '+reason:''), amount, date:expDayISO(date),
     payAccount:acc.name, accountId:acc.id, employeeId:emp.id, bonusId:b.id, bonusType:type,
     at:new Date().toISOString(), finMoveId:fm.id, notes:note||'', recordedBy:actorName(), system:true };
@@ -30624,6 +31068,10 @@ async function saveSalaryPay(){
      جهاز تاني دوس صرف لنفس الموظف في نفس اللحظة ⇒ القاعدة بتدّيله رقم 2 ⇒ مايتصرفش مرتين. */
   const locks = await Promise.all(pre0.map(x=>hrPayLock(x.e, S.ym)));
   const pre = pre0.filter((x, i)=>locks[i]), raced = pre0.filter((x, i)=>!locks[i]).map(x=>x.e.name);
+  /* م280: أرقام المصروفات كلها بتتحجز قبل اللوب (نفس حساب اللوب بالظبط) — مفيش await وسط التعديلات */
+  const need280 = pre.reduce((n, { p })=>{ const cash = _r2_217(Math.max(0, p.net)), carry = _r2_217(Math.max(0, -p.net));
+    const settled = _r2_217(Math.max(0, (+p.advances || 0) + (+p.carryIn || 0) - carry)); return n + (cash > 0 ? 1 : 0) + (settled > 0 ? 1 : 0); }, 0);
+  const nos280 = await reserveExpNos(need280); let ni280 = 0;
   for(const { e, p } of pre){
     const cash = _r2_217(Math.max(0, p.net)), carry = _r2_217(Math.max(0, -p.net));
     const rec = { id:uid('spay'), ym:S.ym, from:S.from, to:S.to, net:p.net, paid:cash, carry, carryTo:carry > 0 ? nextYm : null,
@@ -30631,7 +31079,7 @@ async function saveSalaryPay(){
     if(cash > 0){
       const fm = addFinMove(acc.id, 'out', cash, 'salary', 'مرتب شهر ' + S.ym + ' — ' + e.name, { salaryPayId:rec.id, employeeId:e.id });
       rec.finMoveId = fm.id;
-      const ex = { id:uid('exp'), expNo:nextNo(DB.expenses, 'expNo'), txnType:'salary', category:'مرتبات', description:'مرتب شهر ' + S.ym + ' — ' + e.name,
+      const ex = { id:uid('exp'), expNo:nos280[ni280++] || nextExpNo(), txnType:'salary', category:'مرتبات', description:'مرتب شهر ' + S.ym + ' — ' + e.name,
         amount:cash, date:now, payAccount:acc.name, accountId:acc.id, employeeId:e.id, payrollYm:S.ym, salaryPayId:rec.id, finMoveId:fm.id, at:now, recordedBy:by, system:true };
       DB.expenses.push(ex); rec.expIds.push(ex.id);
       nPay++; cashTot += cash;
@@ -30639,7 +31087,7 @@ async function saveSalaryPay(){
     /* السلف (والمرحّل) اللي اتخصمت من المرتب = جزء من تكلفته — فلوسها خرجت قبل كده كحركة غير تشغيلية */
     const settled = _r2_217(Math.max(0, (+p.advances || 0) + (+p.carryIn || 0) - carry));
     if(settled > 0){
-      const ex2 = { id:uid('exp'), expNo:nextNo(DB.expenses, 'expNo'), txnType:'salary_settle', category:'مرتبات', description:'تسوية سلف من مرتب شهر ' + S.ym + ' — ' + e.name,
+      const ex2 = { id:uid('exp'), expNo:nos280[ni280++] || nextExpNo(), txnType:'salary_settle', category:'مرتبات', description:'تسوية سلف من مرتب شهر ' + S.ym + ' — ' + e.name,
         amount:settled, date:now, payAccount:'غير نقدي — سلف اتخصمت من المرتب', employeeId:e.id, payrollYm:S.ym, salaryPayId:rec.id, at:now, recordedBy:by, system:true };
       DB.expenses.push(ex2); rec.expIds.push(ex2.id);
     }
@@ -31164,7 +31612,7 @@ function toolFormHTML(x){
     </div>
     <div class="grid g2">
       <div class="form-row"><label class="f-label">المورد (اختياري)</label>
-        <select class="f" id="tlSupplier"><option value="">— بدون —</option>${supplierOptions(x.supplierId)}</select></div>
+        <select class="f" id="tlSupplier" ${SUP_SS282} data-ss-blank><option value="">— بدون —</option>${supplierOptions(x.supplierId)}</select></div>
       <div class="form-row"><label class="f-label">الحالة</label>
         <select class="f" id="tlStatus">${TOOL_STATUS.map(s=>`<option value="${s}" ${(x.status||'متاحة')===s?'selected':''}>${s}</option>`).join('')}</select></div>
     </div>
@@ -34976,7 +35424,8 @@ function setBusy(on){
     'estSaveDraft','estSendPricing','estPullBack','estSavePricing','estMarkPriced','estSaveReview','estResendPricing',
     'estApproveDo','estRejectAllDo','estMarkReadyDo','estCancelDo','estPrint',   /* م230 */
     'estSendRequest','estSavePrep',   /* م231 */
-    'saveSalaryPay'];   /* م238 */
+    'saveSalaryPay',   /* م238 */
+    'doCancelInvoice283', 'doReopenJob283'];   /* م283: إلغاء/إعادة فتح فاتورة بتعكس فلوس ⇒ لازم القفل وسجل انقطاع الكهربا */
   const origs248 = {}; opNames.forEach(n=>{ origs248[n] = window[n]; });
   opNames.forEach(name=>{
     const orig = window[name];
