@@ -739,6 +739,28 @@ body.busy button{pointer-events:none;opacity:.55;}
 }
 /* م266: بحث ذكي في قوايم «نوع المصروف» */
 .ss-box{position:relative}
+/* م286: هايلايت البحث — اللون بيختاره كل مستخدم (الإعدادات ⇐ شكل النظام) */
+mark.hl{background:#ffe066;color:#1a1a1a;border-radius:3px;padding:0 1px}
+html[data-hl="green"] mark.hl{background:#8ce99a;color:#0b2e13}
+html[data-hl="red"] mark.hl{background:#ffa8a8;color:#3b0a0a}
+html[data-hl="blue"] mark.hl{background:#a5d8ff;color:#082a44}
+html[data-hl="purple"] mark.hl{background:#d0bfff;color:#24124a}
+html[data-hl="orange"] mark.hl{background:#ffc078;color:#3a1f00}
+html mark.hl[data-c="yellow"]{background:#ffe066;color:#1a1a1a}
+html mark.hl[data-c="green"]{background:#8ce99a;color:#0b2e13}
+html mark.hl[data-c="red"]{background:#ffa8a8;color:#3b0a0a}
+html mark.hl[data-c="blue"]{background:#a5d8ff;color:#082a44}
+html mark.hl[data-c="purple"]{background:#d0bfff;color:#24124a}
+html mark.hl[data-c="orange"]{background:#ffc078;color:#3a1f00}
+.hl-why{font-size:11px;color:var(--muted);margin-top:3px;line-height:1.6}
+.cs-car{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--border);font-size:13px}
+.cs-car:last-child{border-bottom:0}
+
+/* م288: اسم الصنف في صفحة المورد ⇐ كارت الصنف · السطر اللي رجع في الفاتورة */
+.lnk288{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--accent-2);cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;text-align:inherit}
+.lnk288:hover{color:var(--accent)}
+tr.ret288 td{background:rgba(255,170,0,.16)}
+
 .ss-list{position:absolute;inset-inline:0;top:calc(100% + 4px);z-index:60;max-height:280px;overflow-y:auto;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--radius);box-shadow:0 12px 30px rgba(0,0,0,.35);padding:4px}
 .ss-g{font-size:11.5px;color:var(--muted);padding:7px 10px 3px;font-weight:700}
 .ss-it{padding:9px 12px;border-radius:8px;cursor:pointer;font-size:14px}
@@ -1221,7 +1243,7 @@ let _loadGen = 0;   /* م179: بيزيد مع كل تحميل كامل — عش�
 
 const _dirtyAfterSave = {};   // م85: مفاتيح اتغيّرت أثناء الرفع ومحتاجة حفظة تانية
 function saveKey(key){
-  window._saveCalls = (window._saveCalls || 0) + 1;
+  if(key !== 'notifications') window._saveCalls = (window._saveCalls || 0) + 1;   /* م287: إشعار سيستم (زي «تعذر حجز رقم») مش «العملية اتنفذت» */
   /* م248: أول حفظة جوه عملية (قبض عربون، صرف قطعة، تحصيل…) ⇐ كل اللي العملية غيّرته في كل جداولها بيتكتب
      على الجهاز **مع بعض** قبل ما أي حاجة تتبعت. من غيرها: النور يقطع أثناء حفظ أول جدول ⇐ بعد الفتح يرجع
      الجدول ده لوحده (العربون على الأمر) والتاني لأ (الفلوس في الخزنة) ⇐ عملية بنص. */
@@ -1678,6 +1700,11 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
         if(!it || !it.id) return;
         if(tomb.has(it.id)) return;                 // اتشال عن قصد (هنا أو في جهاز تاني) ⇒ مايرجعش
         if(localIds.has(it.id)){
+          /* م284: قطعة اتلغت من طلب صرف على جهاز تاني ⇒ الإلغاء يكسب (نسخة قديمة علّمت عليها «اتجهزت» مابترجّعهاش) */
+          if(key === 'repairEstimates' && f === 'parts' && it.cxl){
+            const k = localArr.findIndex(x=>x && x.id===it.id);
+            if(k >= 0 && !localArr[k].cxl){ localArr[k] = JSON.parse(JSON.stringify(it)); changed = true; return; }
+          }
           /* (4) البند ماتعدلش عندنا واتعدّل في القاعدة ⇒ ناخد نسخة القاعدة */
           const b0 = baseById.get(it.id);
           if(!b0) return;
@@ -1729,6 +1756,13 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
       if(!DB.invoices.some(i=>i.id === invJ.id)) invToMerge.set(invJ.id, invJ);   // الجهاز مايعرفش الفاتورة دي
     }
     /* م283 (مراجعة): الفاتورة اتلغت هنا (أوفلاين / بعد انقطاع) وجهاز تاني حصّل عليها وهي لسه سارية على السيرفر ⇒ نفس التنبيه المالي */
+    /* م284: آخر إلغاء قطعة (والتبليغ بتاعه) من جهاز تاني مايتمسحش بنسخة قديمة */
+    if(key === 'repairEstimates' && rem.cxlLast && (!u.data.cxlLast || String(rem.cxlLast.at) > String(u.data.cxlLast.at))){
+      u.data.cxlLast = JSON.parse(JSON.stringify(rem.cxlLast));
+      u.data.stageSeq = Math.max(+u.data.stageSeq || 0, +rem.stageSeq || 0);
+      if(rem.status === 'cancelled' && u.data.status !== 'cancelled'){ u.data.status = 'cancelled'; u.data.cancelReason = rem.cancelReason; }
+      changed = true;
+    }
     if(key === 'invoices' && u.data.cancelled && !invKept283.some(k=>k.x === u.data)){
       const baseIds = new Set(((base && base.payments) || []).map(x=>x && x.id).filter(Boolean));
       if((u.data.payments || []).some(x=>x && x.id && !x.reversed && !x.depositId && (Number(x.amount) || 0) > 0.005 && !baseIds.has(x.id))) invKept283.push({ x:u.data, revived:false });
@@ -2118,7 +2152,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v303';
+const APP_VERSION = 'v309';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2179,8 +2213,8 @@ const ACTION_GROUPS = [
   ['المقايسات (تسعير واعتماد على السيستم)', [
     ['est.write','كتابة المقايسة وإرسالها للتسعير + أسعار المصنعيات'],
     ['est.approve','تسجيل موافقة العميل واعتماد المقايسة'],
-    ['est.price','تسعير قطع غيار المقايسة (المخزن)'],
-    ['est.prepare','تجهيز طلبات صرف قطع الغيار (المخزن)'],
+    ['est.price','تسعير قطع غيار المقايسة'],
+    ['est.prepare','تجهيز طلبات صرف قطع الغيار'],
     ['est.request','طلب صرف قطع غيار (من غير تسعير — العميل موافق)'],   /* م231 */
   ]],
   /* م242: التعليقات الفنية على العربية (بدل ملاحظات الورشة الداخلية) */
@@ -2320,14 +2354,14 @@ const PERM_INFO = {
   'wip.view':'عرض سجل الـ Snapshots المحفوظة وفتح أي تقرير منها. قراءة فقط.',
   'wip.export':'طباعة الـ Snapshot (وتقدر تحفظها PDF من نافذة الطباعة) وتصديرها Excel. قراءة فقط.',
   'wip.delete':'حذف Snapshot محفوظة نهائياً بسبب إلزامي. حساسة — دي مراجع محاسبية للإقفال.',
-  'est.write':'كتابة المقايسة على السيستم: «📝 مقايسة إصلاح» ⇐ «💰 تسعير مقايسة إصلاح» ⇐ المصنعيات وقطع الغيار بالكميات (كتابة باليد) ⇐ إرسالها للمخزن يسعّرها. وكمان أسعار المصنعيات، وإضافة بنود جديدة أو شيلها قبل الاعتماد، وطباعتها للعميل. بتظهّر شاشة «📋 المقايسات». <b>مابتلمسش المخزون ولا بنود أمر الشغل.</b>',
-  'est.approve':'تسجيل رد العميل على المقايسة المتسعرة: علامة ✗ على البنود اللي رفضها و«✅ تم اعتماد المقايسة» (الباقي يتحسب موافق)، أو «العميل رفضها كلها». المقايسة المعتمدة بتتحوّل لوحدها لـ«📦 طلب صرف قطع غيار» عند المخزن يجهّزه.',
-  'est.price':'المخزن: كتابة <b>سعر البيع</b> لكل قطعة في المقايسة (من المخزن · مورد · مش متوفرة) و«✅ تم التسعير». مالوش دعوة بالمصنعيات. بتظهّر شاشة «📋 المقايسات» ورسايل «مقايسة محتاجة تسعير».',
-  'est.prepare':'المخزن: تجهيز <b>طلبات صرف قطع الغيار</b> (اللي جاية من مقايسة اعتمدها العميل، أو من الاستقبال علطول): لكل قطعة «✓ اتجهزت» أو «مش متوفرة» (من المخزن / مورد)، و«✅ تم التجهيز» — الاستقبال بيوصله إشعار «اتجهز 3 من 5». <b>علامة بس</b> — الصرف على الأمر بيفضل بالطريقة العادية وبصلاحياته.',
+  'est.write':'كتابة المقايسة على السيستم: «📝 مقايسة إصلاح» ⇐ «💰 تسعير مقايسة إصلاح» ⇐ المصنعيات وقطع الغيار بالكميات (كتابة باليد) ⇐ إرسالها للتسعير. وكمان أسعار المصنعيات، وإضافة بنود جديدة أو شيلها قبل الاعتماد، وطباعتها للعميل. بتظهّر شاشة «📋 المقايسات». <b>مابتلمسش المخزون ولا بنود أمر الشغل.</b>',
+  'est.approve':'تسجيل رد العميل على المقايسة المتسعرة: علامة ✗ على البنود اللي رفضها و«✅ تم اعتماد المقايسة» (الباقي يتحسب موافق)، أو «العميل رفضها كلها». المقايسة المعتمدة بتتحوّل لوحدها لـ«📦 طلب صرف قطع غيار» يروح للتجهيز.',
+  'est.price':'كتابة <b>سعر البيع</b> لكل قطعة في المقايسة ولكل نوع منها (من المخزن · مورد · مش متوفرة)، و«📤 تم التسعير — إرسال للاعتماد». مالوش دعوة بالمصنعيات. بتظهّر شاشة «📋 المقايسات» ورسايل «مقايسة محتاجة تسعير».',
+  'est.prepare':'تجهيز <b>طلبات صرف قطع الغيار</b> (اللي جاية من مقايسة اعتمدها العميل، أو من «📦 طلب صرف قطع غيار» علطول): لكل قطعة «✓ اتجهزت» أو «مش متوفرة» (من المخزن / مورد)، و«✅ تم التجهيز» والطلب بيتنقل لـ«خلصت». <b>علامة بس</b> — الصرف على الأمر بيفضل بالطريقة العادية وبصلاحياته.',
   'tc.view':'يشوف «🔧 التعليقات الفنية» (الكلام والصور) اللي الورشة كتبتها جوه أمر الشغل.',
   'tc.write':'يكتب تعليق فني على العربية ويصوّره من التابلت أو الموبايل (شغل زيادة لقيته الورشة والعميل مايعرفش عنه). بيعدّل ويحذف تعليقاته هو بس — وصاحب المركز أي تعليق.',
   'tc.send':'يبعت التعليقات الفنية للعميل واتساب (برقم أمر الشغل ولينكات الصور) ويطبع ورقة التعليقات لو العميل موجود. بيتنبّه بأي تعليق جديد.',
-  'est.request':'«📦 طلب صرف قطع غيار»: العميل موافق من الأول ⇐ تكتب القطع بالكميات على أمر الشغل وتبعتها للمخزن <b>يجهّزها علطول من غير تسعير ولا موافقة</b>. الطلب ده معتمد بالنيابة عن العميل. مابيلمسش المخزون — الصرف بيفضل بالطريقة العادية.',
+  'est.request':'«📦 طلب صرف قطع غيار»: العميل موافق من الأول ⇐ تكتب القطع بالكميات على أمر الشغل وتبعتها <b>للتجهيز علطول من غير تسعير ولا موافقة</b>. الطلب ده معتمد بالنيابة عن العميل. مابيلمسش المخزون — الصرف بيفضل بالطريقة العادية.',
   'customers.create':'إضافة عملاء جدد وسياراتهم. <b>مابتديش</b> حق تعديل بيانات عميل موجود — دي صلاحية منفصلة.',
   'customers.edit':'تعديل بيانات عميل موجود: الاسم · نوع العميل (فرد/شركة) · الموبايل · التليفون الإضافي · الرقم القومي · الإيميل. كل تعديل بيتسجّل بقبل/بعد وبسبب في سجل العمليات والإشعارات.',
   'cars.edit':'تعديل بيانات سيارة مسجلة: اللوحة · الماركة · الموديل · السنة · اللون · الشاسيه — لتصحيح أخطاء التسجيل. بنفس حماية منع التكرار (مينفعش لوحة/شاسيه سيارة تانية)، وبسبب إلزامي وقبل/بعد في السجل والإشعارات. تاريخ السيارة (أوامر وفواتير) بيفضل مربوط بيها زي ما هو. <b>مفيش نقل ملكية</b> — السيارة بتفضل لعميلها.',   /* م177 */
@@ -2585,7 +2619,9 @@ async function reserveNoRaw(counter, floor){
     }catch(e){ if(_isTimeoutErr(e)){ window._netDownAt = Date.now(); break; } }
     if(a<2) await new Promise(r=>setTimeout(r, 400*(a+1)));
   }
-  try{ notify('dup_number', '⚠️ تعذر حجز رقم «'+counter+'» من القاعدة (النت) — اتستخدم الترقيم المحلي مؤقتاً، راجع التكرار', { category:'system', system:true }); }catch(e){}
+  /* م287: نفس العدّاد اتبلّغ عنه في آخر 10 دقايق ⇐ مانكررش الإشعار مع كل صنف/رقم وإحنا أوفلاين */
+  const seen287 = (DB.notifications || []).some(n=>n && n.type === 'dup_number' && String(n.action || '').includes('«' + counter + '»') && Date.now() - new Date(n.date || 0).getTime() < 600000);
+  if(!seen287) try{ notify('dup_number', '⚠️ تعذر حجز رقم «'+counter+'» من القاعدة (النت) — اتستخدم الترقيم المحلي مؤقتاً، راجع التكرار', { category:'system', system:true }); }catch(e){}
   return null;
 }
 /* ============ م280: رقم المصروف — من العدّاد المركزي (زي الفواتير وأوامر الشغل · م164) ============
@@ -2677,7 +2713,89 @@ async function setUserTheme(mode){
   refreshContent();
   toast('اتغيّر شكل النظام: '+((THEME_MODES.find(t=>t[0]===mode)||[])[1]||mode));
 }
-function applyUserTheme(){ applyTheme(getUserThemeMode()); }
+function applyUserTheme(){ applyTheme(getUserThemeMode()); applyHl286(); }
+/* ============ م286 (طلب سيف): هايلايت البحث — نفس تطبيع smartMatch (أ/إ/ا · ة/ه · ى/ي · ٠-٩) ============
+   hl286: النص متأمّن (escape) والحتة اللي اتكتبت جوه <mark class="hl"> · hlWhy286: النتيجة طلعت بسبب حاجة مش ظاهرة ⇐ «🔎 لقيته في …».
+   لون الهايلايت: تفضيل لكل مستخدم زي الثيم (على حساب الموظف + نسخة على الجهاز). */
+const HL_COLORS286 = [['yellow','أصفر'],['green','أخضر'],['red','أحمر'],['blue','أزرق'],['purple','بنفسجي'],['orange','برتقالي']];
+function hlKey286(){ const who = (session && session.staffId) ? ('staff_'+session.staffId) : ('role_'+((session&&session.role)||'guest')); return 'masters_hl_'+who; }
+function getHlColor286(){
+  if(session && session.staffId){ const st = DB.staff.find(x=>x.id===session.staffId); if(st && st.hlColor && HL_COLORS286.some(c=>c[0]===st.hlColor)) return st.hlColor; }
+  try{ const v = localStorage.getItem(hlKey286()); if(v && HL_COLORS286.some(c=>c[0]===v)) return v; }catch(e){}
+  return 'yellow';
+}
+function applyHl286(){ try{ document.documentElement.setAttribute('data-hl', getHlColor286()); }catch(e){} }
+async function setHlColor286(k){
+  if(!HL_COLORS286.some(c=>c[0]===k)) return;
+  try{ localStorage.setItem(hlKey286(), k); }catch(e){}
+  applyHl286();
+  if(session && session.staffId){ const st = DB.staff.find(x=>x.id===session.staffId); if(st){ st.hlColor = k; await saveKey('staff', DB.staff); } }
+  refreshContent();
+  toast('🖍️ لون الهايلايت بقى: ' + ((HL_COLORS286.find(c=>c[0]===k)||[])[1] || k));
+}
+function _hlCh286(ch){
+  const c = String(ch).toLowerCase();
+  if(/[ً-ْـء]/.test(c)) return '';
+  if(/[أإآ]/.test(c)) return 'ا';
+  if(c === 'ى' || c === 'ئ') return 'ي';
+  if(c === 'ة') return 'ه';
+  if(c === 'ؤ') return 'و';
+  const d = '٠١٢٣٤٥٦٧٨٩'.indexOf(c);
+  if(d >= 0) return String(d);
+  return /^[a-z0-9؀-ۿ]+$/.test(c) ? c : ' ';
+}
+function _hlWords286(q){ return q ? normSearch(q).split(' ').filter(Boolean) : []; }
+function _hlHits286(t, words){
+  let norm = '';
+  const map = [];
+  for(let i = 0; i < t.length; i++){ const n = _hlCh286(t[i]); for(let k = 0; k < n.length; k++){ norm += n[k]; map.push(i); } }
+  const hit = new Array(t.length).fill(false);
+  words.forEach(w=>{ let k = norm.indexOf(w); while(k >= 0){ for(let j = k; j < k + w.length; j++) hit[map[j]] = true; k = norm.indexOf(w, k + 1); } });
+  return hit;
+}
+function _hlRender286(t, hit, a, b){
+  let out = '', on = false;
+  for(let i = a; i < b; i++){
+    if(hit[i] && !on){ out += '<mark class="hl">'; on = true; }
+    else if(!hit[i] && on){ out += '</mark>'; on = false; }
+    out += escNote(t[i]);
+  }
+  return out + (on ? '</mark>' : '');
+}
+function hl286(text, q){
+  const t = String(text == null ? '' : text), words = _hlWords286(q);
+  if(!t || !words.length) return escNote(t);
+  return _hlRender286(t, _hlHits286(t, words), 0, t.length);
+}
+/* اللوحة ممكن تتكتب لازقة («فلع356») ⇐ لو اتطابقت كده من غير ما حرف يتلوّن، اللوحة كلها بتتلوّن */
+function hlPlate286(plate, q){
+  const h = hl286(plate, q);
+  if(!q || h.indexOf('<mark') >= 0) return h;
+  const qp = normPlate(q);
+  return qp.length >= 2 && normPlate(plate).includes(qp) ? '<mark class="hl">' + escNote(plate) + '</mark>' : h;
+}
+function hlSnip286(text, words, max){
+  const t = String(text == null ? '' : text), hit = _hlHits286(t, words);
+  if(t.length <= max) return _hlRender286(t, hit, 0, t.length);
+  const i0 = Math.max(0, hit.indexOf(true));
+  let a = Math.max(0, i0 - 25), b = Math.min(t.length, a + max);
+  const sur = (i, lo)=>{ const k = t.charCodeAt(i); return lo ? (k >= 0xDC00 && k <= 0xDFFF) : (k >= 0xD800 && k <= 0xDBFF); };
+  if(a > 0 && sur(a, true)) a--;
+  if(b < t.length && sur(b - 1, false)) b--;
+  return (a > 0 ? '…' : '') + _hlRender286(t, hit, a, b) + (b < t.length ? '…' : '');
+}
+/* shown: الكلام الظاهر في النتيجة · hidden: [[اسم الحقل, القيمة], …] — بيطلع بس لو فيه كلمة من البحث مش في الظاهر */
+function hlWhy286(q, shown, hidden){
+  const words = _hlWords286(q);
+  if(!words.length) return '';
+  const vis = normSearch((shown || []).filter(x=>x != null && x !== '').join(' ')).replace(/\s+/g, ' ');
+  const visP = vis.replace(/\s+/g, '');
+  const miss = words.filter(w=>!vis.includes(w) && !visP.includes(w));
+  if(!miss.length) return '';
+  const hits = (hidden || []).filter(([l, v])=>v != null && v !== '' && miss.some(w=>normSearch(String(v)).includes(w))).slice(0, 2);
+  if(!hits.length) return '';
+  return `<div class="hl-why">🔎 لقيته في ${hits.map(([l, v])=>escNote(l) + ': ' + hlSnip286(v, miss, 70)).join(' · ')}</div>`;
+}
 /* لو المستخدم مختار "حسب الجهاز" — نتابع تغيير وضع الجهاز لحظياً */
 (function watchSystemTheme(){
   try{
@@ -4247,7 +4365,7 @@ function goTab(id){
   camClose();
   if(id !== currentTab){ _navStack234.push(currentTab); if(_navStack234.length > 30) _navStack234.shift(); }   /* م234: للرجوع */
   if(id==='reports') repCmp = '';   /* م256: فتح التقارير من جديد ⇒ «قارن بـ» تلقائي */
-  if(id==='finance') finMvF = { dir:'', acc:'', kind:'' };   /* م278: فلاتر «حركات الفترة» بتبدأ من الأول */
+  if(id==='finance') finMvF = { dir:'', acc:'', kind:'', q:'' };   /* م278: فلاتر «حركات الفترة» بتبدأ من الأول (م284: والبحث) */
   if(id==='hr') hrView = 'today';   /* م254: فتح الموارد البشرية من أي مكان (القايمة · الإشعارات · كروت الرئيسية) بيبدأ من 🏠 النهارده */
   currentTab = id; render(); mScrollTop();
 }
@@ -4572,11 +4690,13 @@ function emptyState(msg){
 
 /* ======================= CUSTOMERS & CARS ======================= */
 let custSearchTerm = '';
+let _gsT286 = null;
 function handleGlobalSearch(v){
-  custSearchTerm = v.trim();
-  if(currentTab==='jobs') refreshContent();
-  else if(currentTab==='customers') refreshContent();
-  else refreshContent();
+  const t = String(v || '').trim();
+  if(t !== custSearchTerm) custExp286.clear();   /* م286: «اعرضهم» بيرجع يتطوي مع بحث جديد */
+  custSearchTerm = t;
+  clearTimeout(_gsT286);
+  _gsT286 = setTimeout(refreshContent, 150);   /* م286: بيستنى لحظة بعد آخر حرف (أخف على التابلت) — الخانة في الهيدر فمكانها مابيضيعش */
 }
 /* أرشفة وحذف العملاء: الأرشفة بتخفيه من القوائم مع الحفاظ على تاريخه،
    والحذف النهائي مسموح بس لو مالوش أي تاريخ (اتسجل بالغلط) — والاتنين للمالك فقط */
@@ -4605,6 +4725,15 @@ function renderCustomers(){
     list = custShowArchived ? everyone : everyone.filter(c=>!c.archived);
   }
   const archivedInResults = custSearchTerm ? list.filter(c=>c.archived).length : 0;
+  /* م286: البحث ⇐ «🚗 العربيات المطابقة» لوحدها فوق + الكروت مترتبة (اللوحة بالظبط ⇐ اللوحة ⇐ الاسم/التليفون ⇐ الباقي) */
+  const carHits = custSearchTerm ? custCarHits286(list, custSearchTerm) : [];
+  _custJobNos286 = null;   // بيتبني مرة واحدة أول ما كارت يحتاجه
+  if(custSearchTerm){
+    const rk = new Map();
+    carHits.forEach(x=>{ if(!rk.has(x.c.id) || x.r < rk.get(x.c.id)) rk.set(x.c.id, x.r); });
+    const rank = c=>Math.min(rk.has(c.id) ? rk.get(c.id) : 9, njCustHit(c, custSearchTerm) ? 3 : 9, 5);
+    list = list.map((c, i)=>({ c, i, r:rank(c) })).sort((a, b)=>a.r - b.r || a.i - b.i).map(x=>x.c);
+  }
   return `
   <div class="section-head"><h3>العملاء (${everyone.filter(c=>!c.archived).length})</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -4623,21 +4752,77 @@ function renderCustomers(){
       <div class="section-head"><h3>العملاء النشطون (${act.length})</h3></div>
       <div class="grid g3">${act.length? pgSlice(pgKey('custA', []), act).map(customerCard).join('') + pgCtlHTML(pgKey('custA', []), act.length) : emptyState('لسه مفيش عملاء نشطين')}</div>`;
     }
-    return `<div class="grid g3">
-    ${list.length? pgSlice(pgKey('cust', [custSearchTerm, custShowArchived]), list).map(customerCard).join('') + pgCtlHTML(pgKey('cust', [custSearchTerm, custShowArchived]), list.length) : emptyState(custSearchTerm?'مفيش نتائج مطابقة':'لسه مفيش عملاء مسجلين')}
+    return `${custCarsSectionHTML286(carHits, custSearchTerm)}<div class="grid g3">
+    ${list.length? pgSlice(pgKey('cust', [custSearchTerm, custShowArchived]), list).map(c=>customerCard(c, custSearchTerm)).join('') + pgCtlHTML(pgKey('cust', [custSearchTerm, custShowArchived]), list.length) : emptyState(custSearchTerm?'مفيش نتائج مطابقة':'لسه مفيش عملاء مسجلين')}
   </div>`;
   })()}`;
 }
-function customerCard(c){
-  const cars = DB.cars.filter(x=>x.customerId===c.id && !x.archived);   // المؤرشفة مستبعدة من القائمة النشطة
+/* م286: عربية طابقت ببياناتها هي (اللوحة لازقة أو بمسافات · الماركة · الموديل · السنة · الشاسيه · اللون)
+   — أو مع اسم/تليفون صاحبها («جين 356») بشرط كلمة منها على العربية نفسها. اسم العميل لوحده ⇐ مش «عربية مطابقة». */
+function custCarHit286(car, c, q){
+  if(!normSearch(q)) return false;   // «-» أو «+» لوحدها ⇒ مفيش بحث فعلاً
+  const qp = normPlate(q);
+  if(qp.length >= 2 && normPlate(car.plate).includes(qp)) return true;
+  const own = [car.plate, car.make, car.brand, car.model, car.year, car.vin, car.color];
+  if(smartMatch(q, own)) return true;
+  if(njCustHit(c, q)) return false;
+  const ownN = normSearch(own.filter(x=>x != null && x !== '').join(' '));
+  return smartMatch(q, own.concat([c.name, c.phone, c.phone2])) && _hlWords286(q).some(w=>ownN.includes(w));
+}
+/* 0 = اللوحة أو الشاسيه بالظبط · 1 = اللوحة بتبدأ/بتخلص بيها · 2 = جوه اللوحة أو جوه الشاسيه (4 حروف وأكتر) · 4 = ماركة/موديل/لون …
+   سيف: اللوحة بتتغيّر لما العربية تتباع، الشاسيه لأ ⇐ الشاسيه له نفس أولوية اللوحة */
+function custCarRank286(car, q){
+  const qp = normPlate(q), np = normPlate(car.plate), nv = normPlate(car.vin);
+  if(qp.length >= 1 && (np === qp || (/^\d+$/.test(qp) && np.replace(/\D/g, '') === qp))) return 0;
+  if(qp.length >= 4 && nv && nv === qp) return 0;
+  if(qp.length >= 2 && (np.startsWith(qp) || np.endsWith(qp))) return 1;
+  if(qp.length >= 2 && np.includes(qp)) return 2;
+  if(qp.length >= 4 && nv && nv.includes(qp)) return 2;
+  return 4;
+}
+function custCarHits286(list, q){
+  const out = [];
+  list.forEach(c=>{ if(!c || c.merged) return; DB.cars.forEach(car=>{ if(car.customerId === c.id && !car.archived && custCarHit286(car, c, q)) out.push({ car, c, r:custCarRank286(car, q) }); }); });
+  return out.map((x, i)=>Object.assign(x, { i })).sort((a, b)=>a.r - b.r || a.i - b.i);
+}
+function custCarsSectionHTML286(hits, q){
+  if(!hits.length) return '';
+  const k = pgKey('custCars', [q]);
+  return `<div class="section-head" style="margin-top:2px"><h3>🚗 العربيات المطابقة (${hits.length})</h3></div>
+  <div class="card" style="padding:4px 6px;margin-bottom:16px">${pgSlice(k, hits).map(({ car, c })=>`<div class="cs-car">
+    <div style="flex:1;min-width:0"><b>🚗 ${hlPlate286(car.plate || '—', q)}</b> — ${hl286(carLabel(car) || '—', q)}
+      <span class="muted"> · 👤 ${hl286(c.name || '—', q)}${c.phone ? ' · ' + hl286(c.phone, q) : ''}</span>${c.archived ? ' <span class="muted" style="font-size:11px">🗄️ أرشيف</span>' : ''}
+      ${hlWhy286(q, [car.plate, carLabel(car), c.name, c.phone], [['الشاسيه', car.vin], ['اللون', car.color], ['تليفون تاني', c.phone2]])}</div>
+    <div style="display:flex;gap:4px;flex-wrap:wrap">
+      ${c.archived || !can('jobs.create') ? '' : `<button class="btn btn-sm btn-accent" onclick="openNewJobModal('${car.id}')">أمر شغل</button>`}
+      <button class="btn btn-sm" onclick="openCustomerHistory('${c.id}')">سجل العميل</button></div>
+  </div>`).join('')}${pgCtlHTML(k, hits.length)}</div>`;
+}
+let custExp286 = new Set();   // كروت فتحت «+ N عربية تانية» وقت البحث
+let _custJobNos286 = null;
+function custJobNos286(id){
+  if(!_custJobNos286){ _custJobNos286 = new Map(); DB.jobs.forEach(j=>{ if(!j) return; const a = _custJobNos286.get(j.customerId) || []; a.push('#' + j.jobNo); _custJobNos286.set(j.customerId, a); }); }
+  return (_custJobNos286.get(id) || []).join(' ');
+}
+function custExpand286(id){ if(custExp286.has(id)) custExp286.delete(id); else custExp286.add(id); refreshContent(); }
+function customerCard(c, q){
+  q = typeof q === 'string' ? q : '';   /* م286: .map(customerCard) بيبعت رقم ⇐ مالوش دعوة */
+  const allCars = DB.cars.filter(x=>x.customerId===c.id && !x.archived);   // المؤرشفة مستبعدة من القائمة النشطة
+  const ownHit = !q || njCustHit(c, q);
+  const hitCars = ownHit ? allCars : allCars.filter(car=>custCarHit286(car, c, q));
+  const cars = ownHit || custExp286.has(c.id) || !hitCars.length ? allCars : hitCars;   // مفيش عربية بعينها طابقت (رقم أمر شغل / عربية مؤرشفة) ⇐ كلهم
+  const folded = allCars.length - cars.length;
   const archivedCars = DB.cars.filter(x=>x.customerId===c.id && x.archived).length;
   const isOwner = can('customers.archive');
   return `
   <div class="card" style="${c.archived?'opacity:.6':''}">
     <div class="flex-between">
       <div>
-        <div style="font-weight:800;font-size:15px">${c.name} ${c.archived?'<span class="muted" style="font-size:11px">🗄️ أرشيف</span>':''}</div>
-        <div class="muted" style="font-size:12.5px;margin-top:2px">${c.phone||'—'}</div>
+        <div style="font-weight:800;font-size:15px">${hl286(c.name, q)} ${c.archived?'<span class="muted" style="font-size:11px">🗄️ أرشيف</span>':''}</div>
+        <div class="muted" style="font-size:12.5px;margin-top:2px">${hl286(c.phone||'—', q)}</div>
+        ${q ? hlWhy286(q, [c.name, c.phone].concat(cars.flatMap(car=>[car.plate, carLabel(car)])), [['تليفون تاني', c.phone2], ['الإيميل', c.email], ['الرقم القومي', c.nationalId],
+          ['رقم أمر شغل', custJobNos286(c.id)], ['الشاسيه', allCars.map(x=>x.vin).filter(Boolean).join(' · ')], ['اللون', allCars.map(x=>x.color).filter(Boolean).join(' · ')], ['النوع', c.custType],
+          ['عربية مؤرشفة', DB.cars.filter(x=>x.customerId===c.id && x.archived).map(x=>x.plate).filter(Boolean).join(' · ')]]) : ''}
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn btn-sm" onclick="openCustomerHistory('${c.id}')">سجل العميل</button>
@@ -4649,12 +4834,13 @@ function customerCard(c){
     <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px">
       ${cars.length? cars.map(car=>`
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--surface-2);padding:8px 10px;border-radius:8px;font-size:12.5px">
-          <span>${car.plate||'—'} — ${carLabel(car)}</span>
+          <span>${hlPlate286(car.plate||'—', q)} — ${hl286(carLabel(car), q)}</span>
           <span style="display:flex;gap:4px;flex-wrap:wrap">
             ${c.archived||!can('jobs.create')?'':`<button class="btn btn-sm btn-accent" onclick="openNewJobModal('${car.id}')">أمر شغل</button>`}
             ${(can('cars.delete')||can('cars.archive'))?`<button class="btn btn-sm" title="حذف أو أرشفة السيارة" onclick="openRemoveCarModal('${car.id}')">🗑</button>`:''}
           </span>
         </div>`).join('') : '<div class="muted" style="font-size:12px">مفيش سيارات مسجلة</div>'}
+      ${q && (folded > 0 || custExp286.has(c.id)) && !ownHit ? `<button class="btn btn-sm" style="align-self:flex-start" onclick="custExpand286('${c.id}')">${custExp286.has(c.id) ? '▴ اعرض المطابقة بس' : '+ ' + folded + ' عربية تانية — اعرضهم'}</button>` : ''}
       ${archivedCars?`<div class="muted" style="font-size:11.5px">🗄️ ${archivedCars} سيارة مؤرشفة — من زرار «أرشيف السيارات» فوق</div>`:''}
     </div>
   </div>`;
@@ -5543,7 +5729,8 @@ async function doMergeCustomers(srcId, dstId, reason){
 }
 
 /* ======================= JOBS ======================= */
-function ticketCard(job){
+function ticketCard(job, q){
+  q = typeof q === 'string' ? q : '';   /* م286: .map(ticketCard) بيبعت رقم ⇐ مالوش دعوة */
   const car = DB.cars.find(c=>c.id===job.carId) || {};
   const cust = DB.customers.find(c=>c.id===job.customerId) || {};
   const stepIdx = STATUSES.indexOf(job.status);
@@ -5553,9 +5740,11 @@ function ticketCard(job){
     <div class="ticket-hole"></div>
     <div class="ticket-top">
       <div>
-        <div class="ticket-jobno">#${job.jobNo}${jobOpenDeposit(job)?' <span title="عليه عربون مفتوح" style="font-size:13px">💰</span>':''}</div>
-        <div class="ticket-plate">${car.plate||'—'}</div>
-        <div class="ticket-car">${carLabel(car)} · ${cust.name||''}</div>
+        <div class="ticket-jobno">#${hl286(job.jobNo, q)}${jobOpenDeposit(job)?' <span title="عليه عربون مفتوح" style="font-size:13px">💰</span>':''}</div>
+        <div class="ticket-plate">${hlPlate286(car.plate||'—', q)}</div>
+        <div class="ticket-car">${hl286(carLabel(car), q)} · ${hl286(cust.name||'', q)}</div>
+        ${q ? hlWhy286(q, [job.jobNo, car.plate, carLabel(car), cust.name, job.status], [['التليفون', cust.phone], ['تليفون تاني', cust.phone2], ['الشاسيه', car.vin], ['اللون', car.color],
+          ['الفني', job.technician], ['المسؤول', job.responsibleName], ['ملاحظات', job.notes], ['النوع', cust.custType]]) : ''}
         ${jobOpenDeposit(job)?`<div class="ticket-car" style="color:var(--accent);font-weight:700">💰 عربون: ${money(jobOpenDeposit(job).amount)}</div>`:''}
         <div class="ticket-car" style="margin-top:4px;color:var(--accent-2)">
           فُتح: ${fmtDateTime(job.receivedAt)}
@@ -5669,7 +5858,7 @@ function renderJobs(){
       ${can('jobs.create')?`<button class="btn btn-accent" onclick="openPickCarForJob()">${ICONS.plus} أمر شغل جديد</button>`:''}
     </div></div>
   ${closedCount>0 ? `<div class="muted" style="margin-bottom:14px;font-size:12.5px">القاعدة: وجود الأمر هنا = السيارة لسه داخل المركز. ${closedCount} أمر صدرت له فاتورة أو أُلغي — انتقلوا لشاشة الفواتير وسجل العميل.</div>` : ''}
-  <div class="grid g3">${list.length? list.map(ticketCard).join('') : emptyState('لسه مفيش أوامر شغل')}</div>
+  <div class="grid g3">${list.length? list.map(j=>ticketCard(j, custSearchTerm)).join('') : emptyState('لسه مفيش أوامر شغل')}</div>
   `;
 }
 /* ============ م233: «أمر شغل جديد» ببحث ذكي في العربيات المتسجلة ============
@@ -7407,9 +7596,9 @@ function openEstimateModal(){
   if(!canP230 && !canW230 && !canR231){ toast('مالكش صلاحية طباعة أوامر الشغل', true); return; }
   const sys231 = (canW230 || canR231) ? `<div class="dsec" style="margin-top:12px">على السيستم</div>
     ${canW230 ? `<button class="btn btn-accent" style="width:100%" onclick="estPickJob()">💰 تسعير مقايسة إصلاح</button>
-      <div class="muted" style="font-size:11.5px;margin:3px 2px 0">المخزن يسعّر ⇐ العميل يوافق ⇐ تتحوّل لطلب صرف قطع غيار</div>` : ''}
+      <div class="muted" style="font-size:11.5px;margin:3px 2px 0">تتسعّر ⇐ العميل يوافق ⇐ تتحوّل لطلب صرف قطع غيار</div>` : ''}
     ${canR231 ? `<button class="btn" style="width:100%;margin-top:8px" onclick="estPickJob('request')">📦 طلب صرف قطع غيار</button>
-      <div class="muted" style="font-size:11.5px;margin:3px 2px 0">العميل موافق ⇐ المخزن يجهّز علطول من غير تسعير</div>` : ''}` : '';
+      <div class="muted" style="font-size:11.5px;margin:3px 2px 0">العميل موافق ⇐ تتجهّز علطول من غير تسعير</div>` : ''}` : '';
   if(!canP230){ openModal(`<h3>📝 مقايسة إصلاح / طلب صرف قطع غيار</h3>${sys231}`); return; }
   openModal(`
     <h3>📝 مقايسة إصلاح / طلب صرف قطع غيار</h3>
@@ -7456,9 +7645,9 @@ function printEstimate(download, jobId){
    المقايسات في جدول لوحدها (repair_estimates) — محتاجة ملف db/تحديث-م230-المقايسات.sql يتنفذ مرة واحدة. */
 const EST_ST230 = {
   draft:    { label:'مسودة — لسه بتتكتب', short:'مسودة', icon:'✍️', cls:'tag-received' },
-  pricing:  { label:'عند المخزن للتسعير', short:'عند المخزن للتسعير', icon:'🏷️', cls:'tag-inspect' },
+  pricing:  { label:'مستنية التسعير', short:'مستنية التسعير', icon:'🏷️', cls:'tag-inspect' },
   priced:   { label:'اتسعرت — مستنية موافقة العميل', short:'اتسعرت — مستنية العميل', icon:'📋', cls:'tag-working' },
-  approved: { label:'معتمدة — المخزن بيجهّز القطع', short:'معتمدة — بتتجهز', icon:'📦', cls:'tag-inspect' },
+  approved: { label:'معتمدة — القطع بتتجهز', short:'معتمدة — بتتجهز', icon:'📦', cls:'tag-inspect' },
   ready:    { label:'خلصت — القطع اتجهزت', short:'خلصت', icon:'✅', cls:'tag-delivered' },   /* م247: «اتجهز» القديمة = خلصت */
   done:     { label:'خلصت', short:'خلصت', icon:'✅', cls:'tag-delivered' },
   rejected: { label:'العميل رفض المقايسة', short:'العميل رفضها', icon:'❌', cls:'tag-cancel' },
@@ -7469,13 +7658,13 @@ const EST_OPEN230 = ['draft','pricing','priced'];                       // لس�
    مفيش «عليك الدور» ولا تأكيد من الاستقبال. السجلات القديمة اللي حالتها «اتجهز» (ready) بتتعامل كإنها خلصت. */
 const EST_LIVE230 = ['draft','pricing','priced','approved'];    // لسه فيها شغل عند حد
 const EST_EV230 = {
-  created:'✍️ اتكتبت', sent:'📤 اتبعتت للمخزن للتسعير', nopricing:'⏭️ مفيش قطع غيار — جاهزة للعميل علطول',
+  created:'✍️ اتكتبت', sent:'📤 اتبعتت للتسعير', nopricing:'⏭️ مفيش قطع غيار — جاهزة للعميل علطول',
   delivered:'📬 وصلت لجهاز', opened:'👀 اتفتحت', priced:'🏷️ اتسعرت', printed:'🖨 اتطبعت للعميل',
-  resent:'📤 بنود جديدة اتبعتت للتسعير', pulled:'↩ اتسحبت من المخزن للتعديل', approved:'✅ اتعتمدت',
-  rejected:'❌ العميل رفضها كلها', ready:'🟢 المخزن جهّز القطع', ack:'👌 الاستقبال اتبلغ إن القطع جاهزة',
-  cancelled:'🚫 اتلغت', edit:'✏️ تعديل', noprep:'✅ خلصت — مفيش قطع غيار للتجهيز',
-  reqsent:'📦 اتبعت للمخزن يجهّزه علطول (العميل موافق)',   /* م231 */
-  convert:'🔁 اتحولت لطلب صرف قطع غيار', fromest:'📦 اتعمل من مقايسة اعتمدها العميل — راح للمخزن يجهّزه'   /* م237 */
+  resent:'📤 بنود جديدة اتبعتت للتسعير', pulled:'↩ اتسحبت من التسعير للتعديل', approved:'✅ اتعتمدت',
+  rejected:'❌ العميل رفضها كلها', ready:'🟢 القطع اتجهزت', ack:'👌 اتبلّغ إن القطع جاهزة',
+  cancelled:'🚫 اتلغت', part_cancel:'🚫 اتلغت قطعة', edit:'✏️ تعديل', noprep:'✅ خلصت — مفيش قطع غيار للتجهيز',
+  reqsent:'📦 اتبعت للتجهيز علطول (العميل موافق)',   /* م231 */
+  convert:'🔁 اتحولت لطلب صرف قطع غيار', fromest:'📦 اتعمل من مقايسة اعتمدها العميل — راح للتجهيز'   /* م237 */
 };
 /* ============ م231: «📦 طلب قطع غيار» — العميل موافق من الأول ⇐ المخزن يجهّز علطول ============
    طلب سيف: أوقات العميل بيوافق شفوي من غير ما يعرف الأسعار («غيّر التيل والزيت والفلاتر») — مالوش لازمة
@@ -7519,11 +7708,11 @@ function estProgText(e){
 function estStShort(e){
   const st = EST_ST230[e.status] || {};
   if(estIsReq(e)){
-    return { draft:'مسودة — لسه مااتبعتش', approved:'عند المخزن بيتجهز', ready:'خلص',
-      done:'خلص', cancelled:'المسودة اتلغت' }[e.status] || st.short || e.status;
+    return { draft:'مسودة — لسه مااتبعتش', approved:'بيتجهز', ready:'خلص',
+      done:'خلص', cancelled:e.cxlLast ? 'اتلغى — كل القطع اتلغت' : 'المسودة اتلغت' }[e.status] || st.short || e.status;
   }
   if(e.status === 'done' && e.convertedNo) return 'اتعتمدت ⇐ اتحولت لطلب صرف #' + e.convertedNo;
-  return { draft:'مسودة — لسه بتتكتب', pricing:'في مرحلة التسعير (عند المخزن)', priced:'في مرحلة الاعتماد (مستنية موافقة العميل)',
+  return { draft:'مسودة — لسه بتتكتب', pricing:'في مرحلة التسعير', priced:'في مرحلة الاعتماد (مستنية موافقة العميل)',
     done:'خلصت', rejected:'العميل رفضها', cancelled:'اتلغت' }[e.status] || st.short || e.status;
 }
 function estKindWord(e){ return estIsReq(e) ? 'الطلب ده' : 'المقايسة دي'; }
@@ -7550,7 +7739,9 @@ function estEdLiveSync(){
   if(!real) return;
   const box = document.getElementById('estStale');
   if((real.rev || 0) === ed.rev){ if(box && box.innerHTML) box.innerHTML = ''; return; }
-  if(!estEdDirty()){
+  const cxIn = document.getElementById('estCxlReason');   /* م284: سبب إلغاء قطعة بيتكتب ⇐ مانمسحوش */
+  if(!estEdDirty() && !(cxIn && String(cxIn.value || '').trim())){
+    estCxlAck284(real);   /* م284: الطرف التاني شايف الطلب مفتوح قدامه ⇐ اتبلّغ */
     ed.rev = real.rev || 0;
     ed.base = JSON.parse(JSON.stringify(real));
     ed.work = estPad(JSON.parse(JSON.stringify(real)));
@@ -7634,7 +7825,7 @@ function partsRequestHTML(job, r){
     </div></div>
     <div class="es-box">
       <div class="es-h">قطع الغيار المطلوبة <small>SPARE PARTS</small></div>
-      <div class="es-r es-rq es-th"><div>م</div><div>الصنف · Item Description</div><div>الكمية</div><div>✓ اتجهزت</div><div>✗ مش متوفرة</div><div>ملاحظة المخزن</div></div>
+      <div class="es-r es-rq es-th"><div>م</div><div>الصنف · Item Description</div><div>الكمية</div><div>✓ اتجهزت</div><div>✗ مش متوفرة</div><div>ملاحظة التجهيز</div></div>
       ${body}
       <div class="es-sum" style="grid-template-columns:1fr 210px"><div>عدد القطع: ${g.n}</div><div>${prog ? 'اتجهز ' + g.ok + ' · مش متوفر ' + g.na : 'اتجهز ____ · مش متوفر ____'}</div></div>
     </div>
@@ -7643,7 +7834,7 @@ function partsRequestHTML(job, r){
       <div>جهّز <small>(أمين المخزن)</small></div>
       <div>استلم <small>(الفني)</small></div>
     </div>
-    <div class="es-foot"><span>📍 ${_joEsc(s.address || '')}</span><span>طلب الصرف مابيتلغيش — أي تغيير بمرتجع أو طلب صرف جديد</span></div>
+    <div class="es-foot"><span>📍 ${_joEsc(s.address || '')}</span><span>قطعة غلط ⇐ «🚫 إلغاء القطعة» في السيستم · اللي اتصرف بيرجع بمرتجع</span></div>
   </div>`;
 }
 const EST_SRC230 = [['stock','من المخزن'], ['outside','مورد'], ['na','مش متوفرة']];   /* م243 (سيف): «مورد» بدل «من بره (مورد)» */
@@ -7673,6 +7864,7 @@ function estNeeds(e){
 }
 function estIsMyTurn(e){
   if(!session || !e) return false;
+  if(estCxlTurn284(e)) return true;   /* م284: قطعة اتلغت من الطلب — الطرف التاني يتبلغ لحد ما يفتحه */
   if(!estNeeds(e).some(a=>can(a))) return false;
   if(e.status==='draft') return isOwnerSession() || !e.createdById || e.createdById===estMyId();   // المسودة لصاحبها
   return true;
@@ -7806,7 +7998,7 @@ function estInboxCheck(){
     const seen = estSeenGet(), keep = {}, fresh = [];
     let wrote = false;
     estList().filter(e=>e.status !== 'draft' && estIsMyTurn(e)).forEach(e=>{
-      if(e.stageById === me){ keep[e.id] = e.stageSeq; return; }   // أنا اللي نقلتها للمرحلة دي
+      if(e.stageById === me && !estCxlTurn284(e)){ keep[e.id] = e.stageSeq; return; }   /* م284: إلغاء قطعة من الطرف التاني بيتبلّغ حتى لو أنا اللي بعتّ الطلب */   // أنا اللي نقلتها للمرحلة دي
       /* «وصلت لجهاز مين إمتى» — أول جهاز عليه الدور يستلمها بيسجّل (دليل ضد «ماوصلنيش») */
       if(!(e.events||[]).some(v=>v && v.type==='delivered' && v.seq===e.stageSeq)){
         (e.events = e.events || []).push({ id:uid('ev'), type:'delivered', at:now, by:actorName(), byId:me, seq:e.stageSeq, text:deviceInfo() });
@@ -7821,6 +8013,9 @@ function estInboxCheck(){
   }catch(err){ console.error('estInbox', err); }
 }
 function estAlertTitle(e){
+  const cx = estIsReq(e) && e.cxlLast && (e.cxlLast.seq === e.stageSeq || estCxlTurn284(e)) ? e.cxlLast : null;   /* م284 */
+  if(cx) return '🚫 اتلغت قطعة من طلب الصرف #' + _joEsc(e.estNo || '') + ' (أمر #' + _joEsc(e.jobNo || '') + '): ' + _joEsc(cx.names || '') + ' — ' + _joEsc(cx.reason || '')
+    + (cx.side === 'rcp' ? ' — ماتجهزهاش، ولو جهزتها رجّعها الرف' : '') + ' (لغاها ' + _joEsc(cx.by || '') + ')';
   const last = (e.events||[]).slice().reverse().find(v=>v && v.seq===e.stageSeq && v.type!=='delivered' && v.type!=='opened');
   switch(e.status){
     case 'pricing': return (last && last.type==='resent') ? '🏷️ بنود جديدة في مقايسة محتاجة تسعير' : '🏷️ مقايسة جديدة محتاجة تسعير';
@@ -7952,8 +8147,8 @@ function renderEstimates(){
   return `
   <div class="section-head"><h3>📋 المقايسات وطلبات الصرف</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${can('est.write') ? `<button class="btn btn-accent" onclick="estPickJob()">💰 تسعير مقايسة إصلاح</button>` : ''}${can('est.request') ? `<button class="btn" onclick="estPickJob('request')">📦 طلب صرف قطع غيار</button>` : ''}</div></div>
-  <div class="muted" style="font-size:12.5px;margin:-4px 0 10px;line-height:1.8">💰 المقايسة: الاستقبال يكتب ⇐ المخزن يسعّر ⇐ العميل يعتمد ⇐ <b>تتحوّل لطلب صرف قطع غيار</b>.
-    📦 طلب صرف قطع غيار: المخزن يجهّز (✓ اتجهزت / مش متوفرة) ⇐ الاستقبال يتبلغ — وطلب الصرف <b>مابيتلغيش</b>. كل خطوة متسجلة بالوقت واسم اللي عملها.</div>
+  <div class="muted" style="font-size:12.5px;margin:-4px 0 10px;line-height:1.8">💰 المقايسة: تتكتب ⇐ تتسعّر ⇐ العميل يعتمد ⇐ <b>تتحوّل لطلب صرف قطع غيار</b>.
+    📦 طلب صرف قطع غيار: يتجهّز (✓ اتجهزت / مش متوفرة) ⇐ «✅ تم التجهيز» والطلب بيتنقل لـ«خلصت» — وأي قطعة غلط تتلغي لوحدها بالسبب («🚫 إلغاء القطعة»). كل خطوة متسجلة بالوقت واسم اللي عملها.</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
     ${isOwnerSession() ? '' : chip('mine', '🔴 عليك الدور', L.mine.length)}
     ${chip('live', '⏳ الجارية كلها', L.live.length)}
@@ -7987,7 +8182,7 @@ function estRowHTML(e){
         ${estProgText(e) ? ' · <b>' + estProgText(e) + '</b>' : ''}${e.fromEstNo ? ' · من مقايسة #' + _joEsc(e.fromEstNo) : ''}
         · آخر خطوة: ${_joEsc(e.stageByName || '—')} الساعة ${estTime(e.stageAt)}
         ${live ? ` · <b class="${mine ? 'est-late' : ''}" data-est-since="${escAttr(e.stageAt || '')}">${estAgo(e.stageAt)}</b>` : ''}
-        · ${(e.parts||[]).length} قطعة${estIsReq(e) ? '' : ' · ' + (e.labor||[]).length + ' مصنعية'}${!estIsReq(e) && t.all ? ` · الإجمالي ${estMoneyRange(t.all, t.allMax)}` : ''}</div>
+        · ${(estIsReq(e) ? estPrepRows(e) : (e.parts||[])).length} قطعة${estIsReq(e) ? '' : ' · ' + (e.labor||[]).length + ' مصنعية'}${!estIsReq(e) && t.all ? ` · الإجمالي ${estMoneyRange(t.all, t.allMax)}` : ''}</div>
     </div>
     <button class="btn btn-sm${mine ? ' btn-accent' : ''}" onclick="event.stopPropagation();openEstEditor('${e.id}')">افتح</button>
   </div>`;
@@ -8036,8 +8231,8 @@ function estPickJob(kind){
   openModal(`
     <h3>${req ? '📦 طلب صرف قطع غيار' : '💰 تسعير مقايسة إصلاح'}</h3>
     <p class="muted" style="font-size:12.5px;line-height:1.8;margin:0 0 8px">${req
-      ? 'العميل موافق من الأول؟ اختار أمر الشغل ⇐ اكتب قطع الغيار اللي عايزها بالكميات ⇐ تتبعت للمخزن <b>يجهّزها علطول</b> من غير تسعير.'
-      : 'اختار أمر الشغل ⇐ هتفتحلك ورقة المقايسة ببيانات العميل والعربية: اكتب المصنعيات وقطع الغيار بالكميات بإيدك، وابعتها للمخزن يسعّرها.'}</p>
+      ? 'العميل موافق من الأول؟ اختار أمر الشغل ⇐ اكتب قطع الغيار اللي عايزها بالكميات ⇐ تتبعت <b>للتجهيز علطول</b> من غير تسعير.'
+      : 'اختار أمر الشغل ⇐ هتفتحلك ورقة المقايسة ببيانات العميل والعربية: اكتب المصنعيات وقطع الغيار بالكميات بإيدك، وابعتها للتسعير.'}</p>
     <div class="form-row"><input class="f" id="estPkSearch" autocomplete="off" oninput="estPkRender()"
       placeholder="🔍 بحث ذكي: رقم الأمر · اللوحة · الموديل · العميل · الموبايل · الشاسيه"></div>
     <div id="estPkResults" style="max-height:380px;overflow:auto">${estPkHTML('', _estPkKind)}</div>`);
@@ -8121,6 +8316,7 @@ function openEstEditor(id){
   if(!e){ toast('المقايسة دي مش موجودة — اعمل تحديث للبيانات', true); return; }
   if(!estAnyPerm()){ toast('مالكش صلاحية على المقايسات', true); return; }
   estMarkOpened(e);
+  estCxlAck284(e);   /* م284 */
   if(session && !isOwnerSession()){   /* م247: اتفتحت = اتشافت — تتشال من الرسالة لو كانت فيها */
     estSeenSet(e.id, e.stageSeq || 0);
     _estAlertLater = _estAlertLater.filter(x=>x !== e.id);
@@ -8157,31 +8353,31 @@ function estMarkOpened(e){
 function estModeHint(mode, w){
   if(estIsReq(w)){   /* م231 */
     const hr = {
-      write:'📦 <b>طلب صرف قطع غيار — العميل موافق.</b> اكتب القطع اللي عايزها بالكميات. الطلب ده <b>معتمد ونهائي</b> — بعد ما يتبعت للمخزن <b>مابيتلغيش</b> (أي تغيير: طلب صرف جديد، واللي زيادة المخزن يرجّعه بمرتجع). لما تخلص دوس «📦 إرسال للمخزن».',
+      write:'📦 <b>طلب صرف قطع غيار — العميل موافق.</b> اكتب القطع اللي عايزها بالكميات. الطلب ده <b>معتمد</b> — بعد ما يتبعت للتجهيز أي قطعة غلط تتلغي لوحدها بـ«🚫 إلغاء القطعة» (والقطع الجديدة بطلب صرف جديد). لما تخلص دوس «📦 إرسال للتجهيز».',
       prepare:'📦 <b>طلب صرف قطع غيار' + (w.fromEstNo ? ' — من مقايسة #' + _joEsc(w.fromEstNo) + ' اعتمدها العميل' : ' — العميل موافق') + '.</b> قدام كل قطعة اختار المصدر (من المخزن / مورد) ودوس <b>«✓ اتجهزت»</b> أول ما تجهز — ولو مش موجودة ومش هتعرف تجيبها اختار <b>«مش متوفرة»</b>. «✅ تم التجهيز» بيشتغل لما كل القطع تتعلّم. <b>الصرف على الأمر بيفضل بالطريقة العادية.</b>'
     }[mode];
     if(hr) return `<div class="est-hint">${hr}</div>`;
     const pg = estProgText(w), na = estPrepNA(w);
-    const vr = { draft:'✍️ الطلب لسه مسودة عند اللي بيكتبه — مااتبعتش للمخزن.', approved:'📦 الطلب عند المخزن بيجهّزه' + (pg ? ' (' + pg + ')' : '') + ' — أول ما يخلص بيتنقل لـ«خلصت» لوحده. <b>طلب الصرف مابيتلغيش</b> — لو حاجة اتغيرت اعمل طلب صرف جديد، واللي زيادة المخزن يرجّعه بمرتجع.',
+    const vr = { draft:'✍️ الطلب لسه مسودة عند اللي بيكتبه — مااتبعتش للتجهيز.', approved:'📦 الطلب بيتجهّز' + (pg ? ' (' + pg + ')' : '') + ' — أول ما يخلص بيتنقل لـ«خلصت» لوحده. قطعة غلط؟ «🚫 إلغاء القطعة» جنبها — وأي قطعة جديدة بطلب صرف جديد، واللي اتصرف بيرجع بمرتجع.',
       ready:'🟢 الطلب اتجهز — ' + estPrepProg(w).ok + ' من ' + estPrepProg(w).n + ' جاهزة' + (na.length ? ' — <b>مش متوفرة: ' + _joEsc(na.map(p=>p.name).join('، ')) + '</b>' : '') + ' — اصرف الجاهز على الأمر بالطريقة العادية.',
       done:'✅ الطلب خلص' + (pg ? ' (' + pg + ')' : '') + '.',
-      cancelled:'🚫 المسودة اتلغت' + (w.cancelReason ? ' — السبب: ' + _joEsc(w.cancelReason) : '') + '.' }[w.status];
+      cancelled:w.cxlLast ? '🚫 الطلب اتلغى — كل القطع اتلغت' : '🚫 المسودة اتلغت' + (w.cancelReason ? ' — السبب: ' + _joEsc(w.cancelReason) : '') + '.' }[w.status];
     return vr ? `<div class="est-hint">${vr}</div>` : '';
   }
   const h = {
-    write:'✍️ اكتب المصنعيات وقطع الغيار اللي العربية محتاجاها <b>بالكميات</b> — من غير أسعار القطع (المخزن هيسعّرها). سعر المصنعية تكتبه دلوقتي أو بعدين. لما تخلص دوس «📤 إرسال للتسعير».',
-    price:'🏷️ اكتب <b>سعر البيع للوحدة</b> قدام كل قطعة (مش التكلفة) واختار المصدر. المصنعيات مش عليك. لما تخلص دوس «✅ تم التسعير».',
-    review:'📋 اطبع المقايسة للعميل واتناقش معاه. اللي العميل رفضه دوس عليه يبقى <b>✗ رفض</b> — والباقي يتحسب موافق. لو زوّد قطعة جديدة اكتبها وابعتها للتسعير. وبعدين «✅ تم اعتماد المقايسة» ⇐ القطع المعتمدة <b>بتتحوّل لطلب صرف قطع غيار</b> عند المخزن.' + (((w.parts || []).some(p=>p.prevPrice !== undefined && p.dec !== 'no')) ? '<br>⚠️ <b>فيه سعر اتغيّر بعد ما العميل شاف المقايسة</b> (متعلّم «كان …») — اطبعها تاني للعميل.' : ''),
+    write:'✍️ اكتب المصنعيات وقطع الغيار اللي العربية محتاجاها <b>بالكميات</b> — من غير أسعار القطع (بتتسعّر بعد كده). سعر المصنعية تكتبه دلوقتي أو بعدين. لما تخلص دوس «📤 إرسال للتسعير».',
+    price:'🏷️ اكتب <b>سعر البيع للوحدة</b> قدام كل قطعة (مش التكلفة) واختار المصدر. المصنعيات مش عليك. لما تخلص دوس «📤 تم التسعير — إرسال للاعتماد».',
+    review:'📋 اطبع المقايسة للعميل واتناقش معاه. اللي العميل رفضه دوس عليه يبقى <b>✗ رفض</b> — والباقي يتحسب موافق. لو زوّد قطعة جديدة اكتبها وابعتها للتسعير. وبعدين «✅ تم اعتماد المقايسة» ⇐ القطع المعتمدة <b>بتتحوّل لطلب صرف قطع غيار</b> يروح للتجهيز.' + (((w.parts || []).some(p=>p.prevPrice !== undefined && p.dec !== 'no')) ? '<br>⚠️ <b>فيه سعر اتغيّر بعد ما العميل شاف المقايسة</b> (متعلّم «كان …») — اطبعها تاني للعميل.' : ''),
     prepare:'📦 جهّز <b>القطع المعتمدة بس</b> (اللي العميل رفضها مش ظاهرة هنا). علّم «جاهزة» على كل قطعة — ولو قطعة مش موجودة اختار «مش متوفرة». لما تخلص دوس «✅ تم تجهيز المقايسة». <b>الصرف على الأمر بيفضل بالطريقة العادية.</b>'
   }[mode];
   if(h) return `<div class="est-hint">${h}</div>`;
   const v = {
     draft:'✍️ المقايسة لسه مسودة عند اللي بيكتبها.',
-    pricing:'⏳ المقايسة عند المخزن بيسعّرها — هيوصلك إشعار أول ما يخلص.',
-    priced:'📋 المقايسة اتسعرت ومستنية موافقة العميل عند الاستقبال.',
-    approved:'📦 العميل وافق — المخزن بيجهّز القطع المعتمدة، وأول ما يخلص بتتنقل لـ«خلصت» لوحدها.',
-    ready:'🟢 قطع الغيار جاهزة في المخزن — اصرفها على الأمر بالطريقة العادية.',
-    done:w.convertedNo ? '✅ المقايسة اتعتمدت <b>واتحوّلت لـ«📦 طلب صرف قطع غيار #' + _joEsc(w.convertedNo) + '»</b> عند المخزن — التجهيز والمتابعة من الطلب.' : '✅ المقايسة خلصت.', rejected:'❌ العميل رفض المقايسة.', cancelled:'🚫 المقايسة اتلغت' + (w.cancelReason ? ' — السبب: ' + _joEsc(w.cancelReason) : '') + '.'
+    pricing:'⏳ المقايسة في مرحلة التسعير — هيوصلك إشعار أول ما تتسعّر.',
+    priced:'📋 المقايسة اتسعرت ومستنية الاعتماد (موافقة العميل).',
+    approved:'📦 العميل وافق — القطع المعتمدة بتتجهز، وأول ما التجهيز يخلص بتتنقل لـ«خلصت» لوحدها.',
+    ready:'🟢 قطع الغيار جاهزة — اصرفها على الأمر بالطريقة العادية.',
+    done:w.convertedNo ? '✅ المقايسة اتعتمدت <b>واتحوّلت لـ«📦 طلب صرف قطع غيار #' + _joEsc(w.convertedNo) + '»</b> — التجهيز والمتابعة من الطلب.' : '✅ المقايسة خلصت.', rejected:'❌ العميل رفض المقايسة.', cancelled:'🚫 المقايسة اتلغت' + (w.cancelReason ? ' — السبب: ' + _joEsc(w.cancelReason) : '') + '.'
   }[w.status];
   return v ? `<div class="est-hint">${v}</div>` : '';
 }
@@ -8272,7 +8468,7 @@ function estPartsBoxHTML(w, mode){
       <button class="btn btn-sm" onclick="estDelRow('p','${p.id}')" title="شيل السطر">🗑</button></div>`).join('');
     foot = `<div style="padding:6px 8px"><button class="btn btn-sm" style="white-space:nowrap" onclick="estAddRow('p')">➕ قطعة غيار</button></div>`;
   } else if(mode === 'price'){
-    head = `<div class="est-r est-rpr est-th"><span>م</span><span>الصنف</span><span>الكمية</span><span>سعر البيع للوحدة</span><span>المصدر</span><span>النوع (بيتطبع للعميل)</span><span>ملاحظة المخزن (داخلية)</span><span>الإجمالي</span><span></span></div>`;
+    head = `<div class="est-r est-rpr est-th"><span>م</span><span>الصنف</span><span>الكمية</span><span>سعر البيع للوحدة</span><span>المصدر</span><span>النوع (بيتطبع للعميل)</span><span>ملاحظة التسعير (داخلية)</span><span>الإجمالي</span><span></span></div>`;
     body = rows.map((p, i)=>{
       const multi = estIsMulti(w, p);
       const nm = `<span><b>${_joEsc(p.name)}</b>${multi ? ' <span class="est-var-t">🔀 نوع</span>' : ''}${isNew(p) ? ' <span class="est-new">🆕 جديدة</span>' : ''}${p.note ? `<div class="muted" style="font-size:11.5px">${_joEsc(p.note)}</div>` : ''}</span>`;
@@ -8309,25 +8505,25 @@ function estPartsBoxHTML(w, mode){
   } else if(mode === 'prepare'){
     /* م231: المخزن بيختار المصدر لكل قطعة (من المخزن / من مورد بره / مش متوفرة) ويكتب ملاحظة — للطريقين */
     const prep = estPrepRows(w), off = rows.filter(p=>p && String(p.name||'').trim() && p.dec === 'no');
-    head = `<div class="est-r est-rp est-th"><span>✓ اتجهزت</span><span>الصنف</span><span>الكمية</span><span>المصدر</span><span>ملاحظة المخزن</span></div>`;
+    head = `<div class="est-r est-rp est-th"><span>✓ اتجهزت</span><span>الصنف</span><span>الكمية</span><span>المصدر</span><span>ملاحظة التجهيز</span></div>`;
     body = prep.map(p=>{
       const na = p.src === 'na';
       return `<div class="est-r est-rp${p.ready && !na ? ' est-ready' : ''}${na ? ' est-pend' : ''}">
       <span><input type="checkbox" id="estP_rd_${p.id}" ${p.ready && !na ? 'checked' : ''} ${na ? 'disabled' : ''} onchange="estToggleReady('${p.id}')" title="اتجهزت"></span>
-      <span><b>${_joEsc(p.name)}</b>${p.note ? `<div class="muted" style="font-size:11.5px">${_joEsc(p.note)}</div>` : ''}${p.ready && p.readyAt && !na ? `<div class="muted" style="font-size:11px">✓ ${_joEsc(p.readyBy || '')} ${estTime(p.readyAt)}</div>` : ''}</span>
+      <span><b>${_joEsc(p.name)}</b>${p.note ? `<div class="muted" style="font-size:11.5px">${_joEsc(p.note)}</div>` : ''}${p.ready && p.readyAt && !na ? `<div class="muted" style="font-size:11px">✓ ${_joEsc(p.readyBy || '')} ${estTime(p.readyAt)}</div>` : ''}${estCxlBtn284(w, p)}</span>
       <span>${_joEsc(p.qty)}</span>
       <select class="f" id="estP_s_${p.id}" onchange="estPrepSrc('${p.id}')">${EST_SRC230.map(([v, l])=>`<option value="${v}" ${(p.src || 'stock') === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
       <input class="f" id="estP_w_${p.id}" value="${escAttr(p.wnote || '')}" placeholder="${na ? 'مثال: هتتجاب بكرة' : 'ملاحظة (اختياري)'}"></div>`;
     }).join('');
-    if(off.length) foot = `<div class="muted" style="padding:6px 10px;font-size:12px">مش مطلوبة: ${off.map(p=>_joEsc(p.name) + (p.src === 'na' ? ' (مش متوفرة)' : ' (العميل رفضها)')).join(' · ')}</div>`;
+    if(off.length) foot = `<div class="muted" style="padding:6px 10px;font-size:12px">مش مطلوبة: ${off.map(p=>_joEsc(p.name) + (p.cxl ? ' (🚫 اتلغت: ' + _joEsc(p.cxl.reason || '') + ' — ' + _joEsc(p.cxl.by || '') + ')' : p.src === 'na' ? ' (مش متوفرة)' : ' (العميل رفضها)')).join(' · ')}</div>`;
   } else if(estIsReq(w)){
     /* م237: طلب الصرف من غير أسعار ⇐ من غير أعمدة سعر فاضية */
     head = `<div class="est-r est-rq est-th"><span>م</span><span>الصنف</span><span>الكمية</span><span>المصدر</span><span>الحالة</span></div>`;
     body = rows.filter(p=>String(p.name||'').trim()).map((p, i)=>{
-      const na = p.src === 'na';
-      const state = w.status === 'draft' ? '' : (na ? '<span class="est-dec-t no">مش متوفرة</span>' : (p.ready ? '<span class="est-dec-t ok">🟢 اتجهزت</span>' : '<span class="est-pend-t">⏳ بيتجهز</span>'));
-      return `<div class="est-r est-rq${na ? ' est-pend' : (p.ready ? ' est-ready' : '')}"><span>${i+1}</span>
-        <span><b>${_joEsc(p.name)}</b>${p.note ? `<div class="muted" style="font-size:11.5px">${_joEsc(p.note)}</div>` : ''}${p.wnote ? `<div class="muted" style="font-size:11.5px">🏷️ ${_joEsc(p.wnote)}</div>` : ''}${p.ready && p.readyAt && !na ? `<div class="muted" style="font-size:11px">✓ ${_joEsc(p.readyBy || '')} ${estTime(p.readyAt)}</div>` : ''}</span>
+      const na = p.src === 'na', cx = p.cxl && p.dec === 'no';   /* م284 */
+      const state = w.status === 'draft' ? '' : cx ? '<span class="est-dec-t no">🚫 اتلغت</span>' : (na ? '<span class="est-dec-t no">مش متوفرة</span>' : (p.ready ? '<span class="est-dec-t ok">🟢 اتجهزت</span>' : '<span class="est-pend-t">⏳ بيتجهز</span>'));
+      return `<div class="est-r est-rq${cx ? ' est-no' : na ? ' est-pend' : (p.ready ? ' est-ready' : '')}"><span>${i+1}</span>
+        <span><b>${_joEsc(p.name)}</b>${p.note ? `<div class="muted" style="font-size:11.5px">${_joEsc(p.note)}</div>` : ''}${p.wnote ? `<div class="muted" style="font-size:11.5px">🏷️ ${_joEsc(p.wnote)}</div>` : ''}${p.ready && p.readyAt && !na ? `<div class="muted" style="font-size:11px">✓ ${_joEsc(p.readyBy || '')} ${estTime(p.readyAt)}</div>` : ''}${cx ? `<div class="muted" style="font-size:11px;text-decoration:none">🚫 ${_joEsc(p.cxl.reason || '')} · ${_joEsc(p.cxl.by || '')} ${estTime(p.cxl.at)}</div>` : estCxlBtn284(w, p)}</span>
         <span>${_joEsc(p.qty)}</span><span>${na || w.status === 'draft' ? '' : _joEsc(srcLbl(p.src || 'stock'))}</span><span>${state}</span></div>`;
     }).join('');
   } else {
@@ -8367,14 +8563,14 @@ function estActionsHTML(w, mode){
   const canPrintReq = req && !ed.isNew && ['approved','ready','done'].includes(w.status) && (can('est.request') || can('est.write') || can('est.approve') || can('est.prepare') || can('jobs.print'));   /* م237 */
   if(mode === 'write' && req){   /* م231 */
     b.push(`<button class="btn" onclick="estSaveDraft()">💾 حفظ مسودة</button>`);
-    b.push(`<button class="btn btn-accent" onclick="estSendRequest()">📦 إرسال للمخزن</button>`);
+    b.push(`<button class="btn btn-accent" onclick="estSendRequest()">📦 إرسال للتجهيز</button>`);
   } else if(mode === 'write'){
     b.push(`<button class="btn" onclick="estSaveDraft()">💾 حفظ مسودة</button>`);
     b.push(`<button class="btn btn-accent" onclick="estSendPricing()">📤 إرسال للتسعير</button>`);
   }
   if(mode === 'price'){
     b.push(`<button class="btn" onclick="estSavePricing()">💾 حفظ (لسه بسعّر)</button>`);
-    b.push(`<button class="btn btn-accent" onclick="estMarkPriced()">✅ تم التسعير</button>`);
+    b.push(`<button class="btn btn-accent" onclick="estMarkPriced()">📤 تم التسعير — إرسال للاعتماد</button>`);
   }
   if(w.status === 'pricing' && mode !== 'price' && can('est.write')) b.push(`<button class="btn" onclick="estPullBack()">↩ سحب المقايسة للتعديل</button>`);
   if(mode === 'review'){
@@ -8602,7 +8798,7 @@ async function estSaveDraft(){
   const r = await estPersist({});
   if(!r) return;
   estEdRedraw();
-  toast(estIsReq(r) ? '💾 اتحفظت المسودة — ابعتها للمخزن لما تخلص' : '💾 اتحفظت المسودة — ابعتها للتسعير لما تخلص');
+  toast(estIsReq(r) ? '💾 اتحفظت المسودة — ابعتها للتجهيز لما تخلص' : '💾 اتحفظت المسودة — ابعتها للتسعير لما تخلص');
   if(isNew) logAction('✍️ ' + estTitle(r) + ' — أمر #' + r.jobNo + ': مسودة جديدة').catch(()=>{});
 }
 async function estSendPricing(){
@@ -8615,8 +8811,8 @@ async function estSendPricing(){
     ? { status:'pricing', events:[{ type:'sent', text:parts.length + ' قطعة غيار' + (labor.length ? ' · ' + labor.length + ' مصنعية' : '') }] }
     : { status:'priced', events:[{ type:'nopricing', text:labor.length + ' مصنعية' }] });
   if(!r) return;
-  logAction('📤 ' + estTitle(r) + ' — أمر #' + r.jobNo + (parts.length ? ': اتبعتت للمخزن للتسعير (' + parts.length + ' قطعة)' : ': مصنعيات بس — جاهزة للعميل')).catch(()=>{});
-  if(parts.length){ closeModal(); toast('📤 المقايسة اتبعتت للمخزن يسعّرها — هيوصلك إشعار أول ما يخلص'); refreshContent(); }
+  logAction('📤 ' + estTitle(r) + ' — أمر #' + r.jobNo + (parts.length ? ': اتبعتت للتسعير (' + parts.length + ' قطعة)' : ': مصنعيات بس — جاهزة للعميل')).catch(()=>{});
+  if(parts.length){ closeModal(); toast('📤 المقايسة اتبعتت للتسعير — هيوصلك إشعار أول ما تتسعّر'); refreshContent(); }
   else { estEdRedraw(); toast('مفيش قطع غيار — المقايسة جاهزة للطباعة والعرض على العميل'); }
 }
 /* م231: «📦 إرسال للمخزن» — الطلب معتمد بالنيابة عن العميل ⇐ مرحلة التجهيز علطول */
@@ -8630,8 +8826,8 @@ async function estSendRequest(){
     events:[{ type:'reqsent', text:parts.length + ' قطعة: ' + parts.slice(0, 6).map(p=>p.name + ' ×' + (estNum(p.qty) || 1)).join('، ') }] });
   if(!r) return;
   closeModal();
-  toast('📦 الطلب اتبعت للمخزن يجهّزه — أول ما يخلص بيتنقل لـ«خلصت» لوحده');
-  logAction('📦 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتبعت للمخزن يجهّزه علطول (' + parts.length + ' قطعة · العميل موافق)').catch(()=>{});
+  toast('📦 الطلب اتبعت للتجهيز — أول ما يخلص بيتنقل لـ«خلصت» لوحده');
+  logAction('📦 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتبعت للتجهيز علطول (' + parts.length + ' قطعة · العميل موافق)').catch(()=>{});
   refreshContent();
 }
 async function estPullBack(){
@@ -8640,7 +8836,7 @@ async function estPullBack(){
   if(!r) return;
   estEdRedraw();
   toast('↩ المقايسة رجعت عندك للتعديل — ابعتها تاني للتسعير لما تخلص');
-  logAction('↩ ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتسحبت من المخزن للتعديل').catch(()=>{});
+  logAction('↩ ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتسحبت من التسعير للتعديل').catch(()=>{});
 }
 async function estSavePricing(){
   if(!estReq('est.price', ['pricing'])) return;
@@ -8648,7 +8844,7 @@ async function estSavePricing(){
   const r = await estPersist({});
   if(!r) return;
   estEdRedraw();
-  toast('💾 اتحفظ — كمّل التسعير ودوس «تم التسعير» لما تخلص');
+  toast('💾 اتحفظ — كمّل التسعير ودوس «تم التسعير — إرسال للاعتماد» لما تخلص');
 }
 async function estMarkPriced(){
   if(!estReq('est.price', ['pricing'])) return;
@@ -8677,7 +8873,7 @@ async function estMarkPriced(){
     events:[{ type:'priced', text:'إجمالي قطع الغيار ' + estMoneyRange(t.parts, t.partsMax) + (t.open ? ' (' + t.open + ' قطعة ليها أكتر من نوع)' : '') + (na ? ' · ' + na + ' مش متوفرة' : '') + (chg.length ? ' · ⚠️ اتغيّر سعر: ' + chg.map(x=>x[0] + ' ' + estFmtP(x[1]) + ' ← ' + estFmtP(x[2])).join('، ') : '') }] });
   if(!r) return;
   closeModal();
-  toast('✅ اتسعرت — اتبعتت للاستقبال');
+  toast('✅ اتسعرت — اتبعتت للاعتماد');
   logAction('🏷️ ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتسعرت (قطع الغيار ' + money(t.parts) + ')').catch(()=>{});
   refreshContent();
 }
@@ -8697,7 +8893,7 @@ async function estResendPricing(){
   const r = await estPersist({ status:'pricing', events:[{ type:'resent', text:miss.map(p=>p.name + ' ×' + (estNum(p.qty) || 1)).join('، ') }] });
   if(!r) return;
   closeModal();
-  toast('📤 البنود الجديدة اتبعتت للمخزن يسعّرها');
+  toast('📤 البنود الجديدة اتبعتت للتسعير');
   logAction('📤 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': ' + miss.length + ' بند جديد اتبعت للتسعير').catch(()=>{});
   refreshContent();
 }
@@ -8717,7 +8913,7 @@ function estApprove(){
   const t = estTotals(w);
   estAskInline(`<b>✅ اعتماد المقايسة</b>
     <div style="margin:6px 0;line-height:1.9">العميل موافق على <b>${okP.length} من ${parts.length}</b> قطعة غيار و<b>${okL.length} من ${labor.length}</b> مصنعية — الإجمالي <b>${money(t.all)}</b>.<br>
-    ${okP.length ? 'القطع المعتمدة (<b>' + okP.length + '</b>) <b>هتتحوّل لـ«📦 طلب صرف قطع غيار»</b> وتروح للمخزن يجهّزها علطول، ويوصله إشعار.' : 'مفيش قطع غيار — المقايسة هتتقفل علطول.'}</div>
+    ${okP.length ? 'القطع المعتمدة (<b>' + okP.length + '</b>) <b>هتتحوّل لـ«📦 طلب صرف قطع غيار»</b> وتروح للتجهيز علطول، واللي بيجهّز يوصله إشعار.' : 'مفيش قطع غيار — المقايسة هتتقفل علطول.'}</div>
     <input class="f" id="estApvNote" placeholder="ملاحظة الموافقة (اختياري) — مثال: مضى على الورقة · وافق في التليفون">
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="estAskInline('')">رجوع</button>
       <button class="btn btn-accent" style="flex:1" onclick="estApproveDo()">✅ تأكيد الاعتماد</button></div>`);
@@ -8763,7 +8959,7 @@ async function estApproveDo(){
   if(!r) return;
   if(rq) estSeenSet(rq.id, rq.stageSeq, me);
   estEdRedraw();
-  toast(rq ? '✅ اتعتمدت — واتحوّلت لـ«طلب صرف قطع غيار #' + rq.estNo + '» عند المخزن يجهّزه' : '✅ اتعتمدت (مصنعيات بس — مفيش قطع للتجهيز)');
+  toast(rq ? '✅ اتعتمدت — واتحوّلت لـ«طلب صرف قطع غيار #' + rq.estNo + '» — راح للتجهيز' : '✅ اتعتمدت (مصنعيات بس — مفيش قطع للتجهيز)');
   logAction('✅ ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتعتمدت — ' + okP.length + ' قطعة و' + okL.length + ' مصنعية — ' + money(t.all) + (rq ? ' ⇐ طلب صرف قطع غيار #' + rq.estNo : '')).catch(()=>{});
 }
 function estRejectAll(){
@@ -8816,7 +9012,7 @@ async function estMarkReadyDo(){
   if(!r) return;
   closeModal();
   toast('✅ خلص — اتجهز ' + g.ok + ' من ' + g.n + (na.length ? ' (و' + na.length + ' مش متوفرة)' : '') + ' واتنقل لـ«خلصت»');
-  logAction('🟢 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': المخزن جهّز ' + g.ok + ' من ' + g.n + ' قطعة' + (na.length ? ' · مش متوفرة: ' + na.map(p=>p.name).join('، ') : '')).catch(()=>{});
+  logAction('🟢 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتجهز ' + g.ok + ' من ' + g.n + ' قطعة' + (na.length ? ' · مش متوفرة: ' + na.map(p=>p.name).join('، ') : '')).catch(()=>{});
   refreshContent();
 }
 /* م231: المصدر اتغيّر — «مش متوفرة» بتشيل علامة «جاهزة» · م239: بتتحفظ علطول زي علامة «اتجهزت» */
@@ -8851,6 +9047,69 @@ async function estToggleReady(id){
   } });
   if(r) estEdRedraw();
 }
+/* ============ م284 (طلب سيف): إلغاء قطعة واحدة من طلب صرف مبعوت ============
+   الاستقبال طلب قطعة غلط (لعربية تانية) ⇐ تتلغي لوحدها والطلب يكمل بالباقي. القطعة ماتتمسحش: بتفضل ظاهرة متشطب عليها
+   بالسبب ومين وإمتى (dec:'no' + cxl) ⇒ برا التجهيز والطباعة والعدّاد. الاستقبال (est.request) أو المخزن (est.prepare).
+   الطرف التاني بيتبلغ برسالة لحد ما يفتح الطلب. كل القطع اتلغت وهو لسه عند المخزن ⇐ الطلب «اتلغى».
+   مفيش أي حركة مخزون — اللي اتصرف فعلاً على الأمر بيرجع بمرتجع عادي (قاعدة: المخزون مايزيدش غير بمرتجع). */
+function estCanCxlPart284(w, p){
+  return !!w && !!p && estIsReq(w) && !!_estEd && !_estEd.isNew && ['approved','ready','done'].includes(w.status)
+    && p.dec !== 'no' && String(p.name || '').trim() !== '' && (can('est.request') || can('est.prepare'));
+}
+function estCxlBtn284(w, p){
+  return estCanCxlPart284(w, p) ? `<div><button class="btn btn-sm" style="padding:2px 8px;font-size:11px;margin-top:3px" onclick="estCxlPart284('${p.id}')">🚫 إلغاء القطعة</button></div>` : '';
+}
+function estCxlTurn284(e){
+  const c = e && estIsReq(e) ? e.cxlLast : null;
+  return !!c && !c.ackAt && c.byId !== estMyId() && !isOwnerSession() && can(c.side === 'wh' ? 'est.request' : 'est.prepare');
+}
+function estCxlAck284(e){
+  try{
+    if(!estCxlTurn284(e)) return;
+    e.cxlLast.ackAt = new Date().toISOString(); e.cxlLast.ackBy = actorName();
+    saveKey('repairEstimates').catch(()=>{});
+  }catch(err){ console.error('estCxlAck284', err); }
+}
+function estCxlPart284(id){
+  if(!_estEd || !estGuard()) return;
+  const w = _estEd.work, p = (w.parts || []).find(x=>x.id === id);
+  if(!estCanCxlPart284(w, p)){ toast('مينفعش تلغي القطعة دي أو مالكش صلاحية', true); return; }
+  const last = !estPrepRows(w).some(x=>x.id !== id);
+  estAskInline(`<b>🚫 إلغاء «${_joEsc(p.name)}» من طلب الصرف</b>
+    <div style="margin:6px 0;line-height:1.9">القطعة هتفضل ظاهرة في الطلب متشطب عليها بالسبب، ومش هتتجهز.
+    ${p.ready ? '<br>⚠️ <b>القطعة دي اتعلّم عليها «اتجهزت»</b> — رجّعها الرف.' : ''}
+    ${last ? (w.status === 'approved' ? '<br>⚠️ دي آخر قطعة في الطلب — <b>الطلب كله هيتلغي</b>.' : '<br>⚠️ دي آخر قطعة في الطلب — الطلب هيفضل «خلص» من غير قطع.') : ''}
+    <br><span class="muted">لو كانت اتصرفت فعلاً على أمر الشغل: لازم مرتجع عادي من المخزن (الإلغاء مابيرجّعش مخزون).</span></div>
+    <input class="f" id="estCxlReason" placeholder="السبب (إلزامي) — مثال: القطعة لعربية تانية">
+    <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="estAskInline('')">رجوع</button>
+      <button class="btn btn-danger" style="flex:1" onclick="estCxlPartDo284('${id}')">🚫 تأكيد الإلغاء</button></div>`);
+  try{ const el = document.getElementById('estCxlReason'); if(el){ if(el.scrollIntoView) el.scrollIntoView({ block:'center' }); if(el.focus) el.focus(); } }catch(e){}
+}
+async function estCxlPartDo284(id){
+  if(!_estEd || !estGuard()) return;
+  const w = _estEd.work, p = (w.parts || []).find(x=>x.id === id);
+  if(!estCanCxlPart284(w, p)){ toast('مينفعش تلغي القطعة دي أو مالكش صلاحية', true); return; }
+  const rEl = document.getElementById('estCxlReason'), reason = rEl ? String(rEl.value || '').trim() : '';
+  if(!reason){ toast('اكتب سبب الإلغاء الأول', true); return; }
+  const prep = estMode(w) === 'prepare';
+  if(prep) estHarvest();   // ملاحظات المخزن اللي اتكتبت ماتضيعش
+  const cp = can('est.prepare'), cr = can('est.request');
+  const side = cp && !cr ? 'wh' : cr && !cp ? 'rcp' : (prep ? 'wh' : 'rcp'), me = estMyId(), by = actorName(), name = p.name;   // مين لغى ⇐ مين يتبلغ
+  const r = await estPersist({ noDiff:true, mutate:(real, now)=>{
+    const q = (real.parts || []).find(x=>x.id === id);
+    if(!q) return;
+    q.dec = 'no'; q.ready = false; q.cxl = { at:now, by, byId:me, reason, side };
+    if(real.status === 'approved' && !estPrepRows(real).length){ real.status = 'cancelled'; real.cancelReason = 'كل القطع اتلغت — ' + reason; }
+    real.stageSeq = (real.stageSeq || 0) + 1;   // الطرف التاني يتبلغ — من غير مايتغيّر «من إمتى عند المخزن» ولا «آخر خطوة»
+    const pv = real.cxlLast && !real.cxlLast.ackAt && real.cxlLast.side === side ? real.cxlLast : null;   // إلغاءين ورا بعض قبل مايتشافوا ⇐ الاتنين في الرسالة
+    real.cxlLast = { seq:real.stageSeq, at:now, by, byId:me, side, names:pv ? pv.names + '، ' + name : name, reason:pv && pv.reason !== reason ? pv.reason + ' · ' + reason : reason };
+  }, events:[{ type:'part_cancel', text:'🚫 ' + name + ' — ' + reason }] });
+  if(!r) return;
+  estAskInline('');
+  estEdRedraw();
+  toast('🚫 «' + name + '» اتلغت من الطلب' + (r.status === 'cancelled' ? ' — والطلب اتلغى (مفيش قطع تانية)' : '') + (side === 'rcp' ? ' — اللي بيجهّز هيتبلغ' : ' — اللي طلبه هيتبلغ'));
+  logAction('🚫 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتلغت قطعة «' + name + '» — ' + reason).catch(()=>{});
+}
 /* الإلغاء: المقايسة لحد ما تتعتمد · م237 (قرار سيف): **طلب الصرف مابيتلغيش** بعد ما يتبعت —
    أي تغيير بطلب صرف جديد أو مرتجع من المخزن. المسودة اللي لسه مااتبعتتش بس هي اللي تتلغي */
 function estCanCancel(w){
@@ -8863,7 +9122,7 @@ function estCancel(){
   estHarvest();
   const req = estIsReq(_estEd.work);
   estAskInline(`<b>${req ? '🗑 إلغاء المسودة' : '🚫 إلغاء المقايسة'}</b>
-    <div style="margin:6px 0">${req ? 'المسودة دي لسه مااتبعتتش للمخزن — هتتقفل «اتلغت» وتفضل متسجلة بالسبب.' : 'المقايسة هتتقفل «اتلغت» وتفضل متسجلة بالسبب.'}</div>
+    <div style="margin:6px 0">${req ? 'المسودة دي لسه مااتبعتتش للتجهيز — هتتقفل «اتلغت» وتفضل متسجلة بالسبب.' : 'المقايسة هتتقفل «اتلغت» وتفضل متسجلة بالسبب.'}</div>
     <input class="f" id="estCancelReason" placeholder="سبب الإلغاء (إلزامي) — مثال: اتكتبت على أمر غلط">
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="estAskInline('')">رجوع</button>
       <button class="btn btn-danger" style="flex:1" onclick="estCancelDo()">🚫 تأكيد الإلغاء</button></div>`);
@@ -8887,7 +9146,7 @@ async function estPrint(download){
   const req = estIsReq(_estEd.work);   /* م237: طباعة طلب الصرف — ورقة في إيد أمين المخزن */
   if(req){
     if(!(can('est.request') || can('est.write') || can('est.approve') || can('est.prepare') || can('jobs.print'))){ toast('مالكش صلاحية طباعة طلب الصرف', true); return; }
-    if(!['approved','ready','done'].includes(_estEd.work.status)){ toast('ابعت الطلب للمخزن الأول وبعدين اطبعه', true); return; }
+    if(!['approved','ready','done'].includes(_estEd.work.status)){ toast('ابعت الطلب للتجهيز الأول وبعدين اطبعه', true); return; }
   } else {
     if(!(can('est.write') || can('est.approve') || can('jobs.print'))){ toast('مالكش صلاحية طباعة المقايسة', true); return; }
     if(!['priced','approved','ready','done'].includes(_estEd.work.status)){ toast('المقايسة لسه ماتسعرتش', true); return; }
@@ -10540,7 +10799,7 @@ function downloadRollSheet(entries, filename){
    الرقمية القصيرة (≤6 خانات) هي تسلسل السيستم التاريخي — بس لأول مرة.
    ومهما كان، الكود الجديد عمره ما يتكرر مع أي كود موجود (حتى اليدوي). */
 function skuTaken(code){ const c = String(code); return DB.inventory.some(p=>String(p.sku||'').trim()===c); }
-function nextAutoSku(){
+function autoSkuMax287(){
   let mx = 1000, anyFlagged = false;
   DB.inventory.forEach(p=>{
     if(!p.skuAuto) return;
@@ -10553,25 +10812,83 @@ function nextAutoSku(){
       if(/^\d{1,6}$/.test(s)){ const n = parseInt(s,10); if(n>mx) mx = n; }
     });
   }
-  let cand = mx + 1;
+  return mx;
+}
+function nextAutoSku(){
+  let cand = autoSkuMax287() + 1;
   while(skuTaken(cand)) cand++;
   return cand;
 }
+/* ============ م287 (سيف لقى صنفين مختلفين بنفس الكود 2794) ============
+   جهازين ضافوا صنف في نفس الوقت تقريباً، وكل جهاز حسب «أكبر كود عندي + 1» قبل ما يشوف صنف التاني ⇐ نفس الكود.
+   دلوقتي الكود التلقائي بيتحجز من العدّاد المركزي في القاعدة (next_no 'autoSku' — زي الفواتير م164 والمصروفات م280)
+   **قبل** أي فحص أو تعديل. النت واقع ⇐ نفس الحساب المحلي زي الأول. الكود اليدوي مالوش دعوة. */
+async function reserveAutoSkus287(n){
+  const out = [];
+  if(!(n > 0)) return out;
+  const floor = autoSkuMax287();
+  let local = false;
+  const take = async ()=>{ if(local) return null; const v = await reserveNoRaw('autoSku', floor); if(v == null) local = true; return v; };
+  const first = await take();   // أول واحد لوحده: لو النت واقع مانستناش الباقي
+  if(first != null) out.push(first);
+  while(!local && out.length < n){   // الباقي على دفعات (8) مع بعض — next_no ذرّي فالأرقام مختلفة (300 صنف مايقعدوش دقيقة)
+    const got = await Promise.all(Array.from({ length:Math.min(8, n - out.length) }, take));
+    got.forEach(v=>{ if(v != null) out.push(v); });
+  }
+  out.sort((a, b)=>a - b);
+  let mx = Math.max(floor, ...out);
+  while(out.length < n) out.push(++mx);   // النت وقع ⇐ الباقي محلي بعد أكبر رقم
+  const res = [];
+  for(let v of out){
+    for(let g = 0; g < 50 && (skuTaken(v) || res.includes(String(v))); g++){   // كود يدوي بنفس الرقم ⇐ رقم تاني
+      const top = Math.max(v, ...res.map(Number));
+      const nx = local ? null : await reserveNoRaw('autoSku', top);
+      if(nx == null){ local = true; v = top + 1; } else v = nx;
+    }
+    res.push(String(v));
+  }
+  return res.sort((a, b)=>a - b);   // بالترتيب (لو رقم اتبدّل بسبب كود يدوي)
+}
+/* كام صنف في فاتورة الشراء ممكن ياخد كود تلقائي (صنف جديد من غير كود · أو صف جديد في مخزن تاني لصنف ملوش كود) */
+function purAutoSkuNeed287(d){
+  const seen = new Set();
+  let n = 0;
+  ((d && d.lines) || []).forEach(l=>{
+    let t = null, base = '';
+    if(l.partId){
+      const src = DB.inventory.find(x=>x.id===l.partId);
+      if(!src) return;
+      const wantWh = l.warehouseId || partWhId(src);
+      t = partWhId(src) === wantWh ? src : findDuplicatePart(src.name, src.sku, wantWh);
+      base = src.sku;
+    } else {
+      t = findDuplicatePart(l.name, l.sku, l.warehouseId || defaultWhId());
+      base = l.sku;
+    }
+    if(t){ if(!String(t.sku || '').trim() && !seen.has(t.id)){ seen.add(t.id); n++; } }   // صنف موجود ملوش كود
+    else if(!String(base || '').trim()) n++;   // صنف (أو صف مخزن) جديد من غير كود
+  });
+  return n;   // الزيادة مش مشكلة (أرقام بتتفوّت بس)
+}
 /* شبكة أمان (قرار سيف): أي صنف بيدخل المخزون من غير كود — صنف جديد أو من
    فاتورة شراء — بياخد كود تلقائي فوراً، حتى لو أمين المخزن نسي. */
-function autoSkuIfMissing(p){
+function autoSkuIfMissing(p, pool){
   if(String(p.sku||'').trim()) return false;
-  p.sku = String(nextAutoSku());
+  let s = null;   /* م287: من الأكواد المحجوزة من القاعدة — ولو خلصت (أو النت واقع) ⇐ الحساب المحلي */
+  while(pool && pool.length && !s){ const c = String(pool.shift()); if(!skuTaken(c)) s = c; }
+  p.sku = s || String(nextAutoSku());
   p.skuAuto = true;   /* م178: علامة «كود من السيستم» */
   return true;
 }
 async function saveAutoSkus(partIds){
   if(!can('inv.item_edit')){ toast('توليد الأكواد محتاج صلاحية تعديل الأصناف', true); return 0; }
+  const need287 = (partIds||[]).filter(id=>{ const p = DB.inventory.find(x=>x.id===id); return p && !String(p.sku||'').trim(); }).length;
+  const pool287 = need287 ? await reserveAutoSkus287(need287) : [];   /* م287: من العدّاد المركزي قبل أي تعديل */
   const done = [];
   (partIds||[]).forEach(id=>{
     const p = DB.inventory.find(x=>x.id===id);
     if(!p || String(p.sku||'').trim()) return;   // اللي عنده كود مايتلمسش
-    p.sku = String(nextAutoSku());   /* م178: كل واحد بياخد الكود الجاي في تسلسل السيستم */
+    autoSkuIfMissing(p, pool287);   /* م178: كل واحد بياخد الكود الجاي في تسلسل السيستم (م287: محجوز من القاعدة) */
     p.skuAuto = true;
     done.push([p.name, p.sku]);
   });
@@ -10588,7 +10905,7 @@ function openBarcodePrintModal(partId){
     openModal(`
       <h3>🏷️ ${p.name} — ملوش كود</h3>
       <div class="muted" style="font-size:12.5px;margin-bottom:12px">الباركود بيتبني على «كود الصنف» — والصنف ده لسه ملوش كود.</div>
-      ${can('inv.item_edit')?`<button class="btn btn-accent" style="width:100%" onclick="bcGenOne('${p.id}')">⚙️ ولّدله كود تلقائي (${nextAutoSku()}) — وتقدر تغيره بعدين</button>`
+      ${can('inv.item_edit')?`<button class="btn btn-accent" style="width:100%" onclick="bcGenOne('${p.id}')">⚙️ ولّدله كود تلقائي — وتقدر تغيره بعدين</button>`
         :`<div class="muted" style="font-size:12px">اطلب من صاحب الصلاحية يكتبله كود من «تعديل الصنف».</div>`}
     `);
     return;
@@ -11380,6 +11697,9 @@ async function saveNewPart(){
   if(!can('inv.item_create')){ toast('مالكش صلاحية إضافة أصناف', true); return; }
   const name = document.getElementById('pName').value.trim();
   if(!name){ toast('اكتب اسم القطعة', true); return; }
+  /* م287: الكود التلقائي بيتحجز من القاعدة الأول — قبل فحص التكرار وقبل أي تعديل (قاعدة م280) */
+  const pool287 = document.getElementById('pSku').value.trim() ? [] : await reserveAutoSkus287(1);
+  if(!document.getElementById('pWh') || !document.getElementById('pName')) return;   // النافذة اتقفلت وإحنا مستنيين
   // م84: ممنوع صنف مكرر في نفس المخزن
   {
     const wh = document.getElementById('pWh').value || defaultWhId();
@@ -11400,7 +11720,7 @@ async function saveNewPart(){
     sellPrice: parseFloat(document.getElementById('pSell').value)||0,
     createdAt: new Date().toISOString(),
   };
-  const autoCoded = autoSkuIfMissing(part);   /* م145: نسي الكود؟ السيستم بيولده */
+  const autoCoded = autoSkuIfMissing(part, pool287);   /* م145: نسي الكود؟ السيستم بيولده (م287: محجوز من القاعدة) */
   DB.inventory.push(part);
   await saveKey('inventory', DB.inventory);
   if(part.qty>0){
@@ -16825,13 +17145,64 @@ function supStmtRepRows(supplierId){
    دوسة على سطر «فاتورة شراء» ⇐ بنودها تنزل تحته (الصنف · الكمية · سعر الشراء · الإجمالي · المخزن) — ودوسة تانية تقفلها.
    «📋 اعرض كل البنود» بيفتحهم كلهم · الطباعة بتطلع اللي مفتوح (كشف تفصيلي) — عرض بس: ولا رقم ولا رصيد اتغيّر. */
 var supStmtOpen = new Set();
-function supStmtItemsHTML(pu, forPrint, ctx){
+/* ============ م288 (طلب سيف): من صفحة المورد ⇐ كارت حركة الصنف علطول (من غير ما تخرج للمخزون وتدوّر) ============
+   اسم الصنف في بنود الفاتورة (كشف الحساب · الفواتير · المرتجعات) و«📦 الأصناف» ⇐ كارت الصنف (نفس حركة المخزن)
+   + «↩️ رجوع» لنفس المكان والفاتورة اللي كانت مفتوحة. لصاحب شاشة المخزون أو حركة المخزن بس. عرض بس. */
+function canItemCard288(){ return canScreen('inventory') || canScreen('stockmoves'); }
+function itemLnk288(partId, name, puId){
+  const nm = escNote(name || '—');
+  if(!partId || !canItemCard288() || !DB.inventory.some(x=>x.id === partId)) return nm;
+  return `<button type="button" class="lnk288" title="كارت حركة الصنف" onclick="event.stopPropagation();supItemCard288('${escAttr(partId)}','${escAttr(puId || '')}')">${nm}</button>`;
+}
+let _supBack288 = null;
+function supItemCard288(partId, puId){
+  if(!canItemCard288()){ toast('كارت الصنف محتاج شاشة المخزون أو حركة المخزن', true); return; }
+  if(!DB.inventory.some(x=>x.id === partId)){ toast('الصنف ده مش موجود في المخزون (يمكن اتدمج أو اتشال)', true); return; }
+  _supBack288 = Object.assign({}, _supRepCtx, { puId:puId || '' });
+  openItemCard(partId);
+  try{
+    const ov = document.getElementById('modalOverlay'), box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
+    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="supBackFromItem288()">${_supBack288.kind === 'page' ? '↩️ رجوع لصفحة المورد' : '↩️ رجوع لكشف الحساب'}</button></div>`;
+    if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
+  }catch(e){ /* شريط الرجوع تحسيني — الكارت نفسه مفتوح عادي */ }
+}
+function supBackFromItem288(){
+  const c = _supBack288;
+  if(!c || !c.supplierId){ closeModal(); return; }
+  if(c.kind === 'statement') openSupStatementReport(c.supplierId, true); else openSupplierDetail(c.supplierId);
+  if(c.puId) setTimeout(()=>{ try{ const el = document.getElementById(c.puId) || document.getElementById('ssr_' + c.puId) || document.getElementById('pu_' + c.puId); if(el && el.scrollIntoView) el.scrollIntoView({ block:'center' }); }catch(e){} }, 60);
+}
+/* تاب «الفواتير»: الفاتورة اللي اتفتحت بتفضل مفتوحة لما ترجع من كارت الصنف */
+let supInvOpen288 = new Set();
+function supInvToggle288(pid){
+  if(supInvOpen288.has(pid)) supInvOpen288.delete(pid); else supInvOpen288.add(pid);
+  const d = document.getElementById('pu_' + pid); if(d) d.style.display = supInvOpen288.has(pid) ? 'block' : 'none';
+}
+/* تاب «المرتجعات»: دوسة على المرتجع ⇐ فاتورته تنزل تحته — بنودها والبند اللي رجع متعلّم */
+let supRetOpen288 = new Set();
+function supRetInvHTML288(r, ctx){
+  const pu = r && r.invoiceId ? DB.purchases.find(x=>x.id === r.invoiceId) : null;
+  if(!pu) return '<div class="muted" style="font-size:12px">المرتجع ده مش مربوط بفاتورة شراء</div>';
+  return `<div style="font-size:12.5px;margin-bottom:4px">🧾 فاتورة <b>#${escNote(pu.purchaseNo)}</b> · ${fmtDate(pu.date)} · ${(pu.items || []).length} صنف</div>` + supStmtItemsHTML(pu, false, ctx || null, true, r);
+}
+function supRetToggle288(rid){
+  if(supRetOpen288.has(rid)) supRetOpen288.delete(rid); else supRetOpen288.add(rid);
+  const on = supRetOpen288.has(rid);
+  const d = document.getElementById('srd288_' + rid); if(d) d.style.display = on ? '' : 'none';
+  const a = document.getElementById('sra288_' + rid); if(a) a.textContent = on ? '▾ ' : '▸ ';
+  const c = on ? document.getElementById('src288_' + rid) : null;
+  if(c && !String(c.innerHTML || '').trim()){ const r = DB.supplierReturns.find(x=>x.id === rid); if(r) c.innerHTML = supRetInvHTML288(r); }
+}
+function supStmtItemsHTML(pu, forPrint, ctx, link, markRet){
   ctx = ctx || supCtx281(pu.supplierId);
+  link = link === undefined ? !forPrint : !!link;   /* م288: اسم الصنف ⇐ كارت الصنف (مش في الطباعة) */
+  const retLines288 = markRet ? ((pu && pu.items) || []).filter(it=>(markRet.partId && it.partId === markRet.partId) || (!markRet.partId && markRet.name && normPartKey(it.name || '') === normPartKey(markRet.name))).length : 0;   // نفس الصنف على سطرين ⇐ من غير «×الكمية»
   const items = (pu && pu.items) || [];
   const body = items.length ? items.map(it=>{
     const ret = it.partId ? supRetReturnedQty(pu.id, it.partId) : 0;
     const wid = it.warehouseId || null;
-    return `<tr><td>${escNote(it.name||'—')}${ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : ''}</td>
+    const mk = markRet && ((markRet.partId && it.partId === markRet.partId) || (!markRet.partId && markRet.name && normPartKey(it.name || '') === normPartKey(markRet.name)));
+    return `<tr${mk ? ' class="ret288"' : ''}><td>${link ? itemLnk288(it.partId, it.name, markRet ? 'srr288_' + markRet.id : pu.id) : escNote(it.name||'—')}${ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : ''}${mk ? ` <b style="color:var(--accent);font-size:11.5px">⬅ ده اللي رجع${retLines288 === 1 ? ' ×' + escNote(markRet.qty) : ''}</b>` : ''}</td>
       <td>${it.qty}</td><td>${money(Number(it.unitCost)||0)}</td><td>${money((Number(it.qty)||0)*(Number(it.unitCost)||0))}</td>
       <td class="muted">${wid ? escNote(whName(wid)) : '—'}</td></tr>`;
   }).join('') : `<tr><td colspan="5" class="muted">مفيش بنود على الفاتورة</td></tr>`;
@@ -17722,7 +18093,7 @@ async function saveEditSupplier(supplierId){
 }
 function openSupplierDetail(supplierId){
   // الملاحظة 72: نافذة عريضة جداً — كل التفاصيل في شاشة واحدة بدون لف يمين وشمال
-  if(_supLast281 !== supplierId){ supTab281 = 'stmt'; supInvFilter281 = 'all'; supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; }   /* م281 */
+  if(_supLast281 !== supplierId){ supTab281 = 'stmt'; supInvFilter281 = 'all'; supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; supInvOpen288 = new Set(); supRetOpen288 = new Set(); }   /* م281 · م288 */
   _supLast281 = supplierId;
   _supRepCtx = { kind:'page', supplierId };
   openModal(supplierDetailHTML(supplierId), 'xwide');
@@ -17834,7 +18205,7 @@ function supInvTabHTML281(sup, purchases, od){
     const out = leftOf(p);
     return `
     <div style="border-bottom:1px solid var(--border);padding:6px 4px">
-      <div class="flex-between" style="cursor:pointer;gap:6px;flex-wrap:wrap" onclick="const d=document.getElementById('pu_${p.id}'); d.style.display=d.style.display==='none'?'block':'none';">
+      <div class="flex-between" style="cursor:pointer;gap:6px;flex-wrap:wrap" onclick="supInvToggle288('${p.id}')">
         <div style="font-size:12px">
           <b>#${p.purchaseNo}</b>
           <span class="muted" style="margin-right:6px">${fmtDate(p.date)}</span>
@@ -17850,8 +18221,8 @@ function supInvTabHTML281(sup, purchases, od){
           <span class="tag ${st[1]}" style="font-size:9px">${st[0]}</span>
         </div>
       </div>
-      <div id="pu_${p.id}" style="display:none;margin-top:6px;border-top:1px dashed var(--border);padding-top:6px">
-        ${supStmtItemsHTML(p, true, ctx)}
+      <div id="pu_${p.id}" style="display:${supInvOpen288.has(p.id) ? 'block' : 'none'};margin-top:6px;border-top:1px dashed var(--border);padding-top:6px">
+        ${supStmtItemsHTML(p, true, ctx, true)}
         ${!p.extKind && (purPhotoList(p).length || purCanAddPhoto(p)) ? `<div style="margin-top:6px">${purPhotosViewHTML(p, 'sup')}</div>` : ''}
         <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
           ${purStatus(p)==='pending' && !p.extKind && (can('pur.review')||can('pur.approve')||canEditPurchaseAny())?`<button class="btn btn-sm btn-accent" onclick="openPurReview('${p.id}')">🧾 مراجعة / اعتماد</button>`:''}
@@ -17883,6 +18254,7 @@ function supPayTabHTML281(sup){
   </tbody></table>`;
 }
 function supRetTabHTML281(sup, returns, b){
+  let retCtx288 = null;   /* م288: فهارس مرة واحدة لكل المرتجعات المفتوحة */
   return returns.length ? `
 
   <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>↩️ المرتجعات (${returns.length} — ${money(b.totalReturns)})</span><button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقارير</button></div>
@@ -17893,7 +18265,10 @@ function supRetTabHTML281(sup, returns, b){
     const eff = (r.creditAmount>0)
       ? '<span class="tag tag-paid" style="font-size:9px">رصيد دائن '+money(r.creditAmount)+'</span>'+(r.payableReduction>0?' + خصم '+money(r.payableReduction):'')
       : (r.payableReduction>0?'<span class="muted">خصم من المديونية '+money(r.payableReduction)+'</span>':'<span class="muted">—</span>');
-    return `<tr><td style="white-space:nowrap">${fmtDate(r.date)}</td><td>${escNote(r.name||'—')} ×${r.qty}</td><td>${money(r.total)}</td><td class="muted">${inv?'#'+inv.purchaseNo:'—'}</td><td>${eff}</td><td class="muted">${escNote(r.note||'—')}</td></tr>`;
+    const op = supRetOpen288.has(r.id);   /* م288 */
+    return `<tr id="srr288_${r.id}"${inv ? ` style="cursor:pointer" title="دوس تشوف الفاتورة والبند اللي رجع" onclick="supRetToggle288('${r.id}')"` : ''}><td style="white-space:nowrap">${inv ? `<span id="sra288_${r.id}">${op ? '▾ ' : '▸ '}</span>` : ''}${fmtDate(r.date)}</td><td>${escNote(r.name||'—')} ×${r.qty}</td><td>${money(r.total)}</td>
+      <td>${inv ? `<button type="button" class="lnk288" onclick="event.stopPropagation();supRetToggle288('${r.id}')">#${escNote(inv.purchaseNo)}</button>` : '<span class="muted">—</span>'}</td><td>${eff}</td><td class="muted">${escNote(r.note||'—')}</td></tr>`
+      + (inv ? `<tr id="srd288_${r.id}" style="${op ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px"><div id="src288_${r.id}">${op ? supRetInvHTML288(r, retCtx288 || (retCtx288 = supCtx281(sup.id))) : ''}</div></td></tr>` : '');
   }).join('')}
   </tbody></table></div>` : `<div class="empty">مفيش مرتجعات للمورد ده</div>`;
 }
@@ -17915,7 +18290,7 @@ function supItemsTabHTML281(sup){
   <table class="tcompact"><thead><tr><th>الصنف</th><th>اشترينا</th><th>كام مرة</th><th>آخر سعر</th><th>إجمالي</th><th>اترجع</th><th>آخر شراء</th></tr></thead><tbody>
     ${rows.map(r=>{
       const ch = r.prev != null ? (r.last > r.prev ? ` <span style="color:var(--danger);font-size:11px">⬆ كان ${money(r.prev)}</span>` : ` <span style="color:var(--success);font-size:11px">⬇ كان ${money(r.prev)}</span>`) : '';
-      return `<tr><td>${r.partId ? `<a onclick="openItemCard('${r.partId}')" style="cursor:pointer;color:var(--accent);font-weight:600">${escNote(r.name)}</a>` : escNote(r.name)}</td>
+      return `<tr><td>${itemLnk288(r.partId, r.name, '')}</td>
         <td>${r.qty}</td><td>${r.times}</td><td style="white-space:nowrap">${money(r.last)}${ch}</td><td>${money(r.value)}</td>
         <td>${r.ret ? `<span class="tag tag-partial" style="font-size:9.5px">↩ ${r.ret}</span>` : '—'}</td><td style="white-space:nowrap">${fmtDate(r.lastDate)}</td></tr>`;
     }).join('')}</tbody></table>` : `<div class="empty">لسه مفيش أصناف اتشرت من المورد ده</div>`;
@@ -20217,6 +20592,9 @@ async function savePurchaseInvoice(){
   if(!can('inv.receive')){ toast('مالكش صلاحية تسجيل المشتريات', true); return; }
   if(!purchaseDraft.supplierId){ toast('اختار المورد أولاً', true); return; }
   if(purchaseDraft.lines.length===0){ toast('أضف صنف واحد على الأقل', true); return; }
+  /* م287: أكواد الأصناف الجديدة بتتحجز من القاعدة الأول — قبل كل الفحوص والتعديلات (قاعدة م280) */
+  const pool287 = await reserveAutoSkus287(purAutoSkuNeed287(purchaseDraft));
+  if(!purchaseDraft){ return; }
   // الملاحظة 45: حماية خلفية — لو صنف في الفاتورة اتأرشف (مثلاً من جهاز تاني) أو المورد اتأرشف، الحفظ يترفض قبل أي تعديل
   const archivedLine = purchaseDraft.lines.find(l=>l.partId && (DB.inventory.find(p=>p.id===l.partId)||{}).archived);
   if(archivedLine){ toast('الصنف «'+archivedLine.name+'» مؤرشف — استرجعه من الأرشيف الأول أو شيله من الفاتورة', true); return; }
@@ -20300,7 +20678,7 @@ async function savePurchaseInvoice(){
       }
     }
     /* م145: أي صنف عدى من فاتورة شراء وملوش كود بياخد كود تلقائي فوراً */
-    if(autoSkuIfMissing(part)) autoCoded145.push([part.name, part.sku]);
+    if(autoSkuIfMissing(part, pool287)) autoCoded145.push([part.name, part.sku]);
     /* م206: سطر متشري لأمر شغل نشط ⇒ القطعة بتتحجز للأمر ده (مابتغيّرش أي رصيد) */
     const resJob206 = line.forJobId ? DB.jobs.find(j=>j.id===line.forJobId) : null;
     const reserve206 = !!(resJob206 && !isJobClosed(resJob206));
@@ -20992,12 +21370,14 @@ function invRowsHTML(){
   const k229 = pgKey('invs', [invFilters]);   /* م229 */
   return pgSlice(k229, list).map(inv=>{
     const { cust, job, carRow } = invCtx(inv);
-    const carTxt = carRow ? ([carRow.make, carRow.model].filter(Boolean).join(' ') || carRow.plate || '—') : '—';
+    const q = invFilters.search || '', mm = carRow ? [carRow.make, carRow.model].filter(Boolean).join(' ') : '';
+    /* م286: اللوحة بتظهر دايماً (كانت بتختفي لما يبقى فيه ماركة) — البحث برقم العربية كان بيطلع فاتورة من غير ما الرقم يبان */
+    const carCell = carRow ? (carRow.plate ? hlPlate286(carRow.plate, q) + (mm ? ' — ' + hl286(mm, q) : '') : hl286(mm || '—', q)) : '—';
     const paid = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
     const st = paymentStatus(inv);
     return `<tr>
-      <td>#${inv.invNo}</td><td>${cust?escNote(cust.name):'—'}</td><td>${(cust&&cust.custType)||'فرد'}</td>
-      <td>${job?'#'+job.jobNo:'—'}</td><td>${escNote(carTxt)}</td><td>${fmtDate(inv.date)}</td>
+      <td>#${hl286(inv.invNo, q)}</td><td>${cust?hl286(cust.name, q):'—'}${q ? hlWhy286(q, [inv.invNo, cust && cust.name, (cust && cust.custType) || 'فرد', job && job.jobNo, carRow && carRow.plate, mm], [['التليفون', cust && cust.phone], ['تليفون تاني', cust && cust.phone2], ['السنة', carRow && carRow.year]]) : ''}</td><td>${hl286((cust&&cust.custType)||'فرد', q)}</td>
+      <td>${job?'#'+hl286(job.jobNo, q):'—'}</td><td>${carCell}</td><td>${fmtDate(inv.date)}</td>
       <td>${money(inv.total)}</td><td>${money(paid)}${invPayBdHTML(inv)}</td>
       <td>${inv.cancelled?'<span class="tag tag-cancel">ملغاة</span>':`<span class="tag ${map[st][1]}">${map[st][0]}</span>`}${custCreditTagHTML(inv)}${invRevTagHTML283(inv)}</td>
       <td><div class="row-actions">${!inv.cancelled && st!=='paid' && can('bill.collect')?`<button class="btn btn-sm btn-accent" onclick="openPaymentModal('${inv.id}')">تحصيل</button>`:''}
@@ -22573,27 +22953,54 @@ function renderFinance(){
     ${custDeps>0||custDepRefunds>0?`<div class="muted" style="font-size:12px">💰 عرابين عملاء مقبوضة: ${money(custDeps)}${custDepRefunds>0?' · ↩️ عرابين مستردة: '+money(custDepRefunds):''}</div>`:''}
   </div>
 
-  ${(()=>{
-    const fm = finMvFiltered278(pm), pk = pgKey('finm', [finPeriod, finMvF]);
-    return `<div class="section-head" id="finMovesHead"><h3>حركات الفترة (${fm.length === pm.length ? pm.length : fm.length + ' من ' + pm.length})</h3></div>
-  ${finMvBarHTML278(pm, fm)}
+  <div class="section-head" id="finMovesHead"><h3>حركات الفترة <span id="finMvCnt">${finMvCntTxt284(pm)}</span></h3></div>
+  <div class="form-row" style="margin:0 0 8px"><input class="f" id="finMvQ" autocomplete="off" value="${escAttr(finMvF.q || '')}" oninput="finMvQ284(this.value)"
+    placeholder="🔎 دوّر: رقم فاتورة · اسم عميل أو موظف أو مورد · بنزين · سلفة · مكافأة · مبلغ · خزنة..."></div>
+  <div id="finMvBox">${finMvBoxHTML284(pm)}</div>`;
+}
+/* ============ م284 (طلب سيف): بحث ذكي في «حركات الفترة» — بالبيان (فاتورة/عميل/موظف/مورد/مصروف) والحساب والنوع والمبلغ ومين سجّل ============
+   نفس smartMatch بتاع المصروفات (أ/إ/ا · ى/ي · ة/ه). الجدول بس اللي بيترسم وإنت بتكتب (الخانة مابتفقدش مكانها). عرض بس. */
+function finMvHay284(m){
+  const a = DB.finAccounts.find(x=>x.id === m.accountId);
+  return [m.note, a && a.name, finMvKindLbl278(m), m.actor, m.amount, money(m.amount), finMvInternal278(m) ? 'داخلي تحويل' : m.type === 'in' ? 'وارد' : 'منصرف', fmtDate(m.date)];
+}
+let _finMvQT284 = null;
+function finMvQ284(v){ finMvF.q = String(v || ''); clearTimeout(_finMvQT284); _finMvQT284 = setTimeout(refreshFinMv284, 150); }   // بيستنى لحظة بعد آخر حرف
+const _finHay284 = new WeakMap();   // نص البحث المجهّز لكل حركة (الحركة نفسها مابتتغيّرش)
+function finMvMatch284(m, words){
+  let h = _finHay284.get(m);
+  if(h === undefined){ h = normSearch(finMvHay284(m).filter(x=>x !== null && x !== undefined && x !== '').join(' ')); _finHay284.set(m, h); }
+  return words.every(x=>h.includes(x));
+}
+function finPeriodMoves284(){ const r = periodRange(finPeriod); return DB.finMoves.filter(m=>inPeriod(m.date, r)); }
+function finMvCntTxt284(pm){ const n = finMvFiltered278(pm).length; return '(' + (n === pm.length ? pm.length : n + ' من ' + pm.length) + ')'; }
+function finMvBoxHTML284(pm){
+  const fm = finMvFiltered278(pm), pk = pgKey('finm', [finPeriod, finMvF]);
+  return `${finMvBarHTML278(pm, fm)}
   <div class="card">
     <table><thead><tr><th>الوقت</th><th>الحساب</th><th>النوع</th><th>المبلغ</th><th>البيان</th><th>بواسطة</th></tr></thead>
     <tbody>${fm.length? pgSlice(pk, [...fm].sort((a,b)=>new Date(b.date)-new Date(a.date))).map(m=>{
       const acc = DB.finAccounts.find(a=>a.id===m.accountId);
-      return `<tr><td style="white-space:nowrap">${fmtDateTime(m.date)}</td><td>${acc?acc.name:'—'}</td>
+      return `<tr><td style="white-space:nowrap">${fmtDateTime(m.date)}</td><td>${acc?escNote(acc.name):'—'}</td>
       <td>${finMvInternal278(m) ? '<span class="tag tag-received">⇄ داخلي</span>' : m.type==='in'?'<span class="tag tag-paid">وارد</span>':'<span class="tag tag-unpaid">منصرف</span>'}<div class="muted" style="font-size:10.5px;margin-top:2px">${finMvKindLbl278(m)}</div></td>
-      <td style="font-weight:800">${money(m.amount)}</td><td class="muted" style="font-size:12px">${m.note||'—'}</td>
-      <td class="muted" style="font-size:11.5px">${m.actor||'—'}</td></tr>`;
-    }).join('') + pgRowHTML(pk, fm.length, 6) : `<tr><td colspan="6" class="empty">${pm.length ? 'مفيش حركات بالفلتر ده في الفترة دي' : 'لا توجد حركات في الفترة دي'}</td></tr>`}</tbody></table>
+      <td style="font-weight:800">${money(m.amount)}</td><td class="muted" style="font-size:12px">${escNote(m.note||'—')}</td>
+      <td class="muted" style="font-size:11.5px">${escNote(m.actor||'—')}</td></tr>`;
+    }).join('') + pgRowHTML(pk, fm.length, 6, 'refreshFinMv284()') : `<tr><td colspan="6" class="empty">${pm.length ? 'مفيش حركات بالفلتر ده في الفترة دي' : 'لا توجد حركات في الفترة دي'}</td></tr>`}</tbody></table>
   </div>`;
-  })()}`;
 }
+function refreshFinMv284(){
+  const pm = finPeriodMoves284(), b = document.getElementById('finMvBox'), c = document.getElementById('finMvCnt');
+  if(!b){ refreshContent(); return; }
+  b.innerHTML = finMvBoxHTML284(pm);
+  try{ rtLabelTables(b); }catch(e){}   // الموبايل: كروت علطول من غير وميض
+  if(c) c.textContent = finMvCntTxt284(pm);
+}
+function finMvAllPeriods284(){ finPeriod.preset = 'all'; finPeriod.from = ''; finPeriod.to = ''; refreshContent(); }
 /* ============ م278: فلاتر «حركات الفترة» في شاشة الخزنة (طلب سيف: «عايز أشوف دخل النهارده بس») ============
    الكل · ⬇ الوارد بس · ⬆ المنصرف بس · ⇄ التحويلات الداخلية + الحساب + نوع الحركة + سطر مجموع اللي ظاهر.
    التحويلات بين الحسابات وتصحيح وسيلة الدفع وتسوية العهد «داخلية» — برا الوارد والمنصرف عشان ماتنفخش الأرقام (نفس قاعدة «📅 النهارده»).
    عرض بس — ولا رقم بيتغيّر. */
-var finMvF = { dir:'', acc:'', kind:'' };
+var finMvF = { dir:'', acc:'', kind:'', q:'' };
 function finMvInternal278(m){ return m.kind === 'transfer' || m.kind === 'correction' || m.kind === 'custody_settle'; }
 function finMvKindLbl278(m){
   if(m.kind === 'transfer') return 'تحويل بين الحسابات';
@@ -22605,13 +23012,14 @@ function finMvKindLbl278(m){
   return (m.type === 'in' && FLOW_OUT276.includes(m.kind)) ? 'رجوع ' + base : base;
 }
 function finMvFiltered278(pm, skip){
-  const f = finMvF;
+  const f = finMvF, qw = f.q ? normSearch(f.q).split(' ').filter(Boolean) : null;
   return pm.filter(m=>{
     const internal = finMvInternal278(m);
     if(f.dir === 'transfer'){ if(!internal) return false; }
     else if(f.dir){ if(internal || m.type !== f.dir) return false; }
     if(skip !== 'acc' && f.acc && m.accountId !== f.acc) return false;
     if(skip !== 'kind' && f.kind && finMvKindLbl278(m) !== f.kind) return false;
+    if(qw && qw.length && !finMvMatch284(m, qw)) return false;   /* م284 (نفس قواعد smartMatch) */
     return true;
   });
 }
@@ -22623,7 +23031,7 @@ function setFinMvF278(k, v){
 /* من كارت «📅 النهارده»: دوسة على الدخل/اللي طلع ⇐ جدول النهارده على الوارد/المنصرف بس */
 function finTodayGo278(dir){
   finPeriod.preset = 'today'; finPeriod.from = ''; finPeriod.to = '';
-  finMvF = { dir:dir === 'out' ? 'out' : 'in', acc:'', kind:'' };
+  finMvF = { dir:dir === 'out' ? 'out' : 'in', acc:'', kind:'', q:'' };
   refreshContent();
   setTimeout(()=>{ try{ const el = document.getElementById('finMovesHead'); if(el && el.scrollIntoView) el.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }, 60);
 }
@@ -22646,7 +23054,8 @@ function finMvBarHTML278(pm, fm){
         ${accs.map(a=>`<option value="${a.id}" ${f.acc === a.id ? 'selected' : ''}>${escNote(a.name)}${a.archived ? ' (مؤرشف)' : ''}</option>`).join('')}</select>
       <select class="f" style="max-width:200px;padding:6px 10px" onchange="setFinMvF278('kind',this.value)"><option value="">كل الأنواع</option>
         ${kinds.map(k=>`<option value="${escAttr(k)}" ${f.kind === k ? 'selected' : ''}>${escNote(k)}</option>`).join('')}</select>
-      ${f.dir || f.acc || f.kind ? `<button class="btn btn-sm" onclick="finMvF={dir:'',acc:'',kind:''};refreshContent()">✕ مسح الفلاتر</button>` : ''}
+      ${f.dir || f.acc || f.kind || f.q ? `<button class="btn btn-sm" onclick="finMvF={dir:'',acc:'',kind:'',q:''};refreshContent()">✕ مسح الفلاتر</button>` : ''}
+      ${f.q && finPeriod.preset !== 'all' ? `<button class="btn btn-sm" onclick="finMvAllPeriods284()">🔎 دوّر في كل الفترات</button>` : ''}
     </div>
     <div style="font-size:12.5px;margin-top:8px">${line}</div>
   </div>`;
@@ -34787,6 +35196,11 @@ function renderSettings(){
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${THEME_MODES.map(([v,l])=>`<button class="btn btn-sm ${getUserThemeMode()===v?'btn-accent':''}" onclick="setUserTheme('${v}')">${l}</button>`).join('')}
     </div>
+    <h4 style="margin:16px 0 6px">🖍️ لون الهايلايت في البحث</h4>
+    <p class="muted" style="font-size:12px;margin:0 0 8px">الحتة اللي بتكتبها في البحث بتتلوّن في النتايج — اختار لونها (لحسابك انت بس).</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      ${HL_COLORS286.map(([k,l])=>`<button class="btn btn-sm ${getHlColor286()===k?'btn-accent':''}" onclick="setHlColor286('${k}')"><mark class="hl" data-c="${k}">${l}</mark></button>`).join('')}
+    </div>
   </div>
   ${returnReasonsCardHTML()}
   ${!isOwner?'':`
@@ -35047,7 +35461,7 @@ function permRowHTML(id, checked, label, info){
   const searchKey = normSearch(label+' '+(info||''));
   return `<label class="permrow" data-search="${searchKey}" style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;cursor:pointer">
     <input type="checkbox" id="${id}" ${checked?'checked':''} style="width:16px;height:16px"> <span>${label}</span>
-    ${info?`<span title="${info.replace(/"/g,'&quot;')}" onclick="event.preventDefault();toast(this.getAttribute('title'))" style="cursor:help;color:var(--accent-2);font-size:12px;font-weight:800">ⓘ</span>`:''}
+    ${info?`<span title="${escAttr(String(info).replace(/<[^>]*>/g, ''))}" onclick="event.preventDefault();toast(this.getAttribute('title'))" style="cursor:help;color:var(--accent-2);font-size:12px;font-weight:800">ⓘ</span>`:''}
   </label>`;
 }
 function filterPermsUI(q){
