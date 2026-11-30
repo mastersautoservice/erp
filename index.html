@@ -18,8 +18,10 @@
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
 <title>Masters Auto Service</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com" crossorigin>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- م293: الخط بيتحمّل في الخلفية — كان بيوقف رسم أي حاجة لحد ما جوجل ترد (الشاشة البيضا على النت البطيء) -->
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" crossorigin="anonymous">
 <style>
 :root{
   --bg:#0A0A0B;
@@ -769,9 +771,9 @@ tr.ret288 td{background:rgba(255,170,0,.16)}
 </style>
 </head>
 <body>
-<div id="root"></div>
+<div id="root"><div class="app-splash"><img src="icon-192.png" alt="Masters Auto Service"><div class="app-splash-n">Masters Auto Service</div><div class="app-spin"></div><div class="app-splash-m">بيفتح...</div></div></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js" crossorigin="anonymous"></script>
 <script>
 /* ======================= STORAGE HELPERS ======================= */
 const LOGO = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQUGBgYHCQ4JCQgICRINDQoOFRIWFhUSFBQXGiEcFxgfGRQUHScdHyIjJSUlFhwpLCgkKyEkJST/2wBDAQYGBgkICREJCREkGBQYJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCT/wAARCAFoAV0DASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD5UooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAoop8cTyuEjRndjgKoySfpQAyiu98NfBDxx4l2SR6O9jbtz598fJXHrg/MfwFem6F+yvaIFfXfEMkpzzFZRBR/322f5V4+M4gy/CO1Wqr9lq/wADWNGctkfO2KdHFJM4SNGdj0CjJNfYukfA7wBo20poMd3IP47yRpc/gTt/SuwsNG03S12afptnaL1xBAqfyFfOYjj3Cx0o05S9bL/M3jg5PdnxFY+CfE+pY+x+H9VnB6FLVyPzxWzB8GfiDcAFPCuoAH++FT/0IivtB3KDLttHqxxVGfXtJtjifVtPiOM4e5RePxNec+OcVP8Ag4dfi/ysX9Uit2fJSfAP4iyKG/4R8rns1zCD/wChU7/hQHxF/wCgAP8AwKh/+Kr6n/4TXwx/0Mmi/wDgbF/8VU8HifQbkAwa5pUoJx8l3GefzqXxhmq1eHX/AIDL/MPq1PufJFx8EPiHbE7vDF0+O8bxvn8mrHvfh14w04E3XhjV4wOp+yuQPxAr7fininGYZY5R6owb+VSfOvqKmPHmKi/3lFfiv8x/U49GfAFxaXFo/l3EEsLj+GRCp/WoscV9+Xdja6hGY7y1t7lDwVmjVwfzFctrHwh8Ca5k3XhuzjcjG+2BgP8A44QP0r0sPx9h5fxqTXo0/wDIzlg30Z8V0V9Ma5+y3oN1ufRdZvbB+cJcKJk/MbSP1rzrX/2cvG2jlnsobbV4R0NrIA//AHw2D+Wa+hwnEuW4nSNVJ9np+ehjKhOPQ8soq5qej6joty1rqVjc2U69Y54yjfkaqV7iakroxEooopgFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRXb+AfhH4k+IDCaxgW104Nta+uMrH7he7H6fiRWOIxFLDwdStJRiurHGLk7I4iul8K/DnxR4zcf2NpE88WcNcONkS/V24/LmvpPwb8AfCXhZY572A61fLgmW6H7tT/ALMfT8816UAkMXASKKMdsKqj+QFfDZjx1Sg3DBQ5n3ei+7d/gdcMI3rNng3hT9lyCNUn8Uaw0jcE2thwv0LsMn8APrXrvhzwL4Z8JIo0bRbO1dRjzgm6U/Vzlv1rmvFfx28F+FmeFb5tVu0/5Y2IDjPoX+6PzNeNeKf2lPFesh4dIjt9FgOQGiHmTY/324H4AV5SwefZzrVbhB9/dX3LVmvNRpbbn07qus6botsbrVdQtbGEf8tLiUIP1615v4g/aM8FaOzx2T3eryrx/o0e2Mn/AH2x+gNfLWp6vqGtXTXepXtxeXDnLSTyF2P4mqde3g+BcLTs8TNzflov8/xMZYuT+FWPa9a/aj8Q3QZdI0jT9PU9HlLTv/QfpXEar8ZPHurlhP4lvY0b+C3IhA/74Ari6K+mw2S4HD/wqMV8rv73qYSqzluy5d6xqWoMWvNQu7lj1M0zP/M1UzSUV6SSSsjMXP0ozSUUwJYLqe2YNBNJER3Riv8AKtvTviD4t0og2XiTVoQOgF05H5E4rn6KznShNWnFP1Q02tj0vSv2h/H+m4Euo2+oKO11bqf1XB/Wu00b9qqYELrXhuNx3ks5yp/75YH+deAUV5WI4ey2v8dFfLT8rGka811PrrRP2g/AWrlUmvrnTJD2vISF/wC+lyPzrvNK13StdiE2k6lZ3yEZzbzK+PqAeK+CantL25sJlntLia3mU5WSJyjD6Ec189i+BMJPXDzcX56r9H+JtHGSW6PvLU9J0/Wrc22p2FrfQf8APO4iDj9a8x8Vfs3+FNb3zaTJPolwRwsX7yEn3VuR+BFeM+Hfj3460BlV9UGpwLx5V8vmZH+9w3616v4W/ad0HUcReIrCfSZf+esOZoj+AG4fka8Z5FneVPnwk+Zf3X/7a/8AgmvtqVTSR5R4t+A/jPwssk62S6pZpk+fYkuQB3ZPvD8jXnjo0bsjqVZTggjBBr7y0XxBpPiK2F1o2pWt/D3aCQNt+o6j8axfF/wx8KeN0J1XS4xc44u7f93MPqR97/gWa7cFxvUpy9lmNOz7rf5p/wBeRM8InrBnxLRXsHjj9nDX9AEl5oMw1mxQF2TASeNRzyucNx6c+1eQEYOK+7wWPw+Mp+0w81Jfl6rdHHKEou0kJRRRXWSFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAV9j/AoY+FOg4/uzf8Ao56+OK+yPgX/AMkp0H/cl/8ARz18Xx1/yL4/4l+TOrCfG/QyfiZ8eNK8DXM2kafbNqWsRYEitlYYCRn5j1J6cD86+efFvxR8V+NSV1bVZTb84toP3UQ/4COv45q78bf+Sp+If+vhf/Ra1w1ejkOS4PDYenWhC85JO71eq6dvkRWqylJq+gUUUV9GYBRS4rZ0LwZ4j8TOF0fRL++z/FDCSo+rdB+dTOcYLmk7IaTeiMWivYdC/Ze8a6mFfUZNP0mM9RLL5jj/AICmR+tehaH+yh4dtQrazrWoX790gVYU/Xcf1rya+fYGjvUu/LX/AIB0QwdWXQ+XcU6OGSZtsaM7eijJr7Z0j4IfD3Rtph8NWs7j+O7Zpj+TEj9K66w0fTdLQR2GnWdogGAIIVTj8BXkVeL6C/h02/Wy/wAzpjlsn8TPhGx8DeKdSYCz8OavPkZBS0kII+uK2oPgr8RLlSyeE9RABx+8UIfyYivuDJPc0Vwz4wrP4aa+9/8AANllkesj4jf4H/EaNSx8KXxAGeChP5Bq5/V/BfiXQFLaroOp2SAZLzW7qoH1xivvymuiyRtG6h0YYZWGQR7iinxhWT9+mmvK6/zB5bHpI/Oykr6v+KP7Ouk+JopdS8Lxw6Xqoyxtx8tvcH6fwN7jj1Hevl7WNF1Hw/qM2m6pZzWd3CdrxSrgj/Ee44r6zLs0oY6HNSevVPdHnV8POk7SKNFFFeiYBRRRQBd0nWdR0K8S90y9uLO5Q5EkLlT+nUe1e/fDD9ot9QurbRfF0aCWVhFFqMS4BYnA8xRwPqPy7186VoeHv+Q9pv8A19Rf+hivLzTKsNjqTjXjd20fVfM0p1JQeh96rw4B9a+C/ESxpr+ppCcxLdyhD/s7zivvU/64/wC9XwNrf/IZv/8Ar5k/9CNfFeH/AMVf/t39TqxmyKVFFFfpJwhRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRSgZoASiuo8H/DXxT45mC6JpU00OcNcyDZCn1c8fgMmvc/Cf7KemWypP4o1ea9k6m2sh5cYPoXPzH8AK87GZthcJpVnr2Wr/AK9TelhqlT4UfMlfZPwNx/wqrQef4Jf/AEa9dFo3wq8D6Aiix8MaaGAx5k0Qmc/8CfJrqIoIoIxHFFHGi9FRQAPoBXwvEWcUszoKhTi1Z3u/Rrb59z0cPgZQd5M+Jfjb/wAlT8Q8f8vC/wDota4av0LvNI03UVZbzT7O5VuomgV8/mK5fVvg34B1lXFz4X0+Nm5L2ymFs/VCK9XA8U0aVGFGpB+6krqz2VvIzqZdJttM+N/DXgrxD4wuPI0PSLq+YHDNGnyJ/vMeB+Jr2bwr+yhfThJvE+tRWink21kPMf6FzwPwBr1/wv8ADZvAXmReGNau00+Rt7adfgTwhu5RhhkP4ke1aWreK7/w/CZ9Q8NancQrndLpe26Cj1K5V/yU1njeIsRWlyYJpL/yb8dPuuVSwUIK9X/gGT4b+CXgPwxse20KG7nXnz74+e2fXB+UfgK7hEWJBGiqiDoqjAH4V5Jd/tP+BrXKrBrUkittZPsqqV+uWFSaf+0JZa3aTXWieC/FepxQttd4LZWVTjOCQTg45rxq+X5nW9+tGT9X/mzrhWoR0g0es0V5lp/x2025cLeeE/F9iuOZH01nVfrt5/SvQNH1mx16xS+0+ZpYGOMtGyEH0KsAQfqK8/EYGvQV6sWkbQqwn8LLtFFFcpoFFFFABRRRQAVzPjn4d+HviDp/2XWrMNKgxDdR/LND/ut6ex4rpqK0pVp0pqdN2aJlFSVmj4d+Jfwt1n4a6oIL5ftFhMT9mvo1+SUeh/usO4/LNc3pmg6hrIcafB9qlQZMEbAykeqp1b8Aa+9te0DTfE2lT6Vq9pHd2c64aNx0PZgexHYjpXyl8RPgH4l8E3jX+hx3GraWrb457dSZ4Mcjeo54/vDj6V+h5PxBDFR9lWajU/B/8Hy+48XE4N03zR1R5Q6NG5R1KspwVIwQfQ02u1TxbZ6/ix8a2E1zOMKmq2yhb2L03g4Ew9mw3o1XtW+B3i23soNU0eyk1zS7lBJDcWsbCQqf70TYdT+BHvXuvFQg1Gs+Vv7n6P8ApnJ7NvWOp55VrSrlLLU7S6cEpDMkjAdcBgf6VtWvw38Z3s7QQeFtaaRW2sDZuNp9yRgV22i/syePNTCveR2GlIf+fmfcw/4Cgaor47DUo/vaiXzHGjUl8KZ6o37TPgUOWCawec4+zL/8XXy1qNwt3qFzcoCFmleQA9gSTXtF1+yd4ojhLW+uaPPJ2RvMTP47TXDeJvgv468KI8t7oU81snW4tCJkx6nbyB9QK8XJaOVYRyWDqayte77eprWhWa99HD0UrKVOCMEcEGkr6Y5QooooAKKKKACiiigAooooAKKKKACiiigAr3P4B/B/TPENlJ4u8UqjaXC5S3t5W2xylfvO5/ug8Y7nOenPhldb4l+Ieoa54c0fw1bqbLR9LgVBbo3+vl6tK/qSScDt9a4cfSrVqfsqMuW+77Ly82a0ZRi+aSufYEXxD8B2AWxh8T6BbrFiNYY7qNVT2ABwK37DVdP1WMyaff2l4i9Wt5lkA+u0mvz0619BfD3XI/gx8HZ/EdxHG+r+IJ82Fs/8SqMKzD+6Ms34gd6+RzHhmFGCdKbc5NJJ9W/+Bdnp0cc5P3lZI9r8bfErwz8P4Fk1zUAkzjMdrEN80g9QvYe5wK8lvv2t7FJyth4VuJYR0ee7CMfwCnH51886zrN/r+pT6lqd1JdXdwxeSWQ5JP8AQeg7VRr18JwvhaUP33vS+5fKxzVcwqSfuaI+ntH/AGstEuJVTVvD99ZITjzIJVmAHqQQpr1nw5430Lxpp8tz4b1O1vpEQnyixVkbHAdT8yjPfFfBFX9F1zUvD2ow6lpV7NZ3cJyksTYI9j6j2PBqcXwthakb0Pdf3r59R08wqJ+/qj6Dv/2pNT0O/m0zV/BSQ31q5inQXhXDDrgFDx+NEP7XNqWXzvCU6juUvQSPplK5DxVf2Pxn8Gz+JY4IrXxdoMKtqMUYwt7bDjzVHqueR2GR0xXjlaYbJMDWi+elaS0au9/LXZ9CZ4qrF6Suj1v4mfE/wj8SExZ+CbiDWJCFivknVZGYngMqqfMz78+9e/fBzwqngDwNZaVfSwQ6lMxurqMyAMkj4+U+4UKPqDXxnpGr3Wh3q31i4juowfKlxkxEjG5fRh2Pbr1qtNcTXEzTTSvJK53M7sSzH1JNb4zJVXoLC05csFr1f5vREUsVyz9pJXf3H6HfaocZ+0R4/wCugpPtcDNj7RET6eYM1+eHmOf4m/Oug8IeC9c8Z3rRaXFtihG+4vJn8uC2X+87ngD9a8SfCNOEXKday9P+CdazFt2UT70Ix14phmiWZYDIglZSyxlhuIHUgenIr5gufjTb/Dnw6nhPwZqE2s3SMTPrV6S0Yc9fJQ/wjHGeO+Dmu+8N/HD4aaDp8SS65fXmoMi/ar2azlaW4kxySSOmc4UcAdK8atw/iKceeMXJPay19Wun5nTHGQbs3Y9koryy4/aV+HUKbkv7+c/3Y7Ngf/HsCq//AA0/4A9dX/8AAUf/ABVciybHP/l0/uNPrVL+ZHrdFeRN+1D4BUcLrLfS1X/4umf8NSeA/wDnjrX/AIDJ/wDF1X9i47/n0w+tUf5j2CivFp/2rPBsb7YtL1yZf73lxr/N6j/4aw8I/wDQF1z/AL5i/wDi6tZDj/8An0/w/wAxfW6P8x7bQOOleHN+1l4XB+XQdZYepMQ/9mpP+Gs/DX/Qv6x/31H/AI0/7AzD/n0/vX+YvrlH+Y9qfTrKSbz3srZpc58xolLZ+uM1YrnNP8cWEvgmHxfqkb6PYyQfaClyQXRCTt6dSwwQB6ivJY/j/e3Fpr3i94xb6PaY0/SNPON11ct83mSH/ZUZIHADY681lQyvFYjmSXwu3z2sip16cLeZ6z41+InhzwBZrPruoCJ3GYraMb5pf91fT3OB714rrH7W0vnFdG8MReUDw97OSzD/AHVAx+ZrwnxB4g1LxPq1xq2rXT3V5cNud2/QAdgOwFZtfa4HhjC0Yp11zy/D5f8ABPKq4+pJ+5oj3y2/a21gSr9q8M6c8WeRFM6N+BOf5V6n8PPjt4X8f3Edghl0vVH4W1uSMSn0Rxwx9uD7V8YU+KV4ZEkjdkdGDKynBUjoQfWtsVw3gqsLQjyvuv8AImnjqsXq7n2543+DnhHx2skt9p62t+w4vbQCOXPq3ZvxBr5x+IX7P3ifwUst7Zp/bOlpljcWyHzIx/tx9R9RkfSvcPhT8XYtf+G93rGstJLe6FHi/wDKUM8iAZWQDuSAc+6mu2j8eeGpfDA8UJq0J0fAzcgMQmTjDADIOeoI4r5jDY7McuqOi05RTtbf7n0utvyO+dKjXjzbM+CSMUlfT/jDwJ8LvimJb3w14j0jTtZfLbopVRJm/wBuI4P/AAIDP1r578WeDta8Fao2na1ZtbyjlHHzRyr/AHkbow/ya+2wOZU8UrWcZdYvR/8ABPKq0JU9d13MSiiivQMQooooAKKKWgBKK9A8EQWV5oreZbW8ssUrBi8YJweR1/H8q3f7M0//AJ8LX/v0v+FeXWzSNKbg4vQ+7y3gWtjsNDFU60bSV9np5HkVLXry6fYIwZbG1BHcRL/hT/s1t/z7Qf8Aftf8Kxecw6RPRj4a138Vdfc/8zx7FGK9h+y23/PtD/37X/Cj7Lbf8+0P/ftf8KP7Zj/L+JX/ABDSt/0EL/wF/wCZ4+oGeeldN4+8aS+MtUgdI2t9OsLdLOxtif8AVQoABn/aOMn/AOtV/wCIUEUVpZNHFGhLuCVUDPA9K4ivQoTjXjGtbXW39fI+GzjLpZbip4Ny5rW126X/AFClxWl4d0s6tqsNuR+7zukPoo6/4fjXp/2W1AwLaAD/AK5r/hWWLx8cPJRauz1+HuE62b051Yz5Ip21V7vr9x49SV7Gtta5GbaAD/rmv+FeS6jMtxf3EyKqq8jMAowACaeDxqxDdo2sZ8RcMyyZU+eqpOV+ltvn5mn4N8RN4Y8Q22ocmD5obmMdJIHBWRT65Un8cViuFDsFOVzwfam0V2cqvzdT5i+lgpyLvYLkDPc9BTaKoR6L4R8PfDex2XvjDxY11gg/2dplvKS3s0hUD8F/OoPiH8TW8Rp/YXh+1XRvC1s2LewgGzzsf8tJcfeY9cHOPc81wNFcqwkXU9rNuTW19l6L9dzT2r5eVKwtJRRXUZhRRRQAUUUUAFFFFAHX+EfhP4u8b2/2vR9LLWeSv2qaRYosjrgsefwzXfaR8KPCHw/mTVviJ4p0y5MGJE0jT381pmHQN3I9sAeprxZLiaNSqSyKp7BiBTK4q2HrVW17Tlj5LX723+CNYzhHXluz0D4r/Fy/+JF+kUcbWOi2p/0WyB/De+OC2PwA4FcTNqlzNptvpzP/AKNbySSxoOzPtDH64VfyqpRW9DD06MFTpqyRM5yk7thRRRWxAUUUUAeg/BPxRBoHi1tP1CQLpeuW76bdbvujeMIx+jY/Amsbwh8QPEHw9vrg6PdL5MpKT2s6+ZBOOnzIf5jBrmM4pK55YWnKUpSV+a116Fqo0kl0NnxPrtn4g1A31rodlpDvzLFZs3lM3qFYnb9BxWZJeXE0KQyTyvEhJVGclVJ64HaoaK2jBRSiuhLbeoUUUVQgooooAKKKKALmm6rd6VKZbSYxsRhh1BHuK9Z+EfhTxd8X5NSh0jUdEtH05YmkF4jguH3AEbQem3n6ivGq7j4R/FXVPhJ4mbWdPgju4pojBc2sjFVmTIPUdGBAIPPf1rKdCnN3nFM9DC5tjcLHkw9WUV2TaR7oP2ZPiWeuveFB/wABm/8AiayPF/wL8e+C/DOpeIdQ17wy9tYQmVkijl3v2CjKgZJIH416t4T+PvijxrosesaH8KdUvrNnaPzYtTgC7l6gbgD+lcp8bviR4p1nwrbeH9Y8A3/hy31O+hQ3NxexSh1jPmFAqc87Bz0rGeFoRi5OC0O/D57mtarGlHETvJpfE+p5KAwVA+N+0bsdM45qITq169sMZSJZD+JI/pUzkls1iaVdfa/E2s85ESxxj/gOQf1zXzFOnzqcuy/VH7njcW8PPDUb6zlb7ot/mkZ/xE/48LP/AK7N/IVwg6133xCQHSrZz1WfA/FT/hXF6ZYvqN9Bax/elcLn0Hc/lX0OWySwyb6XPx7jSlKedThFXcuW3zSR23gPTPsthJfSLh7k4TP9wH+p/lXRLNHJJLGnLQsFb6kZx+WPzqOd4NJ05nwFgtouB7AYA/GqfhzzH0eK4mOZbp3nc+pY/wCAFeJXk63PXl3sv69D9RyqlHLvq+V0t1Fyl/XnJ/cifWbr7FpN3cA4KxMFPuRgfzryY9a9E8eXPkaGsI6zygfgOf8ACuR8J+GNR8Z+I7DQNKiEl5fSiKMHovqx9ABkn2FevlEOWi5d2fnXiHi/a5jGivsRX3vX8rGdaWlzf3CW1pby3E8hwkUSF2Y+gA5NeiaL+zj8UtcjWSDwndW8bDIa8kSD9HYH9K+z/hX8HfDXwq0mODTLWOfUnQC61GVQZZm74P8ACueij8cnmn+KPjd8PPB1++n6z4osoLyM4kgjDTPGfRggO0+xr1T4I+Pbv9lf4r2kDS/8I7FNj+CK9hZj+G6vOfEPhbXPCd79h17Sb3TLjqI7mIoWHqM9R7iv0d8H/EXwp4+hll8Na3a6l5ODKkZKyRg9CyMAwHvioviP4A0j4j+FbzRNVto5N8bG3mI+e3lx8rqexB6+o4oA/NOipJ4mgmkhbG6Nipx6g4r6j/Zn/Z307VNMtvG/i+0W6jnO/TtPlGYyo/5ayD+LP8KnjHJzkUAeC+FPhN448bRrNoPhnULy3bpcbPLiP0dsKfzrsW/ZS+K6xl/7BtjgZ2i+hz9PvV9p+LvHnhX4c6bFc+IdUtdMt2+SGMglnwOiIoJOOOg4ritI/ai+FusaglkmvS2ryNtSS6tpI4yf94jA+pxQB8WeK/hf4z8EL5niDw5qFjDnHntHuiz/AL65X9a5av1Ont7bUbR4J4obm2mTayOodJFPYg8EGvhD9pn4W2Pw08cRNo0Yh0nVYjcQQA5EDg4dB7ZII/3sdqAOC0D4deL/ABVZG/0Lw1qupWiuYzNbW7OgYAEjIHXkfnX2B4A/Zi8BN4K0V/EnhlpNZe0jkvDJcTIwlYZIKhgARnHTtWX+zh8T/h/4d8BeHvCTa8n9u3creZarbykmeWQ4XcF29CoznHFfQ1AHyL+0R8BLXSG0S2+G/gfUJWkE0l5NaCacADaEU5Jx/Ea+c9Z0TUvDuoy6bq9jcWF7DjzLe4Qo6ZAIyD04INfoL4h+Pvw48LazdaLq/iNLa/tG2TRfZ5X2NgHGVUjv618S+LZ7/wCLnxb1OTQ4ZL2fWNRdbNACC0ecITnoAignPQA0AcQiPK6ois7scBVGST6CvQfD37P3xM8TRJPZeE72KFxlZLsrbgj1/eEE/lX178HP2f8Aw78LrGG6mhh1LxCygzX8iZEZ7rED90ds9T39B1viv4m+DfBEqw+IvEWn6dO43CGR8yEeuxctj3xQB8V337LXxXsYDMfDiTgdVgvIXb8t3Neba34f1bw3fvp+s6bd6ddp1huYjG2PXB6j3r9JPCnxA8K+OY5H8N67Y6n5XMiQv86D1KnDAe5FZ/xR+GWi/FHwzcaRqcEYuApNpebf3ltL2YHrjPUdxQB+bdbPhzwb4i8XvOnh/Rb/AFVrcBpRaQtIYwc4zjpnB/KqOraZc6Nql3pt4nl3NpM8Eq+jqxBH5ivr79ijQvsfgnW9adMNf3whU+qRJ/i7UAfMGqfCrx1othNqGpeEtas7OBd8s81q6pGvqSRwKreEfh/4p8eXTW3hvRLvUXT77xriOP8A3nOFX8TX6C/FLwZc/EHwo/hmK8Fnb3txCLyYfeFurh2C/wC0doHPHOe2K2vDXhnSPB+i22jaHZRWVjbLtSNB19WJ6lj3J5NAH55+P/hB4u+GVtZ3HiexgtEvXZIdlykhYqATwpOMZH51xmM19E/tp6/9v8d6PocbFl0+xMrKOzyt/wDEov516Z+z3+znpnhPSrPxN4psY7zX7hFmignUMlgpGQNp4MmOpPToOhJAPmTwx8DviL4vhS40rwrfm3flZ7gCBGHqDIRkfSuhn/ZU+K8ETSf8I/BJj+GO+hJP0+avsnxz8W/Bfw4McfiTWorS4kXelsitJKy+u1QSB7nArE8I/tE/DnxrqkWlabrbRX07bIYbuB4fNbsFJGCfbOTQB8JeJ/A3ibwZOIfEOh3+mMxwrTxEI/8Aut0P4GsKv1F1zQdM8S6XPpWsWMF9Y3C7ZIZl3Kw/ofQjkV+ePxm8Ap8NfiHqfh6B2ktIys1qzHLeS43KD7jke+KAOIooooAKKKKACiiigD6C/Zx/aG0j4Z6Pd+HPE0F2bCSc3Nvc26bzGzABlZcg4O0EEd81tfGH4r6B8Vdd0YeG7ma4sdKt55ZTLC0f76Qqo4brhQfzr5jrvfh9beXptzcn/lrKEH0Uf/XrizCpyUJPvofS8IYX6xm1GPRPm+5X/Ox1DOIkaRuiAsfoOa5HwHMbm/1SduTIFY/ixre8R3P2TQL2QHBZNg+rcf1Nc58Of9df/wC4n8zXj4aFsJUn3sfpOdYvm4gwWHX2bv701+hf+IAzo0J/6eB/6CaqfD/SsLNqUi+sUX/sx/kPzrR8bwvc6XbQxLukkuUVQO5INa9law6Rp8UAYLFbp87Z49WP55p+35MGqcd5NmbytYjiOpi6nwUoxfztp92rOb8eaiVih0uIkvKRJIB6fwj8+fyrqLaBbW0ggXpHGqfkAK89spm8QeLYpZPuyTBseiLyB+Qr0fljU46HsadOj82bcK4l5jjMXmL2bUY+i/pM4j4h3Ia5tLUf8s4y5+rH/AVb+EHxPX4T+JJteTQ4dWuWt2t4RLMYxDuI3MMA5JAx9Ca53xbdfateuznhGEQ/4CMV7/8As7fs02nifToPF/jSF5LCb57HTslfPX/npIRztPZR16njr7uEp8lGMfI/KOIcV9ZzKvV/vNfJaL8iaX9sPxX4jsbvT9E8Dj7ZNC0cc1rPJM8LEYDhQnJB5rxqx+DHxL1+QzQ+D9dkeVizSXEDR7ieclnx69a++r7UPCHwx0Lz7qTS/D2lxYVdqrEhPYBQPmPsATXmOs/tf/DXTQ4s31XVXXp9ntdin8ZCv8q6TxjD/Zm+AfiT4da3d+JfE7RWk81qbWGyilEjYZlYs5Xj+EAAE9TXt/jrXF8NeC9c1lm2/YrGaZT/ALQQ7f1xWJ8IfiRJ8VPDEviMaUdMtWungt42l8x3RQMsxwAPmJGB6da5L9rHxD/YnwevrZH2yapcQ2a+pGd7fohH40AfCtuv2q8jSR8ebIAzH3PJr9RdLsLfS9NtLC0RUt7aFIYlXoFVQAPyFflrX0/8Jv2v00jS7TRPHFjcXC2yLDHqdqNzlQMDzEJ5OP4gcn0oA9D/AGg/2e9Q+LOoWmtaRrUdte2lv9nFpdhvJcbi2VYZKnnng5wK+ZvEn7OfxO8MB3uPDFzeQpz5tgwuAR64U7vzFfbHhj4x+AfF6p/ZHinTZZX6QSy+TL9Nj4NdiCGAYEEHkEUAfDVh+1Z8SvDOn2uiC00iJdPgS2Vbm0k80BFCjdlxzgc8Vw/xN+LniP4sXNhceIRYq1gjpCLWIxjDEE5yTnoK+8/Hfwv8KfEbT5LXX9JgnkKkR3SKFnhPYq45/A8e1fnl438MS+C/F2r+HZpBK+nXTweYBjeoPytj3GD+NAHf/ss+H/7e+MukyMuYtOjlvn4/urtX/wAeZa++HdY0Z2ICqMknsK+UP2INB3XnifX3XiOOGyjbH94l2/8AQUr6A+MGvnwz8MPE2qK+ySKwlSNvR3Gxf1YUAfnv451w+JvGWt60W3fbr6adT/ss5I/TFfS37F/w/hSx1Lxzdwhp5HNjZFh9xAAZGH1JC5/2T618m1+i/wAB9FTQvhB4WtUTYZLFLlxjGWlzIf8A0KgDY+I2vax4b8G6jqHh/SbnVtWVNlpawRmQmRjgMQP4VzuP0r4Q1T4UfFfW9QuNR1Lwj4lu7y5cySzS2jszsepJxX2x8S/jV4V+FFxYW/iI3xkvkd4hbQiTAUgHPIx1/nXF/wDDYnwz/wCo3/4Bj/4qgDxD4D/Dr4keEviroOpT+FtbsLPzjFdyy27JH5LKQ24kdOh+oFfb9eH/APDYfwy/6jf/AIBj/wCKoP7Ynwz/AOo4f+3Mf/F0AfLPx5SJPjF4tEP3P7QcnjHzEAt+ua+0/wBn7w+PDnwf8NWpTZJNa/a5PUtKTJ/JgPwr4S1S5n+IXxDuZ4lbztc1RjGp6gyy/KPw3Cv0p0+zi06xt7KAbYreJYUHoqgAfoKAPMP2hPjKfhL4Zh/s9Iptc1ItHaJIMrEAPmlYd8ZAA7k+gNfEmufEbxh4ku3utV8TatdSOcndcsFHsFBAA9gK9O/bA1/+1fiydPR90el2UUGM8B2zIf8A0Nfyrw6gDs/hbAPEvxU8L2+rTSXKTalbrIZnLFlDAhST24xX6Q1+WVjfXOmXsF9ZzPBc28iyxSocFHU5BHuCK+t/h3+2Xo95aw2fjixmsbxQFa+s08yGT/aZB8yH6bh9KAH/AB0/Zf1vx54rvfFfh7WbeSe7VPMsr4ldpVQuEcAjGAOCB35rwHW/gl8S/A1wl7d+FtQK2ziUT2ii4QFTkHMZOOnfFfdnhv4meDPFyK2h+JdLvWb/AJZrOFkH1RsMPyrpaAPiF/2xviWrFWt9ARgcEGzfIP8A38ry34gePtY+JXiJ9f1wWwvHiSEi3jKIFUccEn+dfdXxV+B/hX4maTdefp1va6z5ZNvqMKBJFfHG8j7656g59sV+es8T280kLgB42Ktj1BxQBHRRRQAUUUUAFFFFACgZr1Lwxb/ZfD9nGRhmQyH/AIEc/wAsV5fEm+RVJABIGT0FerrqmlxIsa6hZhUAUfvV6AY9a8nNuZwjCKvqfoXh6qNPE1cRWko2Vldpbv8A4BiePrny9Lt7cHmaUsfoo/8Ar1m/DskX15j/AJ4j/wBCFV/HOpQ3uowx28yTRRRfeQ5G4nJ/pT/AV1b2l7dtcTxwhoQAZGCgncOOaUaTjgXG2rQ6+YU6/FMa3MuRSSvfSyVt/W53skEUzRO4y0L+YnPQ4I/rWB451P7HpQtEOJLo4OOyDr+fA/OtYaxpmf8AkI2n/f1f8a878UaoNV1iaRDmFP3cXP8ACO/48n8a4svw051U5rSJ9RxhnOHw+BnDDTTnV0dmnpbVu3lp8zS+H1t5uqTXBGRDEcfVjj+Wa7tpRCjyt91FLH6AZrkfAtxZWVhcvPdW8UksgGHkCnAHv9TWpr+t2KaNdiC9t5ZXj2KqSAnk4PT2zVY2nOtirWdtEZcMYrD5fkTnKa52pStdXv00+SOL8Pad/wAJL4s03TpXK/2lfRQM3p5kgBP61+m9lZwafZwWdrGsVvbxrFHGvRFUYAH0Ar8u9N1GfSNTtdRtWCXFpMk8THs6sGH6iv0G+Gfxx8JfEfR7eeHU7Sx1QoBcadcShJI377c/fXPQj8cHivolofjUm27s+bf2y7zWJfiVa2t2Jl0yGxjNmCD5bEk72Hbdng+wFeVeBPhn4o+I2px2Ph/S5pwSPMuWUrBCPV36D6dT2Br9Etb1Lwv9l8zW7vRjbJ82b2SPYvv83FeJfE39rDwv4UspdK8CpBq2o4KpOibbOA+vbefYce9Aj2T4e+DLT4feDdL8NWbb0sodryYx5shO53/FiTXzr+2/r+ZfDPh9G+6Jr2Rc+uET+T17nY/Gj4fNY27XHjfw+JmiUyA3sYO7Azxnjmvlb9rHU9G8SeNdP17Q/Eml6xazWYtjFaTiRrdkYk7scAHfx9DQB0P7L/we8E/Enwnq174l0xry7tr/AMlGW5kj2x+WpHCsO5bmvRvH37KXgpvB2qnwlockeurAWsy95KwLgg7cM2OQCOe5r51+BHxon+EHiGeWe3kvNGvwqXluhw4252yJnjcMng9Qfoa+0vCvxk8BeMbZJtK8T6cXYZNvcSiGZfYo+D+XFAH526noOraLdvZ6lpl5Z3EZKtFPCyMD9CK+hP2S7T4jHxZHKkmqQ+Eo43+1LdbvIkO07BGG/i3YOV7A5r61a/0yUBnurNx2JkU1zXij4v8AgLwdbtJq3ifTY2QcQQyiaU+wRMmgDrLu7gsLWa7upUht4EaSSRzhUUDJJPoBX5pfETxKvjDxzruvoCI7+9kmjB6hCfl/8dAr1T45/tNXvxGtZfD3h2GbTNAc4meQ4nvAOgbHCp/sjOe57V4TQB92fskaB/Y/wftbtk2yapdTXZPcgHy1/SP9ad+1jDrN58KXsNG068vmub2FbhbaJpGSJctkhecblUVg/s4/HLwavw/0vwzrOr2uj6npiGDbeOI4513Eqyufl6HBBOcivZ/+E88IkZ/4SnQsdc/b4v8A4qgD809R0nUdImWHUrC7sZXXcqXMLRsV6ZAYDjg1+i3wZ1eHXPhV4VvIWVl/s2GFtvZ41CMPwKmvjT9pvxbbeLvi1qE1hdRXdlZwxWkE0Th0YKu5ipHBG5m6V0f7OX7QkHw1WTw34kEz6DcS+bFPGNzWch+9lepQ9TjkHnByaAPV/wBrf4W65420vSNc8P2Mt/caX5sdxbwjdI0T4IZV/iwVOQOea+S7PwL4qv7xLK28N6xLcu20RLZybs/lX6N6H468LeJbZbnSPEOl3sbDP7q5UkfVc5H4irl94k0TTIjNfaxp1rGOrzXKIB+JNAHzV8NP2OLK78Pi78e3N/a6nO25LSymQCBMdHJVgWPXjge9YPx3+CHw0+EvhL7VbX+tTa3eN5dhbS3KEMQRudgEB2qPfqQK9V+Iv7WHgrwnBLb6BL/wkep4IQW5xbofVpO49lz9RXx1448c658Qtfn1zX7s3F1LwqjhIU7Ii9lH/wBc80Adf+zVoJ174zeH0K7o7OR71/by0JH/AI9tr9BTxXxT+yJq3hnw14k1zXPEWuaZpbR2iW1v9snWMvvfcxXJ5xsX86+i/GXxy8CWXhPWbjTvF+i3V9HZTG3hhu0Z5JNh2gAHk5xQB8PfE/xAfFPxD8RawW3Lc38zRn/YDFU/8dArl6UksSSck8k0lAH118CPgH8OvHHwu0jXNZ0mS71C4MwnlW7lTlZWUDCsAMACnfGr9l7w/p/gea++H+gXB1e2mSR4luZJXkhwQ4VWY5blT68HFebfs7ftBx/C8TaB4gimn0G5l81JIRue0kPDHb/EpwMgcgjIzkivrvw/8TfBfimBJtH8T6TdB8YQXCrIPqjEMD9RQB+bc2nX9ncGGazuYZ1OCjxsrA/QjNfXP7Itp8REi1CfxBLqK+GjCFs4tQ3Fml3D5ot3IQLnPYkjHQ19CSahpQ/eyXdlxzvaReMe9cZ4w+PHw88FQSNfeI7O6uFHFpYuLiVj6YU4H/AiBQB03jTxPZ+DPCuqa/fyKkFjbvLyfvNj5VHuWwB9a/MmeVrieSZ8bpGLHHqTmvUvjZ8fdY+LlylnHEdN0C3ffDZBstI3Z5D3PoOg9+teU0AFFFFABRRRQAUUUUAFFFFAHZfD/wCEvin4nJeHwzb2l09mV86OS6jidQ2cHDEEjg8113/DJ/xX/wCgHaf+B8P/AMVXmvhzxXrnhC+a/wBA1W70y6eMxNLbSFGZCQSD7ZA/KvQfBvxA+Mvj3Wl0TQfGOqz37o0iRSX6xbwvJALEAnHOOuAaALP/AAyf8V/+gHa/+B8P/wAVR/wyf8V/+gHa/wDgfD/8VXbf8IT+1L/0FdV/8G8P/wAXSf8ACE/tS/8AQV1X/wAG8P8A8XQBxX/DKHxX/wCgHa/+B8P/AMVXGeP/AIW+KfhjLZReJ7KK0e9V2hCTpJuCkA/dJx94V7R/whP7Uv8A0FdV/wDBvD/8XXmPxj0b4m6PcaWvxJurq4lkSQ2fn3aT4UFd+NpOOdtAHnNG01f0LSn1fUobVchCcyMP4VHU16RfW1tPpN7Z26RgRRNFtCj5SFyB9elceJxkaMlG17/gfSZNw3VzGjUrqSio3tf7TSu0vkeUEk9aSrNjYXGp39tYWkZlubmVYYkHVnYgAfiSK3fHXw48S/De+trHxNYpZXFzEZokWdJMpnGfkJxyD1rsPmzmaK7C8+E3jCw8HWnjG50sR6LeFBBP58ZaQucLhM7ufpX0D4M/Zn+wfCHWm8Q+EYbzxnL55sY2uhmPKhY+VcJwctzQB8nUV0OjfD/xN4i8Rz+HNI0ie+1O3kaKaKDDCMq21iz52gAjGScV3erfsr/FHSdLfUG0a3uhGpd4LW6SSVQP9n+I+y5NAHkmTjGTikpzo0bFHUqynBBGCDW54Q0SLWtRZbgEwQrvdR/FzgCoq1FTi5y2R1YLCVMXXhh6XxSdkYqwSP8AcRm/3QTTWUqcEYI7Gu7vvGa6JePYWumqsMDbOuzOPQAVV8XXOj6ppcd7bzQ/bMqdoI3lT1DfSuWGJm5JShZPZ7/ee5iMjwsKNSVHEqU6e8WnG/flb3OMor0PwN8A/H/xCsV1HR9G8uwf7l1dyCGOT3XPLD3AIrM+IHwn8XfDKaFPEmmG3iuCRDcRuJIpCOoDDv7HBrtPmTj6K7m1+Cnj2+8P6br9roEs+n6o6R2jRyozysxIGE3bh0JyRgAZ6Vrn9m74jNrU+iW+l2lzf21tFdTwx3sX7lJCwUEsQCfkbpn9aAPL6XJPXmtPTvDWrar4ii8OWVm82qy3H2VLdSMmTOCM9Bgg5PTiu40T4W+MfCPxT8P6Le+H4L7WBKl+mmLexfvY4yXwzgkICEPWgDzOivWf2h/EWu+LPiFDp2p+GYdE1CxgS2GnWsy3JLOd4O5AAWIZeBUmm/srfFLUtNF8NFgtty7lt7m6RJWH+7ng+zEUAeRUVp6x4a1jQdcl0LUtOubbU4pBE1qyZfcegAHXORjGc54r0rSf2V/ilq2nC9GiwWgZdyQ3d0kcrD/d/hPs2KAPOfCfhXVPG3iC00DRYUn1C7LCKN3CA7VLHk8DhTXpP/DJ/wAV/wDoB2n/AIHw/wDxVct4e8G+PtB+JNr4d0m1u9L8Wxs4gTzVidf3bElXJ24Kbuc4Nev/APCE/tS/9BXVf/BvD/8AF0AcT/wyf8V/+gHaf+B8P/xVH/DJ/wAV/wDoB2v/AIHw/wDxVdr/AMIT+1L/ANBXVf8Awbw//F0f8IT+1L/0FdV/8G8P/wAXQBxX/DKHxYxj+xLX/wAD4f8A4qsTxh8AvHngPQ5tb8QafZ2djEyqX+2xMWYnAVVDZJ9h710vjzXPjx8NY7V/E/inVLI3ZYQoupRyM+3qdqsSAMjn3rzfxL8Q/FvjK3htvEPiHUdTghcyRx3MxZVbGMgeuKAOdooooAKKKKACiiigAooooAKKKKACrWmane6Nfwahp11NaXlu4khnhYq8bDoQR0qrRQB3H/C7/iX/ANDxr3/gW1J/wu/4l/8AQ8a9/wCBbVxFFAHb/wDC7/iX/wBDxr3/AIFtWH4k8aeI/GTwP4h1q+1VrcMITdSlzGDjOM9M4H5ViVe0V7KPUYpNQL/Z0O5gq5LY6ClJ2VzSlT9pNQbtd7vZep3XhPR5dK0d7hY1N7cJuAc4Cj+EH+Zqz4Y0u+06K5XUHjd55vM3K2ckjnNc7q2v6l4g1BYNAS+dI0zst0be3qSFzwOBS6B4gu9JnuRrZvyhUKPMRiUYHpz0rxKmHrzhKTteWtuvkj9MwOd5Th8XRw0L8tK8VK65XdayatfU6L9n3w2dZ+N+h2bJujsbqS6kz2EQLD/x4LWn+1LrEniX41Xlhb5l+wxwafEo5y2NxA/4FIRWZ8IfijpXw4+KsniW6tri40y5SWCTy1Hmxq5B3AE84KjjPQmvTde+MPwLt/G8HjLT/DWo6rrc1zHNPcyqyxwYxmQRs2GkAHAwBnnNe1BtxTZ+aV4xjVkou6u7F79rG6HhP4deCPBdpJ5Zi2uQhwQIIggP5uT+FW/jlrGqeBf2efCOiHUbxdVvTbi4n85vNOIzJJ82c/fKivIPjz8W9L+KPjvTNX023u/7KsLeOIQ3ShGc7yz8AkDOQOvau2+Ovxr+GfxU8GxLa2Osf2/aLixWZfLjgLMnmFtrEN8q4HFUZHTJcy/BD9mC11vRCItf8ReTJLfYzIHmBYHJ/uxgge5z3rB/ZG8XeMdf+Ieo29/rep6jposHmuEu7h5VV96hCNxODyenbNQ+Cfjz4C1/4Z2ngH4oaXeSQWSJFFcW6lldU4RvlIZHUccZB/Eiq+rfHvwP8PfDF74f+DuhXNlc3wxNqt3nevUZXcSzMATjOAM5waAPKfjLLYzfFfxU+nBPsx1Kbbs+6Tu+Yj/gWay/Dz6tpCvqdpaNNa7SJCR8pA68+1YTOzuXdizMckk5JNdV4V8UWthZtp2oI32ck7XA3DB6gj0rnxXN7N8seby8j2MiVL63F1avsrXtLtLpfy7mtb+MNH1dkgvrMozkL+8QSLn69RWt4b+G+neIfiV4Z0dYyltqF5i5hBOPLQb3x6ZUEVz66h4O0+T7RbwGWUHKhVY4P/AuBTfD/wAT77w9490nxVDArDTJdyW27AeMgh1J9SpIzXFhqLVVSppxj1v/AJH0uc4+nPASpYydOrWbXK4LVLq3JJLXsfT/AMcLnStQ1m08PR/F638DW+mQoraZbxOr7iMqWZGX5du3C9B+Ncj8b/HvhTWvgnp/hWy8YW3irXoJ7ZPPRW82ZlyDIc9yOOp61H4q+KH7PXjvVYfFniDRtbl1dEQSWojYCbaPlD4fY2OmcjIHNeb+KvjDo3jT4jeH9Sm8P22i+F9IvI5haWVunnSIrBiXIwGYhQAM4H5k+qfBHuHx28fat8E/hp4S8L+G51s9Smt1gNwEDNFHDGoYqCCAWZhz9a4v9lDx/rPiP4s6sdf1KfULvUNLx50x+ZjE67R+Cs1ef/tE/FnTfiz4rsL/AEaO7i0+ysxAi3KBXLl2ZjgE8fdHXtWD8FfHVp8OPiNpniPUFneygEqTrAoZyjxsvAJAPJB69qAPd/hp4T074e+LviP8UfEKqlhol/eWtgvd5DIdxXPc7lQe7N6Vmfsw32ofEb41eI/HGrnzJ47Rm9ViaRgqKvsEVgPYVyX7Qnx7sfidbWGi+Gbe6stGhdrq5WdFja4nJOCQpIwMk+5Y+lJ8C/jL4Z+FfgzxLbXcOovrupki3eCJTGoWMiPcxYEfOzE8GgD0z4GaZp/jX4weP/iNfxpPHp948dizjcEyWG8e4jRQPTdXjv8Awvz4haj8Sz4k0/UNQuwtwzw6TG7m3aAE4jMa9Rt6nGe+c1d/Z3+ONl8KbzU7HXrS4utI1Ta7tAAzwyLkZ2kjcCDg854FdvB8Zvgr8MHvtY+HXhi7uteu0ZUe4V0ihyckZdiVXPZRzjGaAOi+CWoXPxi+LWp+OvFGhWum33h+whtIrdUYbZXZyJSH53BMgfUVT1HWtK1D4g/8JVJ+0JBBDDeCWPTYopVhWFW/1O3ftOV4JxzkmuB+BXxz1Tw74513VNb0/UNbh15llv3soTJLC6k7XCj+EBiuOOMY6Yrqb/xh8Dfhxf3PiDRfA+s32r3G/wAmDUbZ47eJ25IAl4HXsGIB4xU8yva+oWOb/aT+J+map8SNF8QeA9dDXNlp/lm/siVZHLyfKGwDna35NXnv/C7/AIl/9Dxr3/gU1c74p8RXHivX73WbmC1tpLqQv5NrGI4oh0Cqo6ADA/nWTVAdv/wu/wCJf/Q8a9/4FtR/wu/4l/8AQ8a9/wCBbVxFFAGr4i8Va74tvEvdf1a81S5jTy0lupS7KuScDPQZJrKoooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDqPhp4sbwX410zWC7LBHJ5dxjvC3D/oc/UV9jeI9C03xl4eutKvNs1nfRfLIvOM8rIp9QcEV8JV9Rfs6fEAeIPD58NXsg+36Ug8gk8y2/b8V6fQivh+MsvqckMww+kqe/p0fyf5nXhZq7hLqfOXinw7e+E9evNF1BNtxayFCezjqGHsRg/jWTX0/wDtGfDz+3tGXxRp8G6/05NtyqjmWD19yp5+hPpXzDX0WSZpHMcJGut9muz/AK1RjVp8krCUUUV6xkFFFFABRRRQAtJRRQAUUUUAFFFFABRRRQAVYsLG51O9gsrOFpri4kWOONRyzE4AqvX0d+zp8MPsVuvjLVocXEwI0+NxyiHgy/U9B7ZPevNzbM6eXYaVep8l3fRGlKm5y5UelfDPwHa/D3w1Bp0QRr2UCS8nUcySEdM/3R0H5968B/aO8ZjxF4yXSLabzLTR1MPDZVpjy5/Dhf8AgJr3n4q+O4/AHhG41BXT+0J/3FlG38Uh/ix6KOfy9a+L5ppLiV5ZXZ5HYszMclieSTXx3CGDq4qvUzXE6t3S9er+Wy+Z04mSjFU4jKKKK/QziCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigArW8LeJb7wjr1nrWnPtntZAwBPDr0ZT7EZFZNFTOEZxcJK6ejGnbVH3d4a8Raf4x8P2ur2BWS1u48sjYJQ9GRh6g5Br5b+NvwzfwH4gN3YxH+xdQYvbkdIW6tEfp1Ht9DVj4FfE8eCNdOm6lMV0bUGCyEni3k6CT6dj7YPavpvxR4Y07xloNzo+pIJLa5X5XXkxt/C6n1FfmC9rw1mVt6M/wAv84/ivU79K9PzR8JUVu+M/CGo+CNfudG1JP3kRykgHyzIfuuvsf05FYVfp1OpGpBTg7p6pnA007MKKKKsQUUVYstPvNRl8qytZ7mT+5DGXb8hSbS1YFeir2raHqmgzJBqun3VjLIgkSO4iMbMp6HB7cGpovDOtTaQNZi0q9k07eU+1JCzRhh1BI6VPtIWTurMdmZdFKRikqxBRRRQAUUVveCvB2p+Odeg0jTYyWkOZZSPkhj7u3sP1PFRUqQpxc6jsluxpNuyOr+CfwzPj3xD9pvYz/Y2nsHuSRxM3VYh9ep9vqK+tpZbextnllaO3toELMxwqRoo/QACsvwj4U07wXoFtoumJiGEZZyPmlc/edvc/p0rxf8AaK+KAKv4K0ibOCDqMqH8RD/VvwHrX5Piq1biTMlSpaU4/gur9X/kj0YpUKd3ueZ/Fz4gyfEHxXLdxMw022zBZRnjCA8uR6sefyHauIpaSv1XDYenh6UaNJWjFWR50pOTuwooorYQUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABRRRQAUUUUAFFFFABX0l+z58V/7Ut4vB+sz5u4VxYTOf8AWxgf6on+8B09Rx2r5tqW1uZrO4jubeV4ZomDpIhwyMDkEH1rzM2yulmOHdCp8n2fc0p1HCV0fZXxT+Gtl8RtCMDbIdUtgWs7kj7p/uN/sn9OtfHur6Re6FqVxpuo27293bOY5Y26qR/Me/evrT4O/FKH4h6N5F26R65ZqBcRjjzl6CVR6HuOx9iKj+MHwkt/iHYC8svLt9dtkxDIeFuF/wCebn+R7fSvhMjzerk+IeW4/SN9H2/4D/4Pc661JVY88D5CoqzqOnXWk309jfW8lvdQOY5YpBhkYdjVcV+mppq6OAApIyBwO9eleBLnVvCvw28X69btc2P2z7LZWl0hKF38wl9jdeFznHrW1N4m0r4VeHNL8Pr4V07XV1eyg1S8ub45WYvkqqjHATpn1zxzXnvjLx1q3jW7ikvTFBaW67LWxtl2QWyeir/XrXl89TGe7yWp3Tu2ndJ3282uvTz0NLKGt9TptI8ZeEPEPh6z0jx/Hrs11YSyvb6jaSrJIyPgmN9/OARx9arat8Sbq78QaZb+GZr3RND08pb2drFMVOzcNzSYOGZjknOa8/peldCy+kpOW++j1Svu0hc7O1+MmiPofxI1uEW5ggmuDcQDbtVkf5sr2xkkcelcbNBLbvsmjeN8A7XUg4PTrXe+Gfi9d6PpSafrGj6f4iFn8+myagu5rJ/Y9WTvt9af481G58Z+ENL8ZawIY9WlvJrDMaBBdQooYPtHTYW2Z7jHpWWHqV6XJRqx0WnNfd20dt+mvZ91qOSTu0ed0UVf0TRNQ8Rapb6Xpdq9zd3DbY40HX3PoB1J7V6EpKKcpOyRmO0DQNR8Tatb6VpVs9zd3DbVRe3qSewHc19i/Db4c6d8OdDFlbbZ76bDXl3twZW9B6KOw/Gqnwr+F1h8N9JIylzq1yo+1XWP/HE9FH6nn0rR+IXj/TPh5oT6jfFZLlwVtbUNhp3/AKKO57fUivyviDPKubV1gMCrwv8A+BP/ACX/AAWejRpKmuee5gfGf4pReANE+y2Mitrl8hECjnyF6GUj+XqfpXyNPPJczPNNI0ksjF3djksTyST61f8AEfiLUfFWs3Or6pOZrq4bcx7KOyqOwA4ArMr7zIsmp5Zh1TWsn8T7v/JHHWqupK/QKKKK9oyCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDS8PeINR8MaxbatpVw0F3btuVh0I7qR3BHBFfY/w5+Iem/EXQ1v7UrDeRYW7tC2Whf191PY/4V8TVu+DfGWq+Btbi1bSZdkqfLJG33Jk7ow7g/pXz3EOQ08zo6aVI7P9H5fkb0azpvyPpv4x/CGH4gWX9o6asUGu2yYRjwLpR/Ax9fQ/h06fKN/p15pV7JZX1rNbXMTbXhlQqyn6GvtjwL440vx/oUeqaa4Vxhbi2Y/Pbyd1Pt6HuKt+J9EfWdLuUshYw6oYitrd3Nssvkv2PI//AFda+LyfiTEZXL6hjI3SdtdHH8Hdf0jqqUI1Pfiz5P8AivL9kbw54fklE13o2kxW9039yViX8v8A4CGA/CuCra8XaBrfh3Xrqz8QRTJf7y8jyHd52T98N/ED61tfCrw1p+veIpLrWuNE0i3fUL49mROif8CbAx35r9Ip1KeHwvtL3SV7rrfXT1exwtOUrGVo3gHxV4ht/tOleH9SvID0ljgOw/Q9DWdq2ialoVybXVLC6sZ+vl3EZQkeoz1rs/F/xr8U+Ir9jYajc6NpsR221nZOYljQdMlcZOPw9K6bwJ43/wCFnwHwF44lF492pGmalIB51vPj5QW7g/r0Oc8c0sVjKUPb1oLl6pNtpd9rO3VK3lcrlg3ZM8ZFeheMtONz8M/BWsWTF7GCKeyuFHSG481nOfdgR/3yK4bU9Pn0nUrrT7pds9rK0Mi+jKSD/KvX/gB4c8Rau91BPp9vc+D7vi9jvlPlysvQxD++PUcep6VeZ4iNCisU5K0Hf1VmrLz107vQVON3y9zy7wv4T1fxlq0el6NaPcXD9SOEjX+857D3r61+GPws0v4cabiPbdarMuLm9I5P+wnov6nvXS6H4c0bwzam00XTbawhY7mWFMbj6k9T+Nc18TfinpXw404mUpdarMubayB5P+0/91f1PavznNM+xWd1Fg8FFqL6dX69kdtOjGkuaRe+IHxD0j4d6R9t1FjJcy5FtaIfnmYfyX1NfIXjPxrq/jrWZNV1efe5G2OJeI4U7Ko7D+feq/ibxPqni7WJ9W1e5ae5mP0VF7Ko7KPSsmvtsg4epZZT5nrUe7/ReX5nLWrOo/IKKKK+jMAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigDf8F+NdX8C6zHqmkz7GHyyxNzHOndWHcfqK+v/AAF8QNH+IWjrf6ZJsnQAXNq5/eQN6H1Hoe9fENavhrxPqvhLVodV0e7a2uou45V17qw7g+lfOZ/w9SzOHMvdqLZ9/J/1ob0a7pvyPs/xn4F0Px5phsNatt5XJhnTiWBvVW/p0NeIeNfhvcfCr4Z63b29ydQOrX8EbzxRFTHbIGYB+uMtjPbpXp/wy+MWjfEK3S2kZLDWlX95Zu3Enq0ZPUe3UfrXfsodGR1VlYYZWGQR6EV+dUMxx+TVVhcQnyJp8r62eln69tDtcIVVzRPz9xV3RJby31ezuLCOWW6hmSWJIlLMWUgjAHPavrLXfgJ4E127+1HTprCQnLrYy+Wj/wDAcED8MV1HhjwT4e8G2/k6HpcFoSMNKBulf6ueTX19fjrBeyvThJyfR2X46nMsJK+rOGvvgPo3iLx3d+KtWmd7K7KXA05FK5kKjdvb0zzgevWvUba2hs7eO2tYY4IIlCJFGoVUA6AAdKc7Kis7sFVRlmY4AHqTXg/xX/aES287RPBkwkk5SbUxyq+oi9T/ALX5etfF0IZjntSNBO8Y2XlFf5/izqk4Ulc674sfGnT/AADC+m6cYr3XmGBFnKW2f4pMd/RfzxXynq+r32u6jPqOpXUl1dztvklkOSx/oPaq000lxK8s0jSSOSzO5JZiepJPU0yv1TJskoZZS5aesnvLq/8AJeR59Wq6j1CiiivZMgooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAJIJ5baVJoJHiljYMjoxDKR0II6Gvb/h9+0pe6ekdh4vhe/gHyi+iA85R/tr0f68H614ZRXDj8tw2Oh7PExuvxXoy4VJQd4n3FonxD8I+IoBNp3iHT5MjJSSURuv1VsEVneK/i74O8Iwu11q8F3cAfLa2bCWRj+Bwv4kV8XUV8pDgPBqpzOcnHtp+f/AOh4yVtj0X4j/GzX/HpezjJ0zSCcC0hbmQf9NG/i+nT2rzsnNJRX2OFwlHC01SoRUYrsc0pOTuwoooroJCiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKACiiigAooooAKKKKAP/9k=";
@@ -969,6 +971,7 @@ async function deactivateDevice(){
   if(!isOwnerSession()){ toast('صلاحية صاحب المركز فقط', true); return; }
   askConfirm('إلغاء تفعيل الجهاز ده؟<br><span class="muted" style="font-size:12px">هيتطلب بيانات دخول المركز تاني عشان يشتغل. استخدمها لو الجهاز اتسرق أو اتباع.</span>', async ()=>{
     try{ await sb.auth.signOut(); }catch(e){}
+    try{ await cacheWipe293(); }catch(e){}   /* م293 */
     clearSkipFlag();
     location.reload();
   });
@@ -1025,13 +1028,16 @@ async function devPing(extra){
     ]);
     if(!r || r.error){
       const m = String((r && r.error && (r.error.code + ' ' + r.error.message)) || '');
-      if(/PGRST202|42883|42P01|device_ping|Could not find|does not exist/i.test(m)) _devState.ok = false;
+      if(/PGRST202|42883|42P01|device_ping|Could not find|does not exist/i.test(m)){
+        _devState.ok = false;
+        if(/PGRST202|42883|42P01|Could not find|does not exist/i.test(m)) try{ localStorage.setItem(DEV_OK_KEY293, String(Date.now())); }catch(e){}   /* م293: ملف الأجهزة مش متنفذ ⇐ مفيش حظر أصلاً (مش «ممنوع») */
+      }
       return null;
     }
     if(!r.data || typeof r.data !== 'object') return null;
     _devState.ok = true; _devState.row = r.data;
     if(r.data.blocked){ devLockNow(); return r.data; }
-    try{ localStorage.removeItem(DEV_BLOCK_FLAG); }catch(e){}
+    try{ localStorage.removeItem(DEV_BLOCK_FLAG); localStorage.setItem(DEV_OK_KEY293, String(Date.now())); }catch(e){}   /* م293: آخر مرة اتأكدنا إن الجهاز مش محظور */
     return r.data;
   }catch(e){ return null; }
 }
@@ -1040,6 +1046,7 @@ function devLockNow(){
   if(window._devLocked) return;
   window._devLocked = true;
   try{ localStorage.setItem(DEV_BLOCK_FLAG, '1'); }catch(e){}
+  try{ cacheWipe293(); }catch(e){}   /* م293: صورة البيانات اللي على الجهاز بتتمسح (صندوق الصادر م248 لأ) */
   session = null;
   try{ if(_devState.timer) clearInterval(_devState.timer); }catch(e){}
   try{ if(_devState.ch && sb.removeChannel) sb.removeChannel(_devState.ch); }catch(e){}
@@ -1111,7 +1118,7 @@ function devAgo(ts){
   return fmtDate(d.toISOString()) + ' الساعة ' + time;
 }
 function devStartWatch(){
-  if(_devState.ok !== true || window._devLocked) return;
+  if(_devState.ok !== true || window._devLocked || _devState.timer) return;   /* م293: مرة واحدة بس (الفتح من الصورة بيندهها بعد فحص الجهاز) */
   devStartPresence();   /* م253ب */
   try{ _devState.timer = setInterval(()=>{ devPing({}); }, DEV_PING_MS); if(_devState.timer && _devState.timer.unref) _devState.timer.unref(); }catch(e){}
   try{
@@ -1243,6 +1250,8 @@ let _loadGen = 0;   /* م179: بيزيد مع كل تحميل كامل — عش�
 
 const _dirtyAfterSave = {};   // م85: مفاتيح اتغيّرت أثناء الرفع ومحتاجة حفظة تانية
 function saveKey(key){
+  /* م293: فاتح من صورة الجهاز ولسه «اللي اتغيّر» ماوصلش ⇐ الحفظ بيستنى — محدش يكتب فوق القاعدة برقم قديم */
+  if(window._bootSync293 && _bootSyncP293 && !BOOT_SAFE_KEYS293.has(key)){ _bootDeferred293.add(key); return _bootSyncP293.then(()=>true); }   // بيترجع لنسخة القاعدة بعد ما توصل (bootDiscardDeferred293)
   if(key !== 'notifications') window._saveCalls = (window._saveCalls || 0) + 1;   /* م287: إشعار سيستم (زي «تعذر حجز رقم») مش «العملية اتنفذت» */
   /* م248: أول حفظة جوه عملية (قبض عربون، صرف قطعة، تحصيل…) ⇐ كل اللي العملية غيّرته في كل جداولها بيتكتب
      على الجهاز **مع بعض** قبل ما أي حاجة تتبعت. من غيرها: النور يقطع أثناء حفظ أول جدول ⇐ بعد الفتح يرجع
@@ -2153,7 +2162,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v311';
+const APP_VERSION = 'v314';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3140,6 +3149,7 @@ async function _loadAllDataCore(guarded){
   if(stamp185) _syncCursor = stamp185;   /* م185ب: من هنا بنكمّل بالفرق */
   seedDefaults();
   _scheduleDupScan();   /* م164: فحص تكرار الأرقام مع كل إقلاع */
+  _lastFullAt293 = Date.now();   /* م293: التحميل الكامل اليومي */
 }
 /* ============ م185 (المرحلة التانية): التحديث بالفرق بدل التحميل الكامل ============
    المشكلة: كل تحديث كان بيخلي القاعدة تلمّ **كل** الجداول في ملف 8.9 ميجا جوه
@@ -3168,6 +3178,8 @@ async function syncSince(opts){
   if(_noLoadSince || !_syncCursor) return 'full';
   if(_diffInFlight) return await _diffInFlight;
   const p = (async ()=>{
+    /* م293: تصريح الجهاز ضاع (عطل خدمة الدخول م184) ⇐ القاعدة بترد فاضي من غير خطأ والوقت كان بيتقدّم — فالصورة تفتكر إنها محدّثة */
+    if(_deviceAuthed && !(await deviceSession())) throw new Error('no-device-session');
     const { data, error } = await sb.rpc('load_since', { p_since: _syncCursor });
     if(error){
       if(_isMissingFn(error)){ _noLoadSince = true; return 'full'; }
@@ -3217,6 +3229,229 @@ function _applyDiff(key, rows, deletedIds){
   });
   if(n && key==='repairEstimates') estInboxSoon();   /* م230 */
   return n;
+}
+/* ============ م293 (طلب سيف): الفتح السريع — صورة من البيانات على الجهاز + «اللي اتغيّر بس» ============
+   الشكوى: السيستم بياخد وقت يفتح (أبيض ⇐ أسود ⇐ يفتح)، خصوصاً من التطبيق على الموبايل والتابلت.
+   القياس (30/11/2026): كل فتحة كانت بتنزّل كل بيانات المركز من الأول (~20 ميجا: حركة المخزن 4.7 · الفواتير 3.3 ·
+   سجل العمليات 2.9 · أوامر الشغل 2.3 …) والسيرفر بيلمّها كلها في كل مرة.
+   دلوقتي:
+   • بعد كل تحميل/تحديث بتتحفظ على الجهاز (IndexedDB) صورة من «اللي القاعدة أكدته» (الظل) ومعاها وقت السيرفر.
+   • الفتحة الجاية: السيستم بيفتح من الصورة علطول (الدخول والشاشات)، ويجيب من القاعدة اللي اتغيّر بس (load_since — م185).
+     لحد ما ده يخلص ⇐ شريط «بيجيب آخر التعديلات» وأي حفظ/عملية بتستنى — محدش يشتغل على رقم قديم.
+   • Supabase هو المرجع الوحيد — الصورة للقراية بس. ومرة في اليوم تحميل كامل في الخلفية (زي الأول بالظبط).
+   • الصورة مابتتستعملش لو: أقدم من 6.5 يوم (load_since بيرفض أقدم من أسبوع) · أو الجهاز ماتأكدش إنه مش محظور في آخر 24 ساعة ·
+     أو فيها جدول ناقص (نسخة قديمة قبل جدول جديد).
+   • جهاز اتحظر/اتلغى تفعيله ⇐ الصورة بتتمسح. صندوق الصادر (م248) مابيتلمسش. */
+const CACHE_V293 = 1, CACHE_MAX_AGE293 = 6.5 * 86400000, CACHE_DEV_OK293 = 24 * 3600000, DEV_OK_KEY293 = 'mers_dev_ok_at';
+const BOOT_SAFE_KEYS293 = new Set(['activityLog']);   // إضافة بس — مابتكتبش فوق حاجة (الإشعارات بتتعدّل: حالة/تعليقات ⇐ لأ)
+const CACHE_SAVE_GAP293 = 15 * 60000;   // الصورة كلها ~20 ميجا ⇐ مش أكتر من مرة كل ربع ساعة (+ لما التطبيق يروح الخلفية)
+const _bootDeferred293 = new Set();      // جداول اتعدّلت قبل ما «اللي اتغيّر» يوصل (النت فاصل) ⇐ بترجع لنسخة القاعدة
+let _cDirty293 = 0, _cSavedDirty293 = -1, _cWipeGen293 = 0;
+let _cDbP293 = null, _cLastSave293 = 0, _cSaving293 = null, _lastFullAt293 = 0, _cSavedAt293 = null, _bootSyncP293 = null;
+window._bootSync293 = false; window._bootBarMode293 = null;
+function _cName293(){ return 'mers_cache_' + String(SUPABASE_URL || '').replace(/^https?:\/\//, '').split('.')[0]; }
+function _cIdb293(){
+  if(_cDbP293) return _cDbP293;
+  _cDbP293 = new Promise(res=>{
+    try{
+      if(typeof indexedDB === 'undefined' || !indexedDB || !indexedDB.open) return res(null);
+      const rq = indexedDB.open(_cName293(), 1);
+      rq.onupgradeneeded = ()=>{ try{ rq.result.createObjectStore('c'); }catch(e){} };
+      rq.onsuccess = ()=>res(rq.result); rq.onerror = ()=>res(null); rq.onblocked = ()=>res(null);
+    }catch(e){ res(null); }
+  });
+  return _cDbP293;
+}
+/* المخزن: IndexedDB — والاختبار بيدّي Map في window._cacheTestMem (المحاكي مافيهوش IndexedDB) */
+async function _cStore293(){
+  if(window._cacheTestMem) return { mem:window._cacheTestMem };
+  const db = await _obTimed(_cIdb293(), 2000);
+  return (db && db !== 'timeout') ? { db } : null;
+}
+function _cTx293(db, mode, fn){
+  return new Promise(res=>{
+    try{
+      const tx = db.transaction('c', mode), out = {};
+      fn(tx.objectStore('c'), out);
+      tx.oncomplete = ()=>res(out); tx.onerror = tx.onabort = ()=>{ _cDbP293 = null; res(null); };   // سفاري بيقفل الاتصال ⇐ نفتحه من جديد المرة الجاية
+    }catch(e){ _cDbP293 = null; res(null); }
+  });
+}
+async function cacheWipe293(){
+  _cWipeGen293++;   // أي صورة بتتكتب دلوقتي تتلغي
+  try{ localStorage.removeItem(DEV_OK_KEY293); }catch(e){}
+  try{
+    const st = await _cStore293(); if(!st) return;
+    if(st.mem){ st.mem.clear(); return; }
+    await _obTimed(_cTx293(st.db, 'readwrite', os=>os.clear()), 3000);
+  }catch(e){}
+}
+/* الصورة = الظل (اللي القاعدة أكدته) — مش الذاكرة: حاجة لسه ماتحفظتش مابتدخلش (صندوق الصادر بيرجّعها) */
+async function cacheSave293(force){
+  if(_cSaving293) return _cSaving293;
+  if(!loaded || !_deviceAuthed || window._devLocked || !window._liveDbLoad || !_syncCursor || window._bootSync293 || _fullLoadInFlight) return false;
+  if(_cDirty293 === _cSavedDirty293) return false;                                  // مفيش جديد من آخر صورة
+  if(!force && Date.now() - _cLastSave293 < CACHE_SAVE_GAP293) return false;
+  if(_pendingSaves > 0 || _unsavedKeys.size) return false;                           // حاجة لسه ماتأكدتش (الإعدادات مالهاش ظل) ⇐ بعدين
+  _cLastSave293 = Date.now();
+  const dirty0 = _cDirty293, wg = _cWipeGen293;
+  const p = (async ()=>{
+    try{
+      const st = await _cStore293(); if(!st) return false;
+      const live = ()=>wg === _cWipeGen293 && !window._devLocked && _deviceAuthed;
+      const rec = { meta:{ v:CACHE_V293, savedAt:new Date().toISOString(), cursor:_syncCursor, fullAt:_lastFullAt293 || 0, app:APP_VERSION,
+          est:window._estTableOk !== false, team:window._teamTablesOk !== false, keys:DATA_KEYS.slice() },
+        kv:JSON.stringify({ users:DB.users || null, settings:DB.settings || null }) };
+      DATA_KEYS.forEach(k=>{ const sh = _shadow[k]; rec['t:' + k] = '[' + (sh ? Array.from(sh.values()).join(',') : '') + ']'; });
+      if(!live()) return false;
+      if(st.mem){ st.mem.clear(); Object.keys(rec).forEach(k=>st.mem.set(k, rec[k])); _cSavedDirty293 = dirty0; return true; }
+      const r = await _obTimed(_cTx293(st.db, 'readwrite', os=>{ if(!live()) return; os.clear(); Object.keys(rec).forEach(k=>os.put(rec[k], k)); }), 15000);
+      if(r === 'timeout') _cDbP293 = null;
+      const okW = !!(r && r !== 'timeout') && live();
+      if(okW) _cSavedDirty293 = dirty0;
+      return okW;
+    }catch(e){ return false; }
+  })();
+  _cSaving293 = p;
+  try{ return await p; } finally{ _cSaving293 = null; }
+}
+async function cacheLoad293(){
+  try{
+    if(devBlockedFlag()) return null;
+    let okAt = 0; try{ okAt = Number(localStorage.getItem(DEV_OK_KEY293)) || 0; }catch(e){}
+    if(Date.now() - okAt > CACHE_DEV_OK293) return null;   // الجهاز ماتأكدش إنه مش محظور من أكتر من يوم ⇐ نفتح من القاعدة
+    const st = await _cStore293(); if(!st) return null;
+    let rec = null;
+    if(st.mem){ if(!st.mem.size) return null; rec = {}; st.mem.forEach((v, k)=>{ rec[k] = v; }); }
+    else {
+      const r = await _obTimed(_cTx293(st.db, 'readonly', (os, out)=>{
+        const a = os.getAllKeys(), b = os.getAll();
+        a.onsuccess = ()=>{ out.keys = a.result; }; b.onsuccess = ()=>{ out.vals = b.result; };
+      }), 6000);
+      if(!r || r === 'timeout' || !r.keys || !r.vals || r.keys.length !== r.vals.length) return null;
+      rec = {}; r.keys.forEach((k, i)=>{ rec[k] = r.vals[i]; });
+    }
+    const m = rec.meta;
+    if(!m || m.v !== CACHE_V293 || !m.cursor || !Array.isArray(m.keys)) return null;
+    if(DATA_KEYS.some(k=>!m.keys.includes(k))) return null;   // جدول جديد مش في الصورة ⇐ تحميل كامل (الفرق مش هيجيب القديم)
+    const age = Date.now() - new Date(m.cursor).getTime();
+    if(!(age > -300000 && age < CACHE_MAX_AGE293)) return null;
+    return rec;
+  }catch(e){ return null; }
+}
+function cacheRestore293(rec){
+  try{
+    const parsed = {};
+    DATA_KEYS.forEach(k=>{ const t = rec['t:' + k]; parsed[k] = t ? JSON.parse(t) : keyDefault(k); if(!Array.isArray(parsed[k])) throw new Error('bad ' + k); });
+    const kv = rec.kv ? JSON.parse(rec.kv) : null;
+    if(!kv || !kv.settings) return false;   // صورة من غير إعدادات المركز ⇐ مش صورة قاعدة حقيقية
+    DATA_KEYS.forEach(k=>{ DB[k] = parsed[k]; _shadow[k] = _snapshot(k); });
+    KV_KEYS.forEach(k=>{ DB[k] = kv[k] || keyDefault(k); });
+    window._readBlocked = false; window._liveDbLoad = true; window._firstRunCandidate = false;
+    window._estTableOk = rec.meta.est !== false; window._teamTablesOk = rec.meta.team !== false;
+    _syncCursor = rec.meta.cursor; _lastFullAt293 = Number(rec.meta.fullAt) || 0; _cSavedAt293 = rec.meta.savedAt || null;
+    _loadGen++; bumpHayGen();
+    return true;
+  }catch(e){ console.error('م293: صورة البيانات اللي على الجهاز بايظة — تحميل كامل', e); cacheWipe293(); return false; }
+}
+function _sleep293(ms){ return new Promise(r=>setTimeout(r, ms)); }
+function bootWaitMsg293(){
+  return window._bootBarMode293 === 'offline'
+    ? 'مفيش نت دلوقتي — بتشوف بيانات آخر مرة، والحفظ هيشتغل أول ما النت يرجع'
+    : 'ثانية واحدة — السيستم بيجيب آخر التعديلات. جرّب تاني لما الشريط اللي فوق يختفي';
+}
+function bootBar293(mode){
+  window._bootBarMode293 = mode;
+  let el = document.getElementById('bootSyncBar');
+  if(!mode){ if(el && el.remove) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'bootSyncBar';
+    el.style.cssText = 'position:fixed;top:0;right:0;left:0;z-index:390;text-align:center;padding:6px 10px calc(6px + env(safe-area-inset-top,0px));font-size:12.5px;font-weight:700;line-height:1.6';
+    document.body.appendChild(el);
+  }
+  el.style.background = mode === 'offline' ? 'var(--danger)' : 'var(--accent)';
+  el.style.color = mode === 'offline' ? '#fff' : '#111';
+  el.textContent = mode === 'offline'
+    ? '📡 مفيش نت — بتشوف بيانات آخر مرة' + (_cSavedAt293 ? ' (' + fmtDateTime(_cSavedAt293) + ')' : '') + ' · الحفظ هيشتغل أول ما النت يرجع'
+    : '⏳ بيجيب آخر التعديلات… تقدر تتفرج، والحفظ بعد ثواني';
+}
+/* الفرق الأول بعد الفتح من الصورة — بيعيد لوحده لحد ما ينجح (النت فاصل ⇐ شريط أحمر والحفظ مستني) */
+async function bootCatchUp293(){
+  window._bootSync293 = true; bootBar293('sync');
+  let wait = Number(window._catchUpWaitMs) || 1000;
+  try{
+    while(!window._devLocked){
+      let r;
+      try{ r = await syncSince({ allowModal:true }); }
+      catch(e){ bootBar293('offline'); await _sleep293(wait); wait = Math.min(wait * 2, 8000); continue; }
+      if(r === true) break;
+      if(r === 'full'){
+        try{ if((await loadAllData(false)) !== false) break; }
+        catch(e){ bootBar293('offline'); await _sleep293(wait); wait = Math.min(wait * 2, 8000); continue; }
+      }
+      /* false = حفظة شغالة (سطر في السجل مثلاً) ⇐ نبعت اللي متعلّق ونعيد */
+      try{ await _retryUnsaved(); }catch(e){}
+      await _sleep293(wait); wait = Math.min(wait * 2, 8000);
+    }
+  } finally {
+    window._bootSync293 = false; bootBar293(null);
+  }
+}
+/* تعديلات اتعملت وقت ما النت كان فاصل (قبل «اللي اتغيّر») ⇐ بترجع لنسخة القاعدة — مابتتكتبش متأخر فوق تعديل أحدث
+   (العمليات نفسها كانت ممنوعة — دي حاجات صغيرة زي تغيير حالة أو مسح بند من شاشة) */
+async function bootDiscardDeferred293(){
+  const ks = Array.from(_bootDeferred293); _bootDeferred293.clear();
+  if(!ks.length) return 0;
+  let n = 0;
+  const kvKs = ks.filter(k=>KV_KEYS.includes(k));
+  if(kvKs.length){
+    try{
+      const { data } = await sb.from('kv_store').select('key,data').in('key', kvKs);
+      (data || []).forEach(r=>{ const k = r.key || r.id; if(KV_KEYS.includes(k) && r.data){ DB[k] = r.data; n++; } });
+    }catch(e){}
+  }
+  ks.filter(k=>!KV_KEYS.includes(k) && _shadow[k]).forEach(k=>{
+    DB[k] = Array.from(_shadow[k].values()).map(x=>JSON.parse(x)); n++;
+  });
+  if(n){ bumpHayGen(); try{ toast('⚠️ تعديلات اتعملت وقت ما النت كان فاصل ماتحفظتش — اعملها تاني لو لسه محتاجها', true); }catch(e){} }
+  return n;
+}
+/* الدخول وقت ما «آخر التعديلات» جاية والنت شغال ⇐ يستنى ثواني (كلمة السر والصلاحيات تبقى آخر حاجة، ومفيش تعديل على صورة قديمة).
+   النت فاصل ⇐ يدخل يتفرج بس (الحفظ مستني). */
+let _loginWait293 = false;
+async function bootLoginWait293(errId){
+  if(!window._bootSync293 || window._bootBarMode293 === 'offline') return true;
+  if(_loginWait293) return false;   // ضغطة تانية على «دخول» وهو مستني
+  _loginWait293 = true;
+  const err = document.getElementById(errId);
+  try{
+    if(err) err.textContent = '⏳ ثانية — بيجيب آخر التعديلات...';
+    while(window._bootSync293 && window._bootBarMode293 !== 'offline') await _sleep293(150);
+    if(err) err.textContent = '';
+  } finally { _loginWait293 = false; }
+  return !window._devLocked;
+}
+/* موظف دخل من الصورة وحسابه اتوقف من جهاز تاني ⇐ يخرج */
+function bootRecheckSession293(){
+  try{
+    if(session && session.staffId){
+      const st = (DB.staff || []).find(x=>x.id === session.staffId);
+      if(!st || st.active === false){ toast('الحساب ده اتوقف — كلّم صاحب المركز', true); logout(); }
+    }
+  }catch(e){}
+}
+/* مرة في اليوم: تحميل كامل في الخلفية لما الجهاز مايكونش في نص شغل (زي التحديث الصامت بالظبط) */
+function dailyFull293(){
+  setTimeout(async function tick(){
+    if(window._devLocked) return;
+    if(Date.now() - (_lastFullAt293 || 0) < 86400000) return;
+    let ok = false;
+    if(!session || _syncSafeNow()){
+      try{ ok = (await loadAllData(true)) !== false; }catch(e){}
+    }
+    if(ok){ if(session) refreshContent(); cacheSave293(true); return; }
+    setTimeout(tick, 120000);
+  }, Number(window._dailyFullDelayMs) || 60000);
 }
 /* ============ م165: شاشة الإعداد الأول الصريح — بديل الكتابة التلقائية ============ */
 function firstRunSetupHTML(){
@@ -3407,12 +3642,16 @@ async function initApp(){
     return;
   }
   initSupabase();
+  const snapP293 = cacheLoad293();   /* م293: قراية الصورة بالتوازي مع فحص التفعيل */
   // الملاحظة 66: هل الجهاز مفعّل بحساب المركز؟
   _deviceAuthed = !!(await deviceSession());
   /* م78: الجهاز مش مفعّل ⇒ شاشة التفعيل على طول، ومفيش أي تخطي.
      وبنشيل علامة التخطي القديمة من أي جهاز لسه شايلها من النسخ القديمة. */
   clearSkipFlag();
   if(!_deviceAuthed){
+    /* م293: التفعيل اتشال من الجهاز (اتلغى أو اتحظر وهو مقفول) ⇐ صورة البيانات تتمسح.
+       وقت عطل خدمة الدخول (م184) الجلسة بتفضل محفوظة على الجهاز ⇐ مابتتمسحش */
+    try{ if(!localStorage.getItem('masters_erp_device')) cacheWipe293(); }catch(e){}
     /* م253: جهاز اتحظر (وتفعيله اتلغى) ⇐ شاشة «الجهاز ده موقوف» — مش «خدمة الدخول واقعة» */
     if(devBlockedFlag()){ window._devLocked = true; document.getElementById('root').innerHTML = devBlockedHTML(); return; }
     /* م184: الجهاز اتفعّل قبل كده؟ يبقى دي خدمة الدخول واقعة — مش إلغاء تفعيل */
@@ -3425,6 +3664,25 @@ async function initApp(){
     return;
   }
   markDeviceActivated();   /* م184 */
+  /* م293: فيه صورة بيانات على الجهاز ⇐ نفتح منها علطول، ونجيب «اللي اتغيّر بس» والحفظ مستني لحد ما يوصل */
+  const snap293 = await snapP293;
+  if(snap293 && cacheRestore293(snap293)){
+    /* في الخلفية: الجهاز المحظور بيتقفل وصورته بتتمسح (devLockNow) — والسليم بتبدأ مراقبته (الحظر اللحظي + «فاتح دلوقتي») */
+    devBootGuard().then(b=>{ if(!b && !window._devLocked) devStartWatch(); }).catch(()=>{});
+    loaded = true;
+    _bootSyncP293 = bootCatchUp293();
+    bootStartUi293();
+    await _bootSyncP293;
+    if(window._devLocked) return;
+    await bootDiscardDeferred293();
+    /* م247: عمليات ماكانتش وصلت القاعدة قبل ما الجهاز يقفل ⇐ بعد ما الذاكرة بقت زي القاعدة */
+    try{ await _obTimed(outboxReplay(), 6000); }catch(e){ console.error('outbox replay failed', e); }
+    bootRecheckSession293();
+    _scheduleRtRefresh();
+    _scheduleDupScan();
+    await bootAfterData293();
+    return;
+  }
   /* م253: الجهاز ده محظور؟ ⇐ يتقفل قبل ما يحمّل أي بيانات (أي فشل في الفحص ⇐ يكمّل عادي) */
   if(await devBootGuard()) return;
   /* ============ م228: الإقلاع بيحاول لوحده قبل ما يقول «تعذر الاتصال» ============
@@ -3499,11 +3757,18 @@ async function initApp(){
   loaded = true;
   /* م247: عمليات ماكانتش وصلت القاعدة قبل ما الجهاز يقفل (النور قطع) ⇐ ترجع وتتحفظ */
   try{ await _obTimed(outboxReplay(), 6000); }catch(e){ console.error('outbox replay failed', e); }
+  bootStartUi293();
+  await bootAfterData293();
+}
+/* م293: نفس خطوات الفتح القديمة بالظبط — متقسّمة عشان الفتح من الصورة يرسم الأول ويكمّل بعد «اللي اتغيّر» */
+function bootStartUi293(){
   render();
   startRealtime();
   devStartWatch();   /* م253 */
   startUpdateChecker();
   startDevtoolsWatch();
+}
+async function bootAfterData293(){
   // إصلاح ذاتي: استرجاع أي حركات صرف اتفقدت بسبب فشل حفظ سابق
   try{ await repairMissingStockMoves(); }catch(e){ console.error('repair failed', e); }
   // م121: تنظيف الأرشيف القديم (لو سيف فعّل مدة) — صامت ومايوقفش التشغيل
@@ -3513,6 +3778,8 @@ async function initApp(){
   // فحص ذاتي للتخزين — مؤجل 8 ثواني بعيداً عن ذروة طلبات الفتح
   setTimeout(()=>{ storageSelfTest(); }, 8000);
   startSilentSync();
+  setTimeout(()=>{ cacheSave293(true); }, Number(window._cacheSaveDelayMs) || 4000);   /* م293: صورة للفتحة الجاية */
+  if(Date.now() - (_lastFullAt293 || 0) > 86400000) dailyFull293();
 }
 
 /* ============================================================
@@ -3562,17 +3829,18 @@ async function silentSyncTick(force){
          ماكانش بيوصله (رسالة طلب #0052 وصلت فوزي بعد 12 دقيقة) */
       if(!_diffSafeNow()) return;
       const d248 = await syncSince({ allowModal:true });
-      if(d248 === true){ _lastSyncAt = Date.now(); _scheduleRtRefresh(); estInboxSoon(); }
+      if(d248 === true){ _lastSyncAt = Date.now(); _scheduleRtRefresh(); estInboxSoon(); cacheSave293(false); }
       return;
     }
     /* م185ب: الفرق الأول — كام كيلوبايت بدل 8.9 ميجا */
     const diff185 = await syncSince();
-    if(diff185 === true){ _lastSyncAt = Date.now(); refreshContent(); return; }
+    if(diff185 === true){ _lastSyncAt = Date.now(); refreshContent(); cacheSave293(false); return; }
     if(diff185 === false) return;              // اتأجل لشغل جاري
     const applied = await loadAllData(true);   /* م179: بيتأكد تاني بعد وصول الرد */
     if(applied === false) return;
     _lastSyncAt = Date.now();
     refreshContent();
+    cacheSave293(false);
   }catch(e){ /* تجاهل أي خطأ في التحديث الصامت */ }
 }
 /* الفترة الحالية: بتفضل واسعة طول ما المزامنة اللحظية شغالة */
@@ -3589,6 +3857,10 @@ function onPageBackToLife(){
   silentSyncTick(false);
 }
 try{ document.addEventListener('visibilitychange', onPageBackToLife); }catch(e){}
+/* م293: التطبيق راح في الخلفية (غالباً هيتقفل) ⇐ صورة جديدة للفتحة الجاية */
+function cacheOnHide293(){ try{ if(!_pageVisible() && Date.now() - _cLastSave293 > 60000) cacheSave293(true); }catch(e){} }
+try{ document.addEventListener('visibilitychange', cacheOnHide293); }catch(e){}
+try{ window.addEventListener('pagehide', ()=>{ if(Date.now() - _cLastSave293 > 60000) cacheSave293(true); }); }catch(e){}
 try{ window.addEventListener('focus', onPageBackToLife); }catch(e){}
 try{ window.addEventListener('online', ()=>{ _retryUnsaved().catch(()=>{}); if(!_rtConnected){ _rtDownSince = _rtDownSince || (Date.now()-30000); _rtWatchdog(); } silentSyncTick(false); }); }catch(e){}
 
@@ -3723,8 +3995,12 @@ function closeModal(){
   if(pend187){ window._pendingExitPermitInv = null; setTimeout(()=>{ try{ askExitPermit(pend187); }catch(e){} }, 250); }
 }   /* م179: تحديث مؤجّل بيتطبق أول ما النافذة تتقفل */
 window._confirmCb = null;
+/* م293: التأكيد (اعتماد/إلغاء/إعادة فتح…) بيستنى «اللي اتغيّر» زي باقي العمليات */
+function _bootGuardCb293(cb){
+  return typeof cb !== 'function' ? cb : function(...a){ if(window._bootSync293){ toast(bootWaitMsg293(), true); return; } return cb.apply(this, a); };
+}
 function askConfirm(msg, cb){
-  window._confirmCb = cb;
+  window._confirmCb = _bootGuardCb293(cb);
   openModal(`
     <h3>تأكيد العملية</h3>
     <p style="font-size:14px;line-height:1.8">${msg}</p>
@@ -3736,7 +4012,7 @@ function askConfirm(msg, cb){
 }
 /* تأكيد بسبب إلزامي — للإلغاءات والحذف النهائي (الملاحظة 23): السبب بيتسجل في سجل العمليات */
 function askConfirmReason(msg, cb){
-  window._confirmCb = cb;
+  window._confirmCb = _bootGuardCb293(cb);
   openModal(`
     <h3>تأكيد العملية</h3>
     <p style="font-size:14px;line-height:1.8">${msg}</p>
@@ -3899,6 +4175,7 @@ async function verifySecret(plain, stored){
 /* الباسورد محتاج يعاد تشفيره بالتشفير الحالي؟ (نص صريح أو خلطة قديمة) */
 function needsSecretUpgrade(stored){ return !(typeof stored==='string' && stored.indexOf('h1:')===0); }
 async function doStaffLogin(){
+  if(!(await bootLoginWait293('loginErr'))) return;   /* م293 */
   const err = document.getElementById('loginErr');
   const username = document.getElementById('staffUser').value.trim();
   const password = document.getElementById('staffPass').value;
@@ -3921,6 +4198,7 @@ async function doStaffLogin(){
   devAfterLogin().catch(()=>{});   /* م253 */
 }
 async function doLogin(){
+  if(!(await bootLoginWait293('loginErr'))) return;   /* م293 */
   const err = document.getElementById('loginErr');
   if(!pickedRole){ err.textContent='اختار الدور الأول'; return; }
   const pin = document.getElementById('pinInput').value.trim();
@@ -4460,6 +4738,7 @@ async function refreshData(){
   try{ done185 = (await syncSince()) === true; }catch(e){}   /* م185ب: الفرق الأول */
   if(!done185) await loadAllData();   /* م185: لو فيه تحميل شغال بيستناه بدل ما يعمل واحد جديد */
   refreshContent();
+  cacheSave293(false);   /* م293 */
   toast('تم التحديث بآخر البيانات');
 }
 
@@ -12130,7 +12409,7 @@ const _moveHayCache = new WeakMap();
    المرتبطة (أصناف/أوامر/عملاء/موردين) — من غير ما نلمس الحركة ولا بايت.
    (نفس أسلوب partHaystack اللي كان سليم من الأول.) */
 let _hayGen = 0;
-function bumpHayGen(){ _hayGen++; }
+function bumpHayGen(){ _hayGen++; _cDirty293++; }   /* م293: أي تغيير في البيانات ⇐ الصورة اللي على الجهاز محتاجة تتجدد */
 function moveHaySig(m){
   return [m.partId,m.extName,m.type,m.jobId,m.forJobNo,m.forCarLbl,m.customerId,
     m.supplierId,m.purchaseId,m.warehouseId,m.fromWhId,m.toWhId,
@@ -22493,10 +22772,13 @@ function periodRange(st){
     case 'this_quarter': { const q = Math.floor(now.getMonth()/3); from = new Date(now.getFullYear(), q*3, 1); to = now; break; }
     case 'this_year': from = new Date(now.getFullYear(), 0, 1); to = now; break;
     case 'all': from = new Date(2000,0,1); to = now; break;
-    case 'custom':
-      from = st.from ? new Date(st.from) : new Date(2000,0,1);
-      to = st.to ? new Date(new Date(st.to).getTime()+86399999) : now;
-      break;
+    case 'custom': {
+      /* م292: «2026-11-01» لوحده بيتقري UTC (الساعة 2 الصبح بتوقيت القاهرة) ⇐ فاتورة 00:40 أول الشهر كانت بتطلع برّه
+         والفترة بتاكل ساعتين من اليوم اللي بعدها. دلوقتي اليوم بتوقيت الجهاز من أوله لآخره. */
+      const day = v=>/^\d{4}-\d{2}-\d{2}$/.test(String(v||''));
+      from = st.from ? new Date(day(st.from) ? st.from+'T00:00:00' : st.from) : new Date(2000,0,1);
+      to = st.to ? (day(st.to) ? new Date(st.to+'T23:59:59.999') : new Date(new Date(st.to).getTime()+86399999)) : now;
+      break; }
     default: from = new Date(2000,0,1); to = now;
   }
   return {from, to};
@@ -27115,6 +27397,7 @@ function renderCancellationAnalytics(){
 }
 /* ---- أداء الفنيين بفلتر زمني وحوافز (الملاحظتان 22 و23) ---- */
 let techPeriod = { preset:'this_month', from:'', to:'' };
+let _techKeys292 = [];
 function setTechPreset(p){ techPeriod.preset = p; refreshContent(); }
 /* كل الفنيين اللي ليهم شغل (بالمفتاح الثابت) + الفنيين النشطين في الموارد البشرية */
 function allTechKeys(){
@@ -27125,38 +27408,56 @@ function allTechKeys(){
   techEmployees().forEach(e=>s.add(e.id));
   return [...s].sort((a,b)=>techLabelOf(a).localeCompare(techLabelOf(b),'ar'));
 }
+/* ============ م292 (سيف): أداء الفنيين = الفواتير بس، بتاريخ الفاتورة ============
+   الأساس: كل فاتورة شغالة (مش ملغاة) تاريخها في الفترة ⇐ مصنعيات الفني فيها (بنود الخدمة بتاعته على الفاتورة).
+   أمر لسه ماتفوترش مالوش دعوة خالص — ولا يهم العربية دخلت إمتى ولا اتشغل فيها إمتى.
+   الحافز = النسبة × **إجمالي** المصنعيات (اتحصلت ولا لأ — الفني مالوش ذنب في تأخير العميل/الشركة).
+   المحصل للمعرفة بس: فاتورة متدفعة بالكامل = محصلة، غير كده (ولا مليم أو جزء) = غير محصلة. */
+function techInvRows292(range){
+  const jobsById = new Map(DB.jobs.map(j=>[j.id, j]));
+  /* 🔁 فاتورة ملغاة لنفس الأمر **قبل الفترة** (إعادة فتح ⇐ اتفوتر تاني) — جوه نفس الفترة مفيش حافز اتصرف لسه */
+  const cxByJob = new Map();
+  DB.invoices.forEach(i=>{ if(i && i.cancelled && i.jobId && new Date(i.date || i.createdAt) < range.from){ if(!cxByJob.has(i.jobId)) cxByJob.set(i.jobId, []); cxByJob.get(i.jobId).push(i); } });
+  const out = [];
+  DB.invoices.forEach(inv=>{
+    if(!inv || inv.cancelled) return;
+    const dStr = inv.date || inv.createdAt;
+    if(!dStr || !inPeriod(dStr, range)) return;
+    const job = jobsById.get(inv.jobId) || null;
+    const items = (Array.isArray(inv.items) && inv.items.length ? inv.items : (job ? job.items || [] : [])).filter(it=>it && it.kind==='service');
+    if(!items.length) return;
+    out.push({ inv, job, items, dStr, paid: paymentStatus(inv)==='paid', prevCx: cxByJob.get(inv.jobId) || [] });
+  });
+  return out;
+}
+/* الفواتير الملغاة قبل الفترة اللي كان فيها مصنعية للفني ده بالذات */
+function techPrevInv292(r, techKey){
+  return r.prevCx.filter(i=>(Array.isArray(i.items) ? i.items : []).some(it=>it && it.kind==='service' && techKeyOf(it, r.job)===techKey));
+}
 function computeTechPerf(range){
   const techMap = {};
-  const ensure = (t)=>{ if(!techMap[t]) techMap[t] = {servicesCount:0, laborValue:0, laborCollected:0, incentiveBase:0, rework:0, jobs:new Set(), days:new Set()}; return techMap[t]; };
+  const ensure = (t)=>{ if(!techMap[t]) techMap[t] = {servicesCount:0, laborValue:0, laborCollected:0, incentiveBase:0, rework:0, jobs:new Set(), paidJobs:new Set(), reinv:new Set(), days:new Set()}; return techMap[t]; };
   const excl = DB.settings.incentiveExclusions||[];
   // الاستبعاد بيقارن بالمفتاح والاسم — عشان الاستبعادات القديمة (المخزنة بالاسم) تفضل شغالة
   const isExcluded = (techKey, dStr)=>{
     const label = techLabelOf(techKey);
     const d = new Date(dStr);
-    return excl.some(x=>(x.tech===techKey || x.tech===label) && d>=new Date(x.from) && d<=new Date(x.to+'T23:59:59'));
+    return excl.some(x=>(x.tech===techKey || x.tech===label) && d>=new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(x.from||'')) ? x.from+'T00:00:00' : x.from) && d<=new Date(x.to+'T23:59:59'));   /* م292: بداية اليوم محلي */
   };
-  DB.jobs.forEach(j=>{
-    if(j.status==='ملغاة') return;
-    const inv = DB.invoices.find(i=>i.jobId===j.id && !i.cancelled);
-    let collectRatio = 0;
-    if(inv){
-      const paid = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
-      collectRatio = inv.total>0 ? Math.min(paid/inv.total,1) : 0;
-    }
-    j.items.filter(it=>it.kind==='service').forEach(it=>{
-      // الخدمات الجديدة ليها تاريخها الخاص؛ القديمة بتتبع تاريخ أمر الشغل
-      const dStr = it.date || j.deliveredAt || j.receivedAt;
-      if(!inPeriod(dStr, range)) return;
-      const tech = techKeyOf(it, j);
+  techInvRows292(range).forEach(r=>{
+    const {inv, job, items, dStr, paid} = r;
+    items.forEach(it=>{
+      const tech = techKeyOf(it, job);
       const d = ensure(tech);
+      if(r.prevCx.length && !d.reinv.has(inv.id) && techPrevInv292(r, tech).length) d.reinv.add(inv.id);   // 🔁
       d.servicesCount++;
-      const val = it.qty*it.unitPrice;
+      const val = (Number(it.qty)||0)*(Number(it.unitPrice)||0);
       d.laborValue += val;
-      d.laborCollected += val*collectRatio;
-      if(!isExcluded(tech, dStr)) d.incentiveBase += val*collectRatio;
+      if(paid){ d.laborCollected += val; d.paidJobs.add(inv.id); }
+      if(!isExcluded(tech, dStr)) d.incentiveBase += val;   /* م292: على الإجمالي مش المحصل */
       if(it.rework) d.rework++;
       d.days.add(new Date(dStr).toDateString());
-      d.jobs.add(j.id);
+      d.jobs.add(inv.id);   // كل فاتورة = أمر شغل
     });
   });
   return techMap;
@@ -27167,6 +27468,7 @@ function renderTechnicianPerformance(){
   const pct = DB.settings.techIncentivePct||0;
   const excl = DB.settings.incentiveExclusions||[];
   const rows = Object.entries(techMap).sort((a,b)=>b[1].laborValue-a[1].laborValue);
+  _techKeys292 = rows.map(r=>r[0]);   /* م292: الضغطة بالرقم مش بالاسم (اسم قديم فيه " أو \ كان بيكسر الـonclick) */
   const isOwner = isOwnerSession();
   const periodLbl = PERIOD_PRESETS.find(x=>x[0]===techPeriod.preset)?.[1]||'فترة مخصصة';
   return `
@@ -27180,7 +27482,7 @@ function renderTechnicianPerformance(){
     </div>
     ${isOwner?`
     <div class="grid g2" style="max-width:440px;margin-top:12px">
-      <div class="form-row" style="margin:0"><label class="f-label">نسبة الحوافز من المصنعيات المُحصَّلة (%)</label>
+      <div class="form-row" style="margin:0"><label class="f-label">نسبة الحوافز من إجمالي المصنعيات (%)</label>
         <input class="f" id="incPct" type="number" min="0" max="100" step="0.5" value="${pct}"></div>
       <div style="align-self:flex-end;display:flex;gap:6px">
         <button class="btn btn-accent" onclick="saveIncentivePct()">حفظ النسبة</button>
@@ -27188,25 +27490,32 @@ function renderTechnicianPerformance(){
       </div>
     </div>`:''}
   </div>
-  <div class="card" style="margin-bottom:16px">
-    ${rows.length===0 ? `<div class="empty">لا توجد بيانات فنيين في «${periodLbl}» — اختار الفني من القائمة عند إضافة كل خدمة</div>` : `
-    <div class="muted" style="font-size:12px;margin-bottom:8px">اضغط على اسم أي فني لتقريره التفصيلي · الحوافز = ${pct}% من المصنعيات المُحصَّلة (بعد استبعاد الفترات المستبعدة) · متوسط الإنتاج اليومي = الإجمالي ÷ أيام النشاط الفعلية</div>
-    <table><thead><tr><th>الفني</th><th>الرقم الوظيفي</th><th>أوامر شغل</th><th>خدمات</th><th>إجمالي المصنعية</th><th>متوسط قيمة الأمر</th><th>إعادة شغل</th><th>متوسط الإنتاج اليومي</th><th>الحوافز المستحقة</th></tr></thead>
-    <tbody>${rows.map(([key,d])=>{
+  <div class="card" style="margin-bottom:16px;overflow-x:auto">
+    ${rows.length===0 ? `<div class="empty">مفيش فواتير فيها مصنعيات في «${periodLbl}»</div>` : `
+    <div class="muted" style="font-size:12px;margin-bottom:8px">اضغط على اسم أي فني لتقريره التفصيلي · الأرقام من <b>الفواتير</b> اللي تاريخها في الفترة (أمر لسه ماتفوترش مش داخل) · الحوافز = ${pct}% من <b>إجمالي</b> المصنعيات، اتحصلت ولا لأ (بعد استبعاد الفترات المستبعدة) · متوسط الإنتاج اليومي = الإجمالي ÷ أيام الفواتير · 🔁 = فاتورة لأمر اتفوتر في فترة قبل كده واتلغى (ممكن حافزه اتصرف — افتح الفني وراجع)</div>
+    <table><thead><tr><th>الفني</th><th>الرقم الوظيفي</th><th>أوامر شغل</th><th>خدمات</th><th>إجمالي المصنعية</th><th>المصنعيات المحصلة</th><th>متوسط قيمة الأمر</th><th>إعادة شغل</th><th>متوسط الإنتاج اليومي</th><th>الحوافز المستحقة</th></tr></thead>
+    <tbody>${rows.map(([key,d], ri)=>{
       const avgJob = d.jobs.size>0 ? d.laborValue/d.jobs.size : 0;
       const avgDay = d.days.size>0 ? d.laborValue/d.days.size : 0;
       const incentive = d.incentiveBase*pct/100;
-      const excluded = d.incentiveBase < d.laborCollected - 0.005;
+      const excluded = d.incentiveBase < d.laborValue - 0.005;
       const emp = DB.employees.find(x=>x.id===key);
-      return `<tr onclick="openTechnicianReport('${String(key).replace(/'/g,"\\'")}')" style="cursor:pointer">
-        <td style="color:var(--accent);font-weight:700">${techLabelOf(key)}</td>
-        <td class="muted">${emp?'#'+(emp.empNo||'—')+' · '+(emp.job||''):'<span style="font-size:11px">سجل قديم (بالاسم)</span>'}</td>
+      const noTech = !emp && key==='غير محدد';
+      /* م294 (سيف): الجدول عريض ⇐ الكارت بيتسحب بالعرض (كان آخر عمود بيتقص فالحافز مايبانش) ·
+         والحافز مكتوب دايماً فوق، و🔁 تحته للتنبيه بس — الخصم لو اتصرف قبل كده بيتعمل يدوي من تقرير الفني */
+      return `<tr onclick="openTechnicianReport(_techKeys292[${ri}])" style="cursor:pointer">
+        <td style="color:var(--accent);font-weight:700">${escNote(techLabelOf(key))}</td>
+        <td class="muted">${emp?'#'+escNote(emp.empNo||'—')+' · '+escNote(emp.job||''):`<span style="font-size:11px">${noTech?'خدمات من غير فني محدد':'سجل قديم (بالاسم)'}</span>`}</td>
         <td>${d.jobs.size}</td><td>${d.servicesCount}</td>
         <td style="font-weight:700">${money(d.laborValue)}</td>
+        <td>${money(d.laborCollected)}</td>
         <td>${money(avgJob)}</td>
         <td>${d.rework? '<span style="color:var(--danger);font-weight:700">'+d.rework+'</span>' : '0'}</td>
         <td>${money(avgDay)}</td>
-        <td style="font-weight:700">${money(incentive)}${excluded?' <span class="muted" style="font-size:10px">(فيه فترة مستبعدة)</span>':''}</td>
+        <td style="font-weight:700;white-space:nowrap">
+          <div class="inc294">${noTech ? '<span class="muted">—</span>' : money(incentive)}</div>
+          ${excluded?'<div class="muted" style="font-size:10px;font-weight:400">(فيه فترة مستبعدة)</div>':''}
+          ${d.reinv.size?`<div class="reinv294" title="فواتير لأوامر اتفوترت في فترة قبل كده واتلغت (إعادة فتح) — ممكن حافزها اتصرف — افتح الفني وراجع" style="color:var(--accent-2);font-size:11px">🔁 ${d.reinv.size}</div>`:''}</td>
       </tr>`;
     }).join('')}</tbody></table>`}
   </div>
@@ -27215,10 +27524,10 @@ function renderTechnicianPerformance(){
     <label class="f-label">الفترات المستبعدة من الحوافز (${excl.length}) — البيانات موجودة، بس مش داخلة في حساب الحافز</label>
     <table style="margin-top:8px"><tbody>
     ${excl.map(x=>`<tr>
-      <td style="font-weight:700">${techLabelOf(x.tech)}</td>
+      <td style="font-weight:700">${escNote(techLabelOf(x.tech))}</td>
       <td style="white-space:nowrap;font-size:12.5px">${fmtDate(x.from)} → ${fmtDate(x.to)}</td>
-      <td class="muted" style="font-size:12px">${x.reason||'—'}</td>
-      <td class="muted" style="font-size:11px">${x.by||''}</td>
+      <td class="muted" style="font-size:12px">${escNote(x.reason||'—')}</td>
+      <td class="muted" style="font-size:11px">${escNote(x.by||'')}</td>
       <td style="width:70px"><button class="btn btn-sm btn-danger" onclick="removeIncentiveExclusion('${x.id}')">إلغاء</button></td>
     </tr>`).join('')}</tbody></table>
   </div>`:''}`;
@@ -27239,7 +27548,7 @@ function openIncentiveExclusionModal(){
     <h3>⛔ استبعاد فترة من الحوافز</h3>
     <div class="muted" style="font-size:12.5px;margin-bottom:12px">بيانات الأداء هتفضل موجودة زي ما هي للمراجعة — بس الفترة دي مش هتدخل في حساب حافز الفني.</div>
     <div class="form-row"><label class="f-label">الفني</label>
-      <select class="f" id="ieTech">${techs.map(t=>`<option value="${t}">${techLabelOf(t)}</option>`).join('')}</select></div>
+      <select class="f" id="ieTech">${techs.map(t=>`<option value="${escAttr(t)}">${escNote(techLabelOf(t))}</option>`).join('')}</select></div>
     <div class="grid g2">
       <div class="form-row"><label class="f-label">من تاريخ</label><input class="f" id="ieFrom" type="date"></div>
       <div class="form-row"><label class="f-label">إلى تاريخ</label><input class="f" id="ieTo" type="date"></div>
@@ -27276,64 +27585,67 @@ function removeIncentiveExclusion(id){
 }
 function openTechnicianReport(techKey){ openModal(technicianReportHTML(techKey)); }
 function technicianReportHTML(techKey){
-  // أوامر الشغل التي عمل عليها الفني والمُحصَّلة بالكامل فقط (أساس حساب الحوافز)
-  const techName = techLabelOf(techKey);
+  /* م292: نفس فترة الشاشة بالظبط ونفس الحسبة (الفواتير بتاريخها) — كان بيجيب كل الأوامر المحصلة من أول السيستم */
+  const range = periodRange(techPeriod);
+  const periodLbl = (PERIOD_PRESETS.find(x=>x[0]===techPeriod.preset) || [])[1] || 'فترة مخصصة';
+  const techName = escNote(techLabelOf(techKey));
   const emp = DB.employees.find(x=>x.id===techKey);
-  const collectedJobs = [];
-  let totalCollectedLabor = 0, totalServices = 0;
-  let pendingJobsCount = 0, pendingLabor = 0;
-  DB.jobs.forEach(j=>{
-    const techItems = j.items.filter(it=>it.kind==='service' && techKeyOf(it,j)===techKey);
-    if(techItems.length===0) return;
-    const laborVal = techItems.reduce((s,it)=>s+it.qty*it.unitPrice,0);
-    const inv = DB.invoices.find(i=>i.jobId===j.id && !i.cancelled);
-    const isCollected = inv && paymentStatus(inv)==='paid';
-    if(isCollected){
-      collectedJobs.push({job:j, inv, techItems, laborVal});
-      totalCollectedLabor += laborVal;
-      totalServices += techItems.length;
-    } else {
-      pendingJobsCount++;
-      pendingLabor += laborVal;
-    }
+  const pct = DB.settings.techIncentivePct||0;
+  const perf = computeTechPerf(range)[techKey];
+  const rows = [];
+  techInvRows292(range).forEach(r=>{
+    const mine = r.items.filter(it=>techKeyOf(it, r.job)===techKey);
+    if(!mine.length) return;
+    const labor = mine.reduce((sm,it)=>sm+(Number(it.qty)||0)*(Number(it.unitPrice)||0), 0);
+    /* إعادة فتح ⇐ الفاتورة القديمة اتلغت والجديدة بتتحسب بتاريخها — ممكن يكون حافزها اتصرف قبل كده */
+    const prev = techPrevInv292(r, techKey);
+    rows.push(Object.assign({ mine, labor, prev }, r));
   });
-  collectedJobs.sort((a,b)=>new Date(b.job.receivedAt)-new Date(a.job.receivedAt));
+  rows.sort((a,b)=>new Date(b.dStr)-new Date(a.dStr));
+  const total = rows.reduce((sm,r)=>sm+r.labor, 0), paidRows = rows.filter(r=>r.paid);
+  const collected = paidRows.reduce((sm,r)=>sm+r.labor, 0);
+  const incentive = perf ? perf.incentiveBase*pct/100 : 0, excl = perf && perf.incentiveBase < perf.laborValue - 0.005;
   return `
-  <h3>تقرير الفني — ${techName} ${emp?`<span class="muted" style="font-size:12px">#${emp.empNo||'—'} — ${emp.job||'—'}</span>`:'<span class="muted" style="font-size:11px">(سجل قديم بالاسم)</span>'}</h3>
-  <div class="muted" style="font-size:12.5px;margin-bottom:14px">التقرير يعرض أوامر الشغل <b style="color:var(--accent)">المُحصَّلة بالكامل فقط</b> — وهي أساس حساب الحوافز.</div>
-  <div class="grid g3" style="margin-bottom:16px">
-    ${stat(String(collectedJobs.length),'أوامر شغل محصلة')}
-    ${stat(String(totalServices),'خدمات منفذة (محصلة)')}
-    ${stat(money(totalCollectedLabor),'إجمالي المصنعيات المحصلة')}
+  <h3>تقرير الفني — ${techName} ${emp?`<span class="muted" style="font-size:12px">#${escNote(emp.empNo||'—')} — ${escNote(emp.job||'—')}</span>`:`<span class="muted" style="font-size:11px">${techKey==='غير محدد'?'(خدمات من غير فني محدد)':'(سجل قديم بالاسم)'}</span>`}</h3>
+  <div class="muted" style="font-size:12.5px;margin-bottom:12px">الفترة: <b>${escNote(periodLbl)}</b> (${fmtDate(range.from)} → ${fmtDate(range.to)}) · <b style="color:var(--accent)">الفواتير بتاريخ الفاتورة</b> — أمر لسه ماتفوترش مش داخل</div>
+  <div class="ch-kpis">
+    ${stat(String(rows.length),'أوامر شغل (فواتير)')}
+    ${stat(String(paidRows.length),'✅ محصلة')}
+    ${stat(String(rows.length - paidRows.length),'⏳ غير محصلة', rows.length > paidRows.length)}
+    ${stat(money(total),'إجمالي المصنعيات')}
+    ${stat(money(collected),'المصنعيات المحصلة')}
+    ${stat(money(incentive),'الحافز المستحق ('+pct+'% من الإجمالي)'+(excl?' — فيه فترة مستبعدة':''))}
   </div>
-  ${pendingJobsCount>0?`<div class="muted" style="font-size:12px;margin-bottom:14px">ملحوظة: يوجد ${pendingJobsCount} أمر شغل بمصنعيات ${money(pendingLabor)} لم تُحصَّل بعد — ستظهر هنا تلقائياً فور اكتمال التحصيل.</div>`:''}
-  ${collectedJobs.length===0 ? `<div class="empty">لا توجد أوامر شغل محصلة بالكامل لهذا الفني بعد</div>` : `
-  <label class="f-label">أوامر الشغل المحصلة (اضغط على الأمر لعرض تفاصيله)</label>
+  ${rows.length===0 ? `<div class="empty">مفيش فواتير فيها مصنعيات للفني ده في الفترة دي</div>` : `
+  <label class="f-label">فواتيره في الفترة (اضغط على الأمر لعرض تفاصيله)</label>
   <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-  ${collectedJobs.map(({job,inv,techItems,laborVal})=>{
-    const car = DB.cars.find(c=>c.id===job.carId)||{};
-    const cust = DB.customers.find(c=>c.id===job.customerId)||{};
+  ${rows.map(({inv,job,mine,labor,paid,dStr,prev})=>{
+    const car = (job && DB.cars.find(c=>c.id===job.carId)) || {};
+    const cust = DB.customers.find(c=>c.id===((job && job.customerId) || inv.customerId)) || {};
     return `
-    <div class="card" style="padding:12px 14px;cursor:pointer" onclick="openWorkOrderReport('${job.id}')">
+    <div class="card" style="padding:12px 14px;${job?'cursor:pointer':''}" ${job?`onclick="openWorkOrderReport('${job.id}')"`:''}>
       <div class="flex-between">
         <div>
-          <span style="font-weight:800">#${job.jobNo}</span>
-          <span class="muted" style="font-size:12px;margin-right:8px">${car.plate||''} · ${cust.name||''}</span>
-          <span class="muted" style="font-size:12px;margin-right:8px">${fmtDate(job.receivedAt)}</span>
+          <span style="font-weight:800">فاتورة #${escNote(inv.invNo)}</span>
+          ${job?`<span class="muted" style="font-size:12px;margin-right:8px">أمر #${escNote(job.jobNo)}</span>`:''}
+          <span class="muted" style="font-size:12px;margin-right:8px">${escNote(car.plate||'')} · ${escNote(cust.name||'')}</span>
+          <span class="muted" style="font-size:12px;margin-right:8px">${fmtDate(dStr)}</span>
         </div>
         <div style="display:flex;align-items:center;gap:8px">
-          <span class="tag tag-paid">محصلة</span>
-          <span style="font-weight:800;color:var(--accent)">${money(laborVal)}</span>
+          ${paid ? '<span class="tag tag-paid">محصلة</span>' : '<span class="tag tag-unpaid">غير محصلة</span>'}
+          <span style="font-weight:800;color:var(--accent)">${money(labor)}</span>
         </div>
       </div>
-      <div class="muted" style="font-size:12px;margin-top:6px">${techItems.map(it=>it.name+' ('+money(it.qty*it.unitPrice)+')').join(' · ')}</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">${mine.map(it=>escNote(it.name)+' ('+money((Number(it.qty)||0)*(Number(it.unitPrice)||0))+')').join(' · ')}</div>
+      ${prev.length ? `<div style="font-size:11.5px;margin-top:5px;color:var(--accent-2)">🔁 الأمر ده اتفوتر قبل كده في فاتورة #${prev.map(x=>escNote(x.invNo)).join('، #')} (اتلغت) — اتأكد إن حافزه ماتصرفش قبل كده</div>` : ''}
     </div>`;
   }).join('')}
   </div>
-  <div class="flex-between" style="margin-top:14px;padding:12px 14px;background:var(--surface-2);border-radius:9px">
-    <span style="font-weight:800">إجمالي مصنعيات ${techName} المحصلة (أساس الحافز)</span>
-    <span class="total-row" style="color:var(--accent)">${money(totalCollectedLabor)}</span>
-  </div>`}
+  <div class="flex-between" style="margin-top:14px;padding:12px 14px;background:var(--surface-2);border-radius:9px;flex-wrap:wrap;gap:8px">
+    <span style="font-weight:800">إجمالي مصنعيات ${techName} في الفترة (أساس الحافز)</span>
+    <span class="total-row" style="color:var(--accent)">${money(total)}</span>
+  </div>
+  <div class="muted" style="font-size:12.5px;margin-top:6px;text-align:left">منها محصل: <b>${money(collected)}</b> · غير محصل: <b>${money(total - collected)}</b></div>`}
   `;
 }
 
@@ -36066,6 +36378,8 @@ function setBusy(on){
     const keys248 = _opKeysOf(orig, origs248);   /* م248: الجداول اللي العملية دي بتحفظها (من كودها ومن الدوال اللي بتندهها) */
     (window.__opKeys = window.__opKeys || {})[name] = keys248;
     window[name] = async function(...args){
+      /* م293: فاتح من صورة الجهاز ولسه «اللي اتغيّر» ماوصلش ⇐ مفيش عملية على رقم قديم */
+      if(window._bootSync293){ try{ toast(bootWaitMsg293(), true); }catch(x){} return; }
       /* منع التنفيذ المتزامن (ضغطة تانية والأولى لسه شغالة).
          ⚠️ م108: قبل كده كان بيرجع **من غير أي رسالة** — فلو عملية اتأخرت
          على نت بطيء، الموظف يدوس ومايحصلش حاجة خالص ويفتكر السيستم هنّج.
