@@ -2162,7 +2162,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v314';
+const APP_VERSION = 'v316';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2806,6 +2806,44 @@ function hlWhy286(q, shown, hidden){
   if(!hits.length) return '';
   return `<div class="hl-why">🔎 لقيته في ${hits.map(([l, v])=>escNote(l) + ': ' + hlSnip286(v, miss, 70)).join(' · ')}</div>`;
 }
+/* ============ م295 (طلب سيف): الهايلايت في كل السمارت سيرش ============
+   hlHtml295: بيلوّن كلام البحث جوه HTML نتيجة جاهزة — في النص بس (الوسوم وقيمها مابتتلمسش)،
+   ومش جوه زرار/قايمة اختيار/خانة كتابة/أيقونة/هايلايت موجود. بيتلف على دوال بناء النتايج (wrapSearchHl295 تحت).
+   نفس تطبيع smartMatch (أ/إ/ا · ة/ه · ى/ي · ٠-٩) عن طريق _hlHits286. */
+const _HL_ENT295 = { amp:'&', lt:'<', gt:'>', quot:'"', '#39':"'", '#039':"'", nbsp:' ' };
+function _hlTxt295(txt, words){
+  if(/[<>]/.test(txt) || /&(?!(?:amp|lt|gt|quot|#0?39|nbsp);)#?[a-z0-9]+;/i.test(txt)) return txt;   // «<» خام في اسم أو كيان غريب ⇐ نسيب النص زي ما هو   // كيان غريب ⇐ نسيب النص زي ما هو (أأمن من إننا نبوّظه)
+  const raw = txt.replace(/&(amp|lt|gt|quot|#0?39|nbsp);/g, (m0, e)=>_HL_ENT295[e]);
+  const hit = _hlHits286(raw, words);
+  return hit.indexOf(true) < 0 ? txt : _hlRender286(raw, hit, 0, raw.length);
+}
+function hlHtml295(html, q){
+  const words = _hlWords286(q);
+  if(!words.length || !html || String(html).length > 1500000) return html;   // شاشة ضخمة جداً ⇐ من غير هايلايت (السرعة أهم)
+  const src = String(html), re = /<!--[\s\S]*?-->|<(?:[^>"']|"[^"]*"|'[^']*')*>/g;
+  const SKIP = /^<\s*(\/?)\s*(button|select|option|textarea|script|style|mark|svg|thead|th|h1|h2|h3|h4|label|caption)\b/i;   // العناوين والأزرار مابتتلوّنش
+  let out = '', last = 0, skip = 0, m;
+  while((m = re.exec(src))){
+    const txt = src.slice(last, m.index);
+    out += (skip || !txt.trim()) ? txt : _hlTxt295(txt, words);
+    const sm = SKIP.exec(m[0]);
+    if(sm && !/\/\s*>$/.test(m[0])) skip = Math.max(0, skip + (sm[1] ? -1 : 1));
+    out += m[0]; last = re.lastIndex;
+  }
+  const tail = src.slice(last);
+  return out + ((skip || !tail.trim()) ? tail : _hlTxt295(tail, words));
+}
+/* قطعة غيار طلعت في البحث بسبب حاجة مش ظاهرة (OEM · باركود · ماركة · رقم المورد · كلمات بحث · وصف) ⇐ «🔎 لقيته في» */
+function partWhy295(p, q, picker){
+  if(!p || !String(q == null ? '' : q).trim()) return '';
+  const hid = [['OEM', p.oemNo], ['الباركود', partBarcodes(p).join(' ')], ['الماركة', p.brand], ['رقم المورد', p.supplierPartNo], ['كلمات البحث', p.keywords], ['الوصف', p.description]];
+  /* نوافذ الاختيار مابتعرضش الفئة (وأغلبها المخزن) ⇐ بتتحسب «مش ظاهرة» */
+  return picker ? hlWhy286(q, [p.name, p.sku], hid.concat([['الفئة', p.category], ['المخزن', whName(partWhId(p))]]))
+    : hlWhy286(q, [p.name, p.sku, p.category, whName(partWhId(p))], hid);
+}
+/* الطباعة والتحميل: الورق مالوش دعوة بالهايلايت */
+function stripHl295(h){ return String(h == null ? '' : h).replace(/<div class="hl-why">[\s\S]*?<\/div>/g, '').replace(/<mark class="hl"[^>]*>/g, '').replace(/<\/mark>/g, ''); }
+const HL_SW295 = { yellow:'🟨', green:'🟩', red:'🟥', blue:'🟦', purple:'🟪', orange:'🟧' };
 /* لو المستخدم مختار "حسب الجهاز" — نتابع تغيير وضع الجهاز لحظياً */
 (function watchSystemTheme(){
   try{
@@ -4694,6 +4732,11 @@ function shellHTML(){
         <div style="margin-bottom:8px">
           <select class="f" style="padding:8px;font-size:12.5px" onchange="setUserTheme(this.value)" title="شكل النظام — اختيارك بيتحفظ لحسابك انت بس">
             ${THEME_MODES.map(([v,l])=>`<option value="${v}" ${getUserThemeMode()===v?'selected':''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div style="margin-bottom:8px">   ${''/* م295 (سيف): لون الهايلايت لكل موظف — كان في الإعدادات (صاحب المركز بس) */}
+          <select class="f" id="hlColorSel" style="padding:8px;font-size:12.5px" onchange="setHlColor286(this.value)" title="لون الهايلايت في البحث — اختيارك بيتحفظ لحسابك انت بس">
+            ${HL_COLORS286.map(([k,l])=>`<option value="${k}" ${getHlColor286()===k?'selected':''}>${HL_SW295[k] || '🖍️'} هايلايت ${l}</option>`).join('')}
           </select>
         </div>
         <button class="logout-btn" id="pwaBtn" style="margin-bottom:8px;${pwaCanOffer() ? '' : 'display:none'}" onclick="mToggleMenu(false);pwaInstall()">📲 نزّل التطبيق على الجهاز</button>
@@ -10892,7 +10935,7 @@ function inventoryValueHTML(){
 function invRowHTML(p){
   return `
         <tr onclick="openItemCard('${p.id}')" style="cursor:pointer${p.archived?';opacity:.55':''}">
-          <td>${p.name || '<span style="color:var(--danger);font-weight:700">⚠️ صنف من غير اسم — افتحه وصلّحه</span>'}${p.archived?' <span class="muted" style="font-size:11px">🗄️ مؤرشف</span>':''}</td><td class="muted">${p.category||'—'}</td><td class="muted">${p.sku||'—'}</td>
+          <td>${p.name || '<span style="color:var(--danger);font-weight:700">⚠️ صنف من غير اسم — افتحه وصلّحه</span>'}${p.archived?' <span class="muted" style="font-size:11px">🗄️ مؤرشف</span>':''}${partWhy295(p, invSearchTerm)}</td><td class="muted">${p.category||'—'}</td><td class="muted">${p.sku||'—'}</td>
           <td><span class="tag tag-inspect">${whName(partWhId(p))}</span></td>
           <td class="${!p.archived && p.qty<=p.minQty?'low-stock':''}">${p.qty} ${p.unit||''}</td>
           <td>${p.minQty}</td><td>${money(p.costPrice)}</td><td>${money(p.sellPrice)}</td>
@@ -11552,9 +11595,12 @@ function renderInventory(){
         .map(([v,l])=>`<option value="${v}" ${invAvailFilter===v?'selected':''}>${l}</option>`).join('')}
     </select></div>
   </div>
-  <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer;margin-bottom:8px">
+  <div class="flex-between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px">
+  <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;cursor:pointer">
     <input type="checkbox" ${invShowArchived?'checked':''} onchange="toggleInvArchived()" style="width:15px;height:15px"> عرض الأصناف المؤرشفة (${archivedCount}) 🗄️
   </label>
+  <button class="btn btn-sm" onclick="exportInventoryXLSX()" title="الأصناف بنفس المخزن والفلتر والبحث اللي فوق">⬇ Excel</button>
+  </div>
   <div class="card">
     <table>
       <thead><tr><th>الصنف</th><th>الفئة</th><th>الكود</th><th>المخزن</th><th>الكمية</th><th>الحد الأدنى</th><th>سعر الشراء</th><th>سعر البيع</th><th></th></tr></thead>
@@ -11668,6 +11714,7 @@ function openTransfersReport(keep){
     <h3 style="margin:0">📊 تقرير التحويلات بين المخازن</h3>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn btn-sm" onclick="printTransfersReport()">🖨 طباعة التقرير</button>
+      <button class="btn btn-sm" onclick="exportTransfersXLSX()">⬇ Excel</button>
       <button class="btn btn-sm" onclick="openTransferModal()">↩️ رجوع للتحويل</button>
     </div>
   </div>
@@ -11697,10 +11744,10 @@ function printTransfersReport(){
   downloadHTML(html, 'تقرير-التحويلات');
 }
 /* ============ م134: اختيار صنف التحويل بالكروت — كل صنف في كل مخزن كارت مستقل ============ */
-function trPartCardHTML(p){
+function trPartCardHTML(p, q){
   const lp = lastPurchaseInfo(p.id);
   return `<div class="card" style="padding:8px 10px;margin-bottom:6px;cursor:pointer" onclick="trPickPart('${p.id}')">
-    <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>
+    <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>${typeof q === 'string' ? partWhy295(p, q, 1) : ''}
     <div class="muted" style="font-size:11.5px">الرصيد: <b style="${p.qty<=0?'color:var(--danger)':''}">${p.qty}</b> ${p.unit||''} · المخزن: <b>${whName(partWhId(p))}</b> · آخر سعر شراء: ${money(lp.price)}</div>
   </div>`;
 }
@@ -11709,7 +11756,7 @@ function trSearchParts(term){
   const t = String(term||'').trim();
   /* احتواء بلا سقف (م132) — والقايمة ليها سكرول */
   const list = t ? purPartSearch(t).map(r=>r.part) : activeInventory().slice(0,6);
-  box.innerHTML = list.length ? list.map(trPartCardHTML).join('')
+  box.innerHTML = list.length ? list.map(p=>trPartCardHTML(p, t)).join('')
     : `<div class="muted" style="font-size:12.5px;padding:6px">مفيش صنف مطابق</div>`;
 }
 function trPickPart(partId){
@@ -12368,7 +12415,7 @@ function renderStockMoves(){
     <div style="margin-top:8px"><button class="btn btn-sm" onclick="resetMvFilters()">مسح الفلاتر</button></div>
   </div>
 
-  <div class="section-head"><h3>سجل حركة المخزن</h3><span class="muted" style="font-size:12.5px" id="mvCount">${mvCountLabel()}</span></div>
+  <div class="section-head"><h3>سجل حركة المخزن</h3><span style="display:flex;gap:8px;align-items:center"><span class="muted" style="font-size:12.5px" id="mvCount">${mvCountLabel()}</span><button class="btn btn-sm" onclick="exportStockMovesXLSX()" title="كل الحركات المطابقة للبحث والفلاتر (مش اللي ظاهر بس)">⬇ Excel</button></span></div>
   <div class="muted" style="font-size:11.5px;margin-bottom:8px">💡 اضغط على <b>اسم الصنف</b> لفتح كارت الصنف، وعلى <b>المرجع</b> لفتح المستند المصدر (أمر شغل · فاتورة شراء · مرتجع · تسوية · جرد · تحويل)، أو <b>تفاصيل</b> لعرض كل بيانات الحركة.<br>📦 <b>الكمية الفعلية</b> = الكمية اللي في المخزن من الصنف ده <b>دلوقتي</b> — بتتحدث لايف ومابتتأثرش بالفلتر، وبتطابق كارت الصنف دايماً. القطع والخامات الخارجية مالهاش رصيد فبتظهر «—».</div>
   <div class="card">
     <table><thead><tr><th>التاريخ</th><th>الصنف</th><th>النوع</th><th>الكمية</th><th>الكمية الفعلية</th><th>المرجع</th><th></th></tr></thead>
@@ -13318,10 +13365,10 @@ function openSupplierReturnDoc(retId){
    نفس الصنف في مخزنين = كارتين منفصلين، كل كارت بيبيّن رصيد المخزن ده بس
    واسم المخزن وآخر سعر شراء — أمين المخزن بيشوف ويختار بعينه، ومفيش أي
    اختيار تلقائي لمخزن. الخصم بيتم من صف المخزن المختار تحديداً (م107). */
-function mvPartCardHTML(p, heldMap){
+function mvPartCardHTML(p, heldMap, q){
   const lp = lastPurchaseInfo(p.id);
   return `<div class="card" style="padding:8px 10px;margin-bottom:6px;cursor:pointer" onclick="mvPickPart('${p.id}')">
-    <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>
+    <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>${partWhy295(p, q, 1)}
     <div class="muted" style="font-size:11.5px">الرصيد: <b style="${p.qty<=0?'color:var(--danger)':''}">${p.qty}</b> ${p.unit||''} · المخزن: <b>${whName(partWhId(p))}</b> · آخر سعر شراء: ${money(lp.price)}</div>
     ${(()=>{ const h = resHeldText(p.id, heldMap); return h ? `<div style="font-size:11px;color:var(--accent-2);margin-top:2px">🔒 محجوز: ${h}</div>` : ''; })()}
   </div>`;
@@ -13331,7 +13378,7 @@ function mvSearchParts(term){
   const t = String(term||'').trim();
   const list = t ? smartSearchParts(t, 12).map(r=>r.part) : activeInventory().slice(0,6);
   const held211 = resHeldMap();
-  box.innerHTML = list.length ? list.map(p=>mvPartCardHTML(p, held211)).join('')
+  box.innerHTML = list.length ? list.map(p=>mvPartCardHTML(p, held211, t)).join('')
     : `<div class="muted" style="font-size:12.5px;padding:6px">مفيش صنف مطابق</div>`;
 }
 function mvPickPart(partId){
@@ -13377,7 +13424,7 @@ function adjSearchParts(term){
     <div class="card" style="padding:8px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div style="cursor:pointer;flex:1" onclick="adjPickPart('${p.id}')">
         <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>
-        <div class="muted" style="font-size:11.5px">الكمية الحالية: ${p.qty} ${p.unit||''} · ${whName(partWhId(p))}</div>
+        <div class="muted" style="font-size:11.5px">الكمية الحالية: ${p.qty} ${p.unit||''} · ${whName(partWhId(p))}</div>${partWhy295(p, t, 1)}
       </div>
       <button class="btn btn-sm" onclick="adjToggleDetails('${p.id}')">تفاصيل</button>
     </div>
@@ -13534,7 +13581,7 @@ function crSearchParts(term){
   const list = t ? smartSearchParts(t, 10).map(r=>r.part) : activeInventory().slice(0,6);
   box.innerHTML = list.length ? list.map(p=>`
     <div class="btn" style="width:100%;text-align:right;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center" onclick="crPickPart('${p.id}')">
-      <span>${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</span>
+      <span>${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}${partWhy295(p, t, 1)}</span>
       <span class="muted" style="font-size:11.5px">متاح: ${p.qty} ${p.unit||''}</span>
     </div>`).join('') : `<div class="muted" style="font-size:12.5px">مفيش صنف مطابق</div>`;
 }
@@ -14244,35 +14291,48 @@ function _crc32(bytes){
   for(let i=0;i<bytes.length;i++) c = _crcTable[(c^bytes[i])&0xFF]^(c>>>8);
   return (c^0xFFFFFFFF)>>>0;
 }
-function _xmlEsc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-function buildXLSX(rows){
+function _xmlEsc(s){ return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+/* م296: ستايلات الإكسل — كل نوع سطر بلون فاتح عشان العين تفصل (فاتورة · بند · سداد · مرتجع · تسوية · إجمالي) */
+const XLSX_ST296 = { head:1, inv:2, item:3, pay:4, ret:5, adj:6, tot:7, title:8, sub:9 };
+const XLSX_STYLES296 = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF595959"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="9"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCEBFA"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2F0D9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4D6"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEDE4F7"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF2F2F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="10"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="3" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" indent="2"/></xf><xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="1" fillId="7" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1"/><xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="0" fillId="8" borderId="0" xfId="0" applyFill="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+function buildXLSX(rows, styles){
   /* رقم حقيقي بس هو اللي بيتكتب كرقم — «0494» بصفر بادئ بيفضل نص عشان
      أرقام الفواتير واللوحات ماتتكسرش (أشهر خراب في الإكسل) */
   const isNum = v => typeof v==='number' ? isFinite(v)
     : (typeof v==='string' && v!=='' && /^-?\d{1,15}(\.\d+)?$/.test(v) && !/^0\d/.test(v));
   const widths = [];
-  rows.forEach(r=>r.forEach((v,i)=>{ const L=String(v==null?'':v).length; if(!widths[i]||L>widths[i]) widths[i]=L; }));
+  rows.forEach((r,ri)=>{ const sk = styles && (styles[ri] === 'title' || styles[ri] === 'sub'); if(sk) return;   /* م296: العنوان مايوسّعش العمود الأول */
+    r.forEach((v,i)=>{ const L=String(v==null?'':v).length; if(!widths[i]||L>widths[i]) widths[i]=L; }); });
   const cols = widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${Math.min(Math.max((w||4)+4,10),60)}" customWidth="1"/>`).join('');
   const colRef = n => { let s=''; n++; while(n>0){ const m=(n-1)%26; s=String.fromCharCode(65+m)+s; n=Math.floor((n-1)/26); } return s; };
-  const body = rows.map((r,ri)=>'<row r="'+(ri+1)+'">'+r.map((v,ci)=>{
-    if(v===null||v===undefined||v==='') return '';
-    const ref = colRef(ci)+(ri+1);
-    return isNum(v)
-      ? `<c r="${ref}" t="n"><v>${v}</v></c>`
-      : `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${_xmlEsc(v)}</t></is></c>`;
-  }).join('')+'</row>').join('');
+  const ncol = rows.reduce((m, r)=>Math.max(m, r.length), 1);
+  const body = rows.map((r,ri)=>{
+    /* م296: سطر ليه ستايل ⇐ اللون بيكمّل على عرض الجدول كله (حتى الخانات الفاضية) */
+    const st = styles && styles[ri] ? (XLSX_ST296[styles[ri]] || 0) : 0, sa = st ? ` s="${st}"` : '';
+    const cells = [];
+    for(let ci = 0; ci < (st && st !== 8 && st !== 9 ? ncol : r.length); ci++){
+      const v = r[ci], ref = colRef(ci)+(ri+1);
+      if(v===null||v===undefined||v===''){ if(st) cells.push(`<c r="${ref}"${sa}/>`); continue; }
+      cells.push(isNum(v)
+        ? `<c r="${ref}"${sa} t="n"><v>${v}</v></c>`
+        : `<c r="${ref}"${sa} t="inlineStr"><is><t xml:space="preserve">${_xmlEsc(v)}</t></is></c>`);
+    }
+    return '<row r="'+(ri+1)+'">'+cells.join('')+'</row>';
+  }).join('');
   const sheetXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView rightToLeft="1" workbookViewId="0"/></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData></worksheet>`;
   const files = [
     ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`],
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`],
     ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
     ['xl/workbook.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="التقرير" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/worksheets/sheet1.xml', sheetXml],
+    ['xl/styles.xml', XLSX_STYLES296],
   ];
   /* ZIP بطريقة «تخزين» (بدون ضغط): هيدرات محلية + دليل مركزي + خاتمة */
   const parts = [], central = [];
@@ -14328,6 +14388,258 @@ function parseCSVRows(csv){
   rows[rows.length-1].push(field);
   if(rows.length && rows[rows.length-1].length===1 && rows[rows.length-1][0]==='') rows.pop();
   return rows;
+}
+/* ============ م296 (طلب سيف): Excel لكل تقارير الموردين والمخزون — بنفس الفترة والفلاتر اللي على الشاشة ============
+   downloadXLSXRows: صفوف جاهزة (الأرقام أرقام حقيقية) + ستايل لكل سطر (XLSX_ST296). فشل الإكسل ⇐ CSV زي م176. */
+function _xlName296(n){ return String(n || 'تقرير').replace(/[\\/:*?"<>|]/g, '-'); }
+function downloadXLSXRows(baseName, rows, styles){
+  const name = _xlName296(baseName);
+  try{
+    const bytes = buildXLSX(rows, styles);
+    const blob = new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = name + '.xlsx';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    return true;
+  }catch(e){
+    console.error('م296: توليد xlsx فشل — CSV', e);
+    try{
+      const csv = '﻿' + rows.map(r=>r.map(v=>'"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = name + '.csv';
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    }catch(e2){}
+    return false;
+  }
+}
+const _r2_296 = x=>Math.round((Number(x) || 0) * 100) / 100;
+let _xlOk296 = true;
+function _xlToast296(){ toast(_xlOk296 === false ? 'الإكسل ماتعملش على الجهاز ده — نزل ملف CSV بنفس البيانات' : 'تم تصدير ملف Excel', _xlOk296 === false); }
+/* م296: التاريخ بالسنة + الساعة (fmtDateTime من غير سنة — تصدير سنتين يبقى ملخبط) */
+function _dt296(d){ return fmtDate(d) + ' ' + supTime281(d); }
+/* علامات بتبان على الشاشة ولازم تبان في الملف: حركة اتلغت · توفيق سجل في التسوية */
+function moveFlags296(m){
+  const f = [];
+  if(m.voided) f.push('🚫 اتلغت');
+  if(m.type === 'adjustment' && typeof m.qtyBefore === 'number' && typeof m.qtyAfter === 'number'){
+    const ud = Math.round((m.qtyAfter - m.qtyBefore) * 100) / 100, dl = moveDelta(m);
+    if(Math.abs(dl - ud) > 0.001) f.push('توفيق سجل: ' + (dl > 0 ? '+' : '') + dl);
+  }
+  return f.join(' · ');
+}
+const _txt296 = h=>String(h == null ? '' : h).replace(/<[^>]*>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
+/* ---- كشف حساب المورد: كل حركة بنوعها ولونها، وبنود الفاتورة تحتها ---- */
+const SUP_KIND296 = { inv:'inv', pay:'pay', ret:'ret' };
+const SUP_ICO296 = { inv:'🧾', pay:'💵', ret:'↩️', open:'⏮', refund:'💰', adj:'⚖️' };
+function supStmtXRows296(supplierId){
+  const sup = DB.suppliers.find(x=>x.id === supplierId) || {};
+  const { prev, rows } = supStmtRepRows(supplierId), r = supRepRange();
+  const shown = rows.filter(supStmtTypeOk281);
+  const out = [], st = [];
+  const add = (row, style)=>{ out.push(row); st.push(style || null); };
+  add([(DB.settings.centerName || '') + ' — كشف حساب المورد'], 'title');
+  add(['المورد: ' + (sup.name || '—'), '', 'الفترة: ' + supRepPeriodLabel(), '', '', '', 'الرصيد الحالي الكلي:', _r2_296(supplierBalance(supplierId).balance)], 'sub');
+  if(supStmtType281 !== 'all') add(['الحركات: ' + ((SUP_STMT_TYPES281.find(x=>x[0] === supStmtType281) || ['', ''])[1]) + ' بس'], 'sub');
+  add(['🧾 فاتورة شراء (أزرق) وتحتها ↳ بنودها · 💵 سداد (أخضر) · ↩️ مرتجع (برتقالي) · ⚖️ تسوية/خصم (بنفسجي) · الرصيد بالسالب = دائن (لينا عند المورد)'], 'sub');
+  add([]);
+  add(['التاريخ', 'نوع الحركة', 'المستند / البيان', 'الكمية', 'سعر الوحدة', 'إجمالي البند', 'مدين (علينا)', 'دائن (دفعنا / رجّعنا)', 'الرصيد'], 'head');
+  if(r) add(['', '⏮ رصيد ما قبل الفترة', '', '', '', '', '', '', _r2_296(prev)], 'sub');
+  const tot = { inv:0, pay:0, ret:0, oDeb:0, oCred:0 };
+  shown.forEach(x=>{
+    const k = x.kind || '', pu = x.purchaseId ? DB.purchases.find(q=>q.id === x.purchaseId) : null;
+    const deb = x.amount > 0 ? _r2_296(x.amount) : '', cred = x.amount < 0 ? _r2_296(-x.amount) : '';
+    if(k === 'inv') tot.inv += x.amount; else if(k === 'pay') tot.pay -= x.amount; else if(k === 'ret') tot.ret -= x.amount;
+    else if(x.amount > 0) tot.oDeb += x.amount; else tot.oCred -= x.amount;
+    const desc = String(x.desc || '') + (pu ? ' · ' + (pu.items || []).length + ' صنف' : '');
+    add([fmtDate(x.date), ((SUP_ICO296[k] || '') + ' ' + x.type).trim(), desc, '', '', '', deb, cred, _r2_296(x.running)], SUP_KIND296[k] || 'adj');
+    if(pu) (pu.items || []).forEach(it=>{
+      const q = Number(it.qty) || 0, u = Number(it.unitCost) || 0;
+      add(['', '↳ بند', String(it.name || '—') + (it.warehouseId ? ' — ' + whName(it.warehouseId) : ''), q, _r2_296(u), _r2_296(q * u), '', '', ''], 'item');
+    });
+  });
+  if(!shown.length) add(['', 'مفيش حركات في الفترة دي']);
+  const closing = rows.length ? rows[rows.length - 1].running : prev;
+  add([]);
+  const tf = supStmtType281, show = k=>tf === 'all' || tf === k;   /* م296: فلتر نوع ⇐ إجمالي اللي ظاهر بس (مش «فواتير 0» وإنت فلترت السداد) */
+  if(show('inv')) add(['', '🧾 إجمالي الفواتير', '', '', '', '', _r2_296(tot.inv), '', ''], 'tot');
+  if(show('pay')) add(['', '💵 إجمالي السداد', '', '', '', '', '', _r2_296(tot.pay), ''], 'tot');
+  if(show('ret')) add(['', '↩️ إجمالي المرتجعات', '', '', '', '', '', _r2_296(tot.ret), ''], 'tot');
+  if(show('other') && (tot.oDeb || tot.oCred)) add(['', '⚖️ تسويات وخصومات تانية', '', '', '', '', tot.oDeb ? _r2_296(tot.oDeb) : '', tot.oCred ? _r2_296(tot.oCred) : '', ''], 'tot');
+  add(['', 'رصيد آخر الفترة' + (closing < -0.005 ? ' (دائن — لينا عند المورد)' : ''), '', '', '', '', '', '', _r2_296(closing)], 'tot');
+  return { rows:out, styles:st };
+}
+function exportSupStatementXLSX(supplierId){
+  const sup = DB.suppliers.find(x=>x.id === supplierId); if(!sup) return;
+  const x = supStmtXRows296(supplierId);
+  _xlOk296 = downloadXLSXRows('كشف حساب ' + sup.name + ' — ' + supRepPeriodLabel(), x.rows, x.styles);
+  logAction('⬇ Excel كشف حساب المورد «' + sup.name + '» (' + supRepPeriodLabel() + ')').catch(()=>{});
+  _xlToast296();
+}
+/* ---- فواتير مورد (أو كل الموردين): الفاتورة سطر ملوّن وبنودها تحتها ---- */
+const SUPINV_ST296 = { pending:'بانتظار المراجعة', l2:'معتمدة', closed:'مغلقة مالياً' };
+function supInvXRows296(list, title, sub, withSup){
+  const out = [], st = [];
+  const add = (row, style)=>{ out.push(row); st.push(style || null); };
+  add([(DB.settings.centerName || '') + ' — ' + title], 'title');
+  add([sub], 'sub');
+  add(['🧾 الفاتورة (أزرق) وتحتها ↳ بنودها'], 'sub');
+  add([]);
+  add(['رقم الفاتورة', 'التاريخ'].concat(withSup ? ['المورد'] : []).concat(['الصنف', 'الكمية', 'سعر الوحدة', 'الإجمالي', 'المخزن', 'المدفوع', 'المتبقي', 'الدفع', 'الحالة', 'أدخلها']), 'head');
+  let sum = 0;
+  list.forEach(pu=>{
+    const supN = withSup ? [((DB.suppliers.find(x=>x.id === pu.supplierId) || {}).name || '—')] : [];
+    const paid = (pu.payments || []).reduce((t, x)=>t + (Number(x.amount) || 0), 0);
+    sum += Number(pu.total) || 0;
+    add(['#' + pu.purchaseNo, fmtDate(pu.date)].concat(supN).concat(['🧾 فاتورة — ' + (pu.items || []).length + ' صنف', '', '', _r2_296(pu.total), '', _r2_296(paid), _r2_296(Math.max((Number(pu.total) || 0) - paid, 0)), pu.paymentMethod || '—', SUPINV_ST296[supInvStatusKey(pu)] || '', purCreator(pu)]), 'inv');
+    (pu.items || []).forEach(it=>{
+      const pt = it.partId ? DB.inventory.find(x=>x.id === it.partId) : null, q = Number(it.qty) || 0, u = Number(it.unitCost) || 0;
+      const wid = it.warehouseId || (pt ? partWhId(pt) : null);
+      add(['', ''].concat(withSup ? [''] : []).concat(['↳ ' + (it.name || (pt && pt.name) || '—') + (pt && pt.sku ? ' (' + pt.sku + ')' : ''), q, _r2_296(u), _r2_296(q * u), wid ? whName(wid) : '—', '', '', '', '', '']), 'item');
+    });
+  });
+  add([]);
+  add(['الإجمالي', list.length + ' فاتورة'].concat(withSup ? [''] : []).concat(['', '', '', _r2_296(sum)]), 'tot');
+  return { rows:out, styles:st };
+}
+function exportSupInvoicesXLSX(supplierId){
+  const sup = DB.suppliers.find(x=>x.id === supplierId); if(!sup) return;
+  const list = [...supInvRepRows(supplierId)].reverse();
+  const x = supInvXRows296(list, 'تقرير فواتير المورد', 'المورد: ' + sup.name + ' · الفترة: ' + supRepPeriodLabel() + ' · ' + list.length + ' فاتورة', false);
+  _xlOk296 = downloadXLSXRows('فواتير ' + sup.name + ' — ' + supRepPeriodLabel(), x.rows, x.styles);
+  _xlToast296();
+}
+function exportSupInvGXLSX(){
+  const list = [...supInvGRepRows()].reverse(), f = supInvRepF;
+  const supTxt = f.supplierId ? ((DB.suppliers.find(x=>x.id === f.supplierId) || {}).name || '—') : 'كل الموردين';
+  const per = (SUPINV_PRESETS.find(x=>x[0] === f.preset) || ['', ''])[1] + (f.preset === 'custom' ? ' (' + (f.from || '…') + ' → ' + (f.to || '…') + ')' : '');
+  const x = supInvXRows296(list, 'تقرير فواتير الموردين', 'الفترة: ' + per + ' · المورد: ' + supTxt + (f.warehouseId ? ' · المخزن: ' + whName(f.warehouseId) : '') + (f.search ? ' · بحث: ' + f.search : '') + ' · ' + list.length + ' فاتورة', true);
+  _xlOk296 = downloadXLSXRows('فواتير الموردين — ' + per, x.rows, x.styles);
+  _xlToast296();
+}
+function exportSupReturnsXLSX(supplierId){
+  const sup = DB.suppliers.find(x=>x.id === supplierId); if(!sup) return;
+  const list = [...supRetRepRows(supplierId)].reverse();
+  const rows = [[(DB.settings.centerName || '') + ' — تقرير مرتجعات المورد'], ['المورد: ' + sup.name + ' · الفترة: ' + supRepPeriodLabel() + ' · ' + list.length + ' مرتجع'], [],
+    ['التاريخ', 'الفاتورة الأصلية', 'الصنف', 'الكود', 'الكمية', 'سعر المرتجع', 'الإجمالي', 'المخزن', 'اتخصم إزاي', 'بواسطة', 'ملاحظة']];
+  const st = ['title', 'sub', null, 'head'];
+  let sum = 0;
+  list.forEach(r=>{
+    sum += Number(r.total) || 0;
+    const how = (r.creditAmount > 0 && r.payableReduction > 0) ? 'خصم مديونية + رصيد دائن' : (r.creditAmount > 0 ? 'رصيد دائن' : 'خصم مديونية');
+    rows.push([fmtDate(r.date), r.purchaseNo ? '#' + r.purchaseNo : '—', r.name || '—', (r.partId && (DB.inventory.find(x=>x.id === r.partId) || {}).sku) || '—', Number(r.qty) || 0, _r2_296(r.unitCost), _r2_296(r.total), r.warehouseName || '—', how, r.by || '—', r.note || '']);
+    st.push('ret');
+  });
+  rows.push([], ['الإجمالي', list.length + ' مرتجع', '', '', '', '', _r2_296(sum)]); st.push(null, 'tot');
+  _xlOk296 = downloadXLSXRows('مرتجعات ' + sup.name + ' — ' + supRepPeriodLabel(), rows, st);
+  _xlToast296();
+}
+function exportSupGlobalXLSX(){
+  const rows0 = [...supGlobalRepRows()].reverse(), t = supGRepTotals(rows0), f = supGRepFilter;
+  const supTxt = f.supplierId ? ((DB.suppliers.find(x=>x.id === f.supplierId) || {}).name || '—') : 'كل الموردين';
+  const rows = [[(DB.settings.centerName || '') + ' — تقرير الموردين (توريدات ومرتجعات)'],
+    ['الفترة: ' + supGRepPeriodLabel() + ' · المورد: ' + supTxt + ' · المخزن: ' + (f.warehouseId ? whName(f.warehouseId) : 'كل المخازن') + (f.search ? ' · بحث: ' + f.search : '')],
+    ['🟦 توريد · 🟧 مرتجع لمورد'], [],
+    ['التاريخ', 'الصنف', 'الكود', 'الكمية', 'الكمية الفعلية دلوقتي', 'سعر الوحدة', 'الإجمالي', 'النوع', 'المورد', 'المخزن', 'المستند', 'الدفع']];
+  const st = ['title', 'sub', 'sub', null, 'head'];
+  rows0.forEach(x=>{
+    const lq = supLiveQty(x.partId);
+    rows.push([fmtDate(x.date), x.name, x.sku, Number(x.qty) || 0, lq == null ? '—' : lq, _r2_296(x.unit), _r2_296(x.total), x.kind === 'in' ? 'توريد' : 'مرتجع لمورد', x.supName, x.wh, x.docNo, x.pay]);
+    st.push(x.kind === 'in' ? 'inv' : 'ret');
+  });
+  rows.push([], ['🟦 إجمالي التوريدات', '', '', '', '', '', _r2_296(t.tIn)], ['🟧 إجمالي المرتجعات', '', '', '', '', '', _r2_296(t.tRet)], ['صافي المشتريات', '', '', '', '', '', _r2_296(t.net)]);
+  st.push(null, 'tot', 'tot', 'tot');
+  _xlOk296 = downloadXLSXRows('تقرير الموردين — ' + supGRepPeriodLabel(), rows, st);
+  _xlToast296();
+}
+/* ---- المخزون ---- */
+const MOVE_LBL296 = { in:'توريد / شراء', out:'صرف', customer_return:'مرتجع عميل', return:'مرتجع لمورد', adjustment:'تسوية', internal_use:'استهلاك داخلي', scrap:'هالك / تالف', ext_part:'قطعة خارجية', ext_work:'أعمال خارجية', paint_out:'خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر' };
+const MOVE_ST296 = { in:'pay', customer_return:'pay', transfer_in:'pay', return:'ret', scrap:'ret', adjustment:'adj' };
+const MOVE_LEGEND296 = '🟩 وارد (توريد · مرتجع عميل · تحويل وارد) · 🟧 مرتجع لمورد / هالك · 🟪 تسوية · من غير لون = صرف وباقي الخارج';
+function moveQty296(m){
+  if(m.type === 'adjustment' && typeof m.qtyBefore === 'number' && typeof m.qtyAfter === 'number') return _r2_296(m.qtyAfter - m.qtyBefore);
+  const d = moveDelta(m);
+  return d || Number(m.qty) || 0;
+}
+function exportStockMovesXLSX(){
+  const all = [...DB.stockMoves].filter(moveMatchesFilters).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const invById = new Map(DB.inventory.map(x=>[x.id, x]));
+  const rows = [[(DB.settings.centerName || '') + ' — سجل حركة المخزن'], ['بنفس البحث والفلاتر اللي على الشاشة · ' + all.length + ' حركة' + (mvFilters.q ? ' · بحث: ' + mvFilters.q : '')], [MOVE_LEGEND296], [],
+    ['التاريخ', 'الصنف', 'الكود', 'نوع الحركة', 'الكمية (+ وارد / − خارج)', 'الكمية الفعلية دلوقتي', 'سعر الشراء', 'سعر البيع', 'المستند', 'تفاصيل', 'ملاحظة']];
+  const st = ['title', 'sub', 'sub', null, 'head'];
+  const supById = new Map(DB.suppliers.map(x=>[x.id, x]));
+  all.forEach(m=>{
+    const pp = invById.get(m.partId), ref = moveReference(m), sp = m.supplierId ? supById.get(m.supplierId) : null;
+    /* التفاصيل من غير moveActor (بيدوّر في سجل العمليات كله لكل حركة ⇐ تصدير آلاف الحركات كان هيعلّق) */
+    const sub = [sp ? 'مورد: ' + sp.name : '', m.actor ? 'الموظف: ' + m.actor : '', moveFlags296(m)].filter(Boolean).join(' · ');
+    rows.push([_dt296(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '', MOVE_LBL296[m.type] || m.type, moveQty296(m), pp ? pp.qty : '—',
+      m.unitCost != null ? _r2_296(m.unitCost) : '', m.unitPrice != null ? _r2_296(m.unitPrice) : '', _txt296(ref.text), sub, String(m.note || '')]);
+    st.push(MOVE_ST296[m.type] || null);
+  });
+  _xlOk296 = downloadXLSXRows('حركة المخزن — ' + fmtDate(new Date().toISOString()).replace(/\//g, '-'), rows, st);
+  _xlToast296();
+}
+function exportItemLedgerXLSX(partId){
+  const pp = DB.inventory.find(x=>x.id === partId); if(!pp) return;
+  const list = itemLedgerData296(partId), f = icFilters;
+  const flt = [f.dateFrom ? 'من ' + f.dateFrom : '', f.dateTo ? 'إلى ' + f.dateTo : '', f.type ? 'النوع: ' + (MOVE_LBL296[f.type] || f.type) : '', f.supplierId ? 'المورد: ' + ((DB.suppliers.find(x=>x.id === f.supplierId) || {}).name || '—') : '', f.jobNo ? 'أمر #' + f.jobNo : ''].filter(Boolean).join(' · ');
+  const rows = [[(DB.settings.centerName || '') + ' — كارت الصنف: ' + pp.name], ['الكود: ' + (pp.sku || '—') + ' · المخزن: ' + whName(partWhId(pp)) + ' · الرصيد الحالي: ' + pp.qty + ' ' + (pp.unit || '') + (flt ? ' · ' + flt : '')], [MOVE_LEGEND296], [],
+    ['التاريخ', 'نوع الحركة', 'التفاصيل', 'الكمية (+ وارد / − خارج)', 'سعر الشراء', 'سعر البيع', 'الرصيد بعدها']];
+  const st = ['title', 'sub', 'sub', null, 'head'];
+  list.forEach(m=>{
+    rows.push([_dt296(m.date), MOVE_LBL296[m.type] || m.type, [itemMoveDetails296(m).details.join(' · '), moveFlags296(m)].filter(Boolean).join(' · '), moveQty296(m),
+      m.unitCost != null ? _r2_296(m.unitCost) : '', m.unitPrice != null ? _r2_296(m.unitPrice) : '', m.balanceAfter]);
+    st.push(MOVE_ST296[m.type] || null);
+  });
+  _xlOk296 = downloadXLSXRows('كارت صنف — ' + pp.name, rows, st);
+  _xlToast296();
+}
+function exportInventoryXLSX(){
+  const list = visibleInventory();
+  const scope = invWhFilter ? whName(invWhFilter) : 'جميع المخازن';
+  const avl = { available:'المتاح بس', low:'تحت الحد الأدنى', zero:'المتصفر بس' }[invAvailFilter] || 'كل الأصناف';
+  const rows = [[(DB.settings.centerName || '') + ' — أصناف المخزون'], ['المخزن: ' + scope + ' · ' + avl + (invShowArchived ? ' · ومعاهم المؤرشف' : '') + (invSearchTerm ? ' · بحث: ' + invSearchTerm : '') + ' · ' + list.length + ' صنف · ' + _dt296(new Date().toISOString())],
+    ['🟧 تحت الحد الأدنى · 🟪 مؤرشف'], [],
+    ['الصنف', 'الفئة', 'الكود', 'الماركة', 'OEM', 'المخزن', 'الكمية', 'الوحدة', 'الحد الأدنى', 'سعر الشراء', 'سعر البيع', 'قيمة المخزون (بسعر الشراء)']];
+  const st = ['title', 'sub', 'sub', null, 'head'];
+  let val = 0;
+  list.forEach(pp=>{
+    const v = _r2_296((Number(pp.qty) || 0) * (Number(pp.costPrice) || 0));
+    if(!pp.archived) val += v;
+    rows.push([pp.name || '—', pp.category || '', pp.sku || '', pp.brand || '', pp.oemNo || '', whName(partWhId(pp)), Number(pp.qty) || 0, pp.unit || '', Number(pp.minQty) || 0, _r2_296(pp.costPrice), _r2_296(pp.sellPrice), v]);
+    st.push(pp.archived ? 'adj' : ((Number(pp.qty) || 0) <= (Number(pp.minQty) || 0) ? 'ret' : null));
+  });
+  rows.push([], ['الإجمالي', list.length + ' صنف', '', '', '', '', '', '', '', '', '', _r2_296(val)]); st.push(null, 'tot');
+  _xlOk296 = downloadXLSXRows('أصناف المخزون — ' + scope, rows, st);
+  _xlToast296();
+}
+function exportScrapXLSX(){
+  const list = [...scrapMovesFiltered()].reverse(), f = scrapRepFilters;
+  const rows = [[(DB.settings.centerName || '') + ' — تقرير الهالك والتالف'], ['الفترة: ' + (f.from || 'البداية') + ' ← ' + (f.to || 'اليوم') + (f.wh ? ' · المخزن: ' + whName(f.wh) : '') + (f.user ? ' · المستخدم: ' + f.user : '') + (f.q ? ' · بحث: ' + f.q : '')], [],
+    ['التاريخ', 'الصنف', 'الكود', 'الكمية', 'المخزن', 'المستخدم', 'السبب', 'القيمة']];
+  const st = ['title', 'sub', null, 'head'];
+  let qty = 0, cost = 0;
+  list.forEach(m=>{
+    const pp = m.partId ? DB.inventory.find(x=>x.id === m.partId) : null, v = _r2_296((m.qty || 0) * (m.unitCost || 0));
+    qty += Number(m.qty) || 0; cost += v;
+    rows.push([fmtDate(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '—', Number(m.qty) || 0, whName(scrapMoveWh(m)), m.actor || '—', m.reason || m.scrapKind || '—', v]); st.push('ret');
+  });
+  rows.push([], ['الإجمالي', list.length + ' حالة', '', qty, '', '', '', _r2_296(cost)]); st.push(null, 'tot');
+  _xlOk296 = downloadXLSXRows('تقرير الهالك', rows, st);
+  _xlToast296();
+}
+function exportTransfersXLSX(){
+  const list = [...trRepRows()].reverse();
+  const rows = [[(DB.settings.centerName || '') + ' — تقرير التحويلات بين المخازن'], ['الفترة: ' + trRepPeriodLabel() + ' · ' + list.length + ' تحويل' + (trRepFilter.q ? ' · بحث: ' + trRepFilter.q : '')], [],
+    ['التاريخ والوقت', 'الصنف', 'الكود', 'الكمية', 'من مخزن', 'إلى مخزن', 'عمل التحويل', 'ملاحظة']];
+  const st = ['title', 'sub', null, 'head'];
+  list.forEach(m=>{
+    const pp = m.partId ? DB.inventory.find(x=>x.id === m.partId) : null;
+    rows.push([_dt296(m.date), pp ? pp.name : '—', (pp && pp.sku) || '', Number(m.qty) || 0, whName(m.fromWhId), whName(m.toWhId), moveActor(m), (m.note || '').replace(/تحويل مخزني:.*?—\s*/, '')]);
+    st.push(null);
+  });
+  _xlOk296 = downloadXLSXRows('تقرير التحويلات — ' + trRepPeriodLabel(), rows, st);
+  _xlToast296();
 }
 function downloadXLSXFromCSV(baseName, csv){
   try{
@@ -15816,7 +16128,7 @@ function itemCardHTML(partId){
   </div>
   <input class="f" placeholder="رقم أمر شغل معين" style="margin-bottom:14px" oninput="icFilters.jobNo=this.value; refreshItemLedger('${partId}')">
 
-  <label class="f-label">سجل الحركة الكامل (${itemMoves(partId).length} حركة)</label>
+  <div class="flex-between" style="gap:8px"><label class="f-label">سجل الحركة الكامل (${itemMoves(partId).length} حركة)</label><button class="btn btn-sm" onclick="exportItemLedgerXLSX('${partId}')" title="بنفس فلاتر السجل">⬇ Excel</button></div>
   <div id="itemLedgerBody" style="margin-top:8px">${itemLedgerRowsHTML(partId)}</div>
   `;
 }
@@ -15838,7 +16150,34 @@ function moveDelta(m){
   }
   return (MOVE_SIGN[m.type]||0) * (m.qty||0);
 }
-function itemLedgerRowsHTML(partId){
+/* م296: تفاصيل حركة في كارت الصنف (مورد · فاتورة · أمر · عربية · عميل · فني · ملاحظة) */
+function itemMoveDetails296(m){
+  const job = m.jobId ? DB.jobs.find(j=>j.id===m.jobId) : null;
+  const car = job ? DB.cars.find(c=>c.id===job.carId) : null;
+  const cust = job ? DB.customers.find(c=>c.id===job.customerId) : (m.customerId?DB.customers.find(c=>c.id===m.customerId):null);
+  const supplier = m.supplierId ? DB.suppliers.find(s=>s.id===m.supplierId) : null;
+  const purchase = m.purchaseId ? DB.purchases.find(pu=>pu.id===m.purchaseId) : null;
+  let details = [];
+  if(m.type==='in'){
+    if(supplier) details.push('مورد: '+supplier.name);
+    if(purchase) details.push('فاتورة #'+purchase.purchaseNo);
+  } else if(m.type==='out'){
+    if(job) details.push('أمر شغل #'+job.jobNo);
+    if(car) details.push(car.plate+' — '+carLabel(car));
+    if(cust) details.push(cust.name);
+    if(job && (job.technicianId||job.technician)) details.push('الفني: '+(job.technicianId?techLabelOf(job.technicianId):job.technician));
+  } else if(m.type==='customer_return'){
+    if(job) details.push('أمر شغل #'+job.jobNo);
+    if(cust) details.push(cust.name);
+  } else if(m.type==='return'){
+    if(supplier) details.push('مورد: '+supplier.name);
+  }
+  if(m.note) details.push(m.note);
+  moveTrackParts(m).forEach(x=>details.push(x));
+  return { job, details };
+}
+/* م296: حركات كارت الصنف بالفلاتر + الرصيد بعد كل حركة — نفس اللي على الشاشة ونفس اللي في الإكسل */
+function itemLedgerData296(partId){
   const all = itemMoves(partId);
   // الرصيد الجاري بيتحسب على كل الحركات بالترتيب — مش على المفلترة بس
   let running = 0;
@@ -15860,8 +16199,11 @@ function itemLedgerRowsHTML(partId){
       return job && job.jobNo.includes(f.jobNo.trim());
     });
   }
-  if(moves.length===0) return `<div class="empty">لا توجد حركات مطابقة</div>`;
-  const withBalance = moves.map(m=>({...m, balanceAfter: balanceById.get(m.id)}));
+  return moves.map(m=>({...m, balanceAfter: balanceById.get(m.id)}));
+}
+function itemLedgerRowsHTML(partId){
+  const withBalance = itemLedgerData296(partId);
+  if(withBalance.length===0) return `<div class="empty">لا توجد حركات مطابقة</div>`;
   const typeTagMap = {
     in: '<span class="tag tag-ready">شراء</span>', out: '<span class="tag tag-cancel">صرف</span>',
     customer_return: '<span class="tag tag-inspect">مرتجع عميل</span>', return: '<span class="tag tag-partial">مرتجع مورد</span>',
@@ -15871,28 +16213,7 @@ function itemLedgerRowsHTML(partId){
   };
   return `<table><thead><tr><th>التاريخ</th><th>النوع</th><th>التفاصيل</th><th>الكمية</th><th>السعر</th><th>الرصيد بعدها</th></tr></thead>
   <tbody>${[...withBalance].reverse().map(m=>{
-    const job = m.jobId ? DB.jobs.find(j=>j.id===m.jobId) : null;
-    const car = job ? DB.cars.find(c=>c.id===job.carId) : null;
-    const cust = job ? DB.customers.find(c=>c.id===job.customerId) : (m.customerId?DB.customers.find(c=>c.id===m.customerId):null);
-    const supplier = m.supplierId ? DB.suppliers.find(s=>s.id===m.supplierId) : null;
-    const purchase = m.purchaseId ? DB.purchases.find(pu=>pu.id===m.purchaseId) : null;
-    let details = [];
-    if(m.type==='in'){
-      if(supplier) details.push('مورد: '+supplier.name);
-      if(purchase) details.push('فاتورة #'+purchase.purchaseNo);
-    } else if(m.type==='out'){
-      if(job) details.push('أمر شغل #'+job.jobNo);
-      if(car) details.push(car.plate+' — '+carLabel(car));
-      if(cust) details.push(cust.name);
-      if(job && (job.technicianId||job.technician)) details.push('الفني: '+(job.technicianId?techLabelOf(job.technicianId):job.technician));
-    } else if(m.type==='customer_return'){
-      if(job) details.push('أمر شغل #'+job.jobNo);
-      if(cust) details.push(cust.name);
-    } else if(m.type==='return'){
-      if(supplier) details.push('مورد: '+supplier.name);
-    }
-    if(m.note) details.push(m.note);
-    moveTrackParts(m).forEach(x=>details.push(x));
+    const { job, details } = itemMoveDetails296(m);
     const price = m.unitCost!=null ? 'شراء: '+money(m.unitCost) : (m.unitPrice!=null ? 'بيع: '+money(m.unitPrice) : '—');
     const clickable = job ? `onclick="openWorkOrderReport('${job.id}')" style="cursor:pointer"` : '';
     return `<tr ${clickable}${m.voided ? ' class="mv-voided"' : ''}><td>${fmtDateTime(m.date)}</td><td>${typeTagMap[m.type]||m.type}${mvVoidTagHTML(m)}</td>
@@ -16512,7 +16833,7 @@ function iuSearchParts(term){
   box.innerHTML = list.length ? list.map(p=>`
     <div class="card" style="padding:8px 10px;margin-bottom:6px;cursor:pointer" onclick="iuPickPart('${p.id}')">
       <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>
-      <div class="muted" style="font-size:11.5px">متاح: ${p.qty} ${p.unit||''} · 📦 ${whName(partWhId(p))} · التكلفة: ${money(p.costPrice||0)}</div>
+      <div class="muted" style="font-size:11.5px">متاح: ${p.qty} ${p.unit||''} · 📦 ${whName(partWhId(p))} · التكلفة: ${money(p.costPrice||0)}</div>${partWhy295(p, t, 1)}
     </div>`).join('') : `<div class="muted" style="font-size:12.5px">مفيش صنف مطابق</div>`;
 }
 function iuPickPart(partId){
@@ -16619,7 +16940,7 @@ function scSearchParts(term){
     return `
     <div class="card" style="padding:8px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">
       <div style="cursor:pointer;flex:1" onclick="scPickPart('${p.id}')">
-        <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>
+        <div style="font-weight:700;font-size:12.5px">${p.sku?`<span class="muted" style="font-size:11px">${p.sku}</span> · `:''}${p.name}</div>${partWhy295(p, t, 1)}
         <div class="muted" style="font-size:11.5px">متاح: ${p.qty} ${p.unit||''} · 📦 ${whName(partWhId(p))} · آخر شراء: ${lp.price!=null?money(lp.price):'—'}</div>
       </div>
       <button class="btn btn-sm" onclick="scToggleDetails('${p.id}')">تفاصيل</button>
@@ -16785,7 +17106,7 @@ function scrapReportHTML(){
       </select></div>
     <div class="form-row"><label class="f-label">الصنف / السبب</label><input class="f" placeholder="اسم · كود · سبب" value="${f.q}" oninput="scrapRepFilters.q=this.value;refreshScrapReport()"></div>
   </div>
-  <div style="margin-bottom:10px"><button class="btn btn-sm" onclick="resetScrapRepFilters()">مسح الفلاتر</button></div>
+  <div style="margin-bottom:10px;display:flex;gap:6px"><button class="btn btn-sm" onclick="resetScrapRepFilters()">مسح الفلاتر</button><button class="btn btn-sm" onclick="exportScrapXLSX()">⬇ Excel</button></div>
   <div class="grid g3" id="scrapRepTot" style="margin-bottom:12px">${scrapRepTotHTML()}</div>
   <div style="max-height:360px;overflow-y:auto">
   <table><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>المخزن</th><th>التاريخ</th><th>المستخدم</th><th>السبب</th><th>القيمة</th></tr></thead>
@@ -17430,6 +17751,7 @@ function supRepHeaderHTML(title, sup, printFn){
     <h3 style="margin:0">${title} — ${escNote(sup.name)}</h3>
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <button class="btn btn-sm" onclick="${printFn}('${sup.id}')">🖨 طباعة التقرير</button>
+      <button class="btn btn-sm" onclick="${printFn.replace(/^print/, 'export').replace(/Report$/, 'XLSX')}('${sup.id}')" title="نفس الفترة اللي فوق">⬇ Excel</button>
       <button class="btn btn-sm" onclick="openSupplierDetail('${sup.id}')">↩️ رجوع لتفاصيل المورد</button>
     </div>
   </div>
@@ -17644,10 +17966,10 @@ function supStmtTableHTML(supplierId, forPrint, rr){
       const day = fmtDate(x.date), newDay = day !== lastDay && lastDay !== ''; lastDay = day;
       const pu = x.purchaseId ? DB.purchases.find(p=>p.id===x.purchaseId) : null;
       const open = !!pu && supStmtOpen.has(pu.id);
-      const dayCls = newDay ? (forPrint ? ' style="border-top:2px solid #888"' : ' class="ss-day"') : '';
+      const dayCls = (newDay ? (forPrint ? ' style="border-top:2px solid #888"' : ' class="ss-day"') : '') + (forPrint ? ' class="k-' + (SUP_KIND296[x.kind] || 'adj') + '"' : '');   /* م296: لون نوع الحركة في الطباعة */
       if(forPrint && pu && !open) return supStmtRowHTML(x, dayCls, '', pu, od);
       const head = supStmtRowHTML(x, (pu && !forPrint ? `id="ssr_${pu.id}" style="cursor:pointer" title="دوس تشوف بنود الفاتورة" onclick="supStmtToggle('${pu.id}')"` : '') + dayCls, pu && !forPrint ? `<span id="ssa_${pu.id}" style="font-weight:800">${open ? '▾' : '▸'}</span> ` : '', pu, od);
-      return pu ? head + `<tr id="ssd_${pu.id}" style="${open ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px"><div id="ssc_${pu.id}">${open ? supStmtItemsHTML(pu, forPrint, ctx) : ''}</div></td></tr>` : head;
+      return pu ? head + `<tr id="ssd_${pu.id}"${forPrint ? ' class="k-items"' : ''} style="${open ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px"><div id="ssc_${pu.id}">${open ? supStmtItemsHTML(pu, forPrint, ctx) : ''}</div></td></tr>` : head;
     }).join('')
       : `<tr><td colspan="6" class="empty">مفيش حركات${supStmtType281 !== 'all' ? ' من النوع ده' : ''} في الفترة دي</td></tr>`}
     <tr class="ss-tot"><td colspan="3" data-label="">${supStmtType281 !== 'all' ? 'إجمالي اللي ظاهر' : 'إجمالي الفترة'} · رصيد آخر الفترة</td>
@@ -17705,8 +18027,23 @@ function openSupStatementReport(supplierId, keep){
 function printSupStatementReport(supplierId){
   const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
   const html = `
-  <div style="direction:rtl;text-align:right;font-size:13px">
+  <style>
+    .sstmt *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .sstmt table{width:100%;border-collapse:collapse}
+    .sstmt th{background:#D9D9D9}
+    .sstmt td,.sstmt th{border:1px solid #c8c8c8;padding:5px 7px}
+    .sstmt tr.k-inv>td{background:#DCEBFA;font-weight:700}
+    .sstmt tr.k-pay>td{background:#E2F0D9}
+    .sstmt tr.k-ret>td{background:#FCE4D6}
+    .sstmt tr.k-adj>td{background:#EDE4F7}
+    .sstmt tr.k-items>td{background:#fff!important;border-right:5px solid #9DC3E6;padding:4px 22px 8px!important}
+    .sstmt tr.k-items table td,.sstmt tr.k-items table th{font-size:11px;padding:3px 6px;font-weight:400}
+    .sstmt tr.ss-tot>td{background:#FFF2CC;font-weight:800}
+    .sstmt .lg span{display:inline-block;padding:2px 8px;border-radius:4px;margin:0 3px;border:1px solid #ccc}
+  </style>
+  <div class="sstmt" style="direction:rtl;text-align:right;font-size:13px">
     <h2 style="text-align:center;margin:4px 0">${DB.settings.centerName||''} — تقرير كشف حساب المورد${supStmtInvIds(supplierId).some(id=>supStmtOpen.has(id)) ? ' (تفصيلي)' : ''}</h2>
+    <div class="lg" style="text-align:center;margin-bottom:8px;font-size:11.5px"><span style="background:#DCEBFA">🧾 فاتورة شراء</span><span style="background:#fff;border-right:5px solid #9DC3E6">↳ بنود الفاتورة</span><span style="background:#E2F0D9">💵 سداد</span><span style="background:#FCE4D6">↩️ مرتجع</span><span style="background:#EDE4F7">⚖️ تسوية / خصم</span></div>
     <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · الرصيد الحالي: <b>${money(supplierBalance(supplierId).balance)}</b></div>
     ${supStmtType281 !== 'all' ? `<div style="text-align:center;margin-bottom:6px">الحركات: <b>${(SUP_STMT_TYPES281.find(x=>x[0] === supStmtType281) || ['',''])[1]}</b> بس</div>` : ''}
     ${supStmtTableHTML(supplierId, true)}
@@ -18088,7 +18425,7 @@ function openSupGlobalReport(keep){
   openModal(`
   <div class="flex-between" style="gap:10px;flex-wrap:wrap;margin-bottom:8px">
     <h3 style="margin:0">📊 تقارير الموردين — التوريدات والمرتجعات</h3>
-    <button class="btn btn-sm" onclick="printSupGlobalReport()">🖨 طباعة التقرير</button>
+    <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="printSupGlobalReport()">🖨 طباعة التقرير</button><button class="btn btn-sm" onclick="exportSupGlobalXLSX()" title="نفس الفترة والفلاتر">⬇ Excel</button></div>
   </div>
   <div class="card" style="padding:8px 10px;margin-bottom:10px">
     <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -18300,7 +18637,7 @@ function openSupInvReport(keep){
   openModal(`
   <div class="flex-between" style="gap:10px;flex-wrap:wrap;margin-bottom:8px">
     <h3 style="margin:0">🧾 تقرير فواتير الموردين — كل الموردين في شاشة واحدة</h3>
-    <button class="btn btn-sm" onclick="supInvToggleItems()">${supInvShowItems ? '🔼 إخفاء الأصناف' : '🔽 إظهار الأصناف'}</button>
+    <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="supInvToggleItems()">${supInvShowItems ? '🔼 إخفاء الأصناف' : '🔽 إظهار الأصناف'}</button><button class="btn btn-sm" onclick="exportSupInvGXLSX()" title="نفس الفترة والفلاتر — كل فاتورة وبنودها تحتها">⬇ Excel</button></div>
   </div>
   <div class="card" style="padding:8px 10px;margin-bottom:10px">
     <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -20222,7 +20559,7 @@ function ssMake(sel){
     let g = null;
     list.innerHTML = hits.length ? hits.map((x, i)=>{
       const head = x.g !== g ? ((g = x.g) ? `<div class="ss-g">${escNote(x.g)}</div>` : '') : '';
-      return head + `<div class="ss-it${i === hi ? ' on' : ''}" data-i="${i}">${escNote(x.t)}</div>`;
+      return head + `<div class="ss-it${i === hi ? ' on' : ''}" data-i="${i}">${hl286(x.t, q)}</div>`;   /* م295 */
     }).join('') : `<div class="ss-empty">${escNote(sel.getAttribute('data-ss-empty') || 'مفيش نوع بالاسم ده')}</div>`;
     list.style.display = 'block';
   };
@@ -22391,10 +22728,11 @@ function printStampHTML(){
 function printHTML(html){
   let area = document.getElementById('printArea');
   if(!area){ area = document.createElement('div'); area.id='printArea'; document.body.appendChild(area); }
-  area.innerHTML = html + printStampHTML();   /* م159 */
+  area.innerHTML = stripHl295(html) + printStampHTML();   /* م159 · م295: من غير هايلايت */
   setTimeout(()=>{ try{ window.print(); }catch(e){ toast('الطباعة المباشرة متقفلة هنا — استخدم زرار "تحميل" واطبع الملف من المتصفح', true); } }, 150);
 }
 function downloadHTML(html, filename){
+  html = stripHl295(html);   /* م295 */
   const full = `<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="UTF-8"><title>${filename}</title>
   <style>
   body{font-family:Tahoma,Arial,sans-serif;color:#111;background:#fff;margin:0;padding:28px;}
@@ -30371,7 +30709,7 @@ function setHrEmpView(v){ _hrEmpView = v === 'table' ? 'table' : 'cards'; try { 
 function hrEmpSearchInput(v){ hrEmpSearch = v; const box = document.getElementById('empListArea'); if(box) box.innerHTML = empListAreaHTML(); }
 function empInitials(name){ const p = String(name || '').trim().split(/\s+/).filter(Boolean); return ((p[0] || '').charAt(0) + (p[1] || '').charAt(0)) || '؟'; }
 function empVisibleList(noSearch){
-  let list = [...DB.employees].sort((a,b)=>(a.empNo||'').localeCompare(b.empNo||''));
+  let list = [...DB.employees].sort((a,b)=>String(a.empNo||'').localeCompare(String(b.empNo||'')));   /* م295: رقم وظيفي متسجّل رقم مش نص كان بيوقّع الشاشة */
   if(!hrShowArchived) list = list.filter(e=>e.status!=='أرشيف');
   const q = noSearch ? '' : String(hrEmpSearch || '').trim().toLowerCase();
   if(q) list = list.filter(e=>[e.name, e.job, e.dept, e.empNo, e.phone].some(x=>String(x || '').toLowerCase().includes(q)));
@@ -35726,11 +36064,7 @@ function renderSettings(){
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${THEME_MODES.map(([v,l])=>`<button class="btn btn-sm ${getUserThemeMode()===v?'btn-accent':''}" onclick="setUserTheme('${v}')">${l}</button>`).join('')}
     </div>
-    <h4 style="margin:16px 0 6px">🖍️ لون الهايلايت في البحث</h4>
-    <p class="muted" style="font-size:12px;margin:0 0 8px">الحتة اللي بتكتبها في البحث بتتلوّن في النتايج — اختار لونها (لحسابك انت بس).</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
-      ${HL_COLORS286.map(([k,l])=>`<button class="btn btn-sm ${getHlColor286()===k?'btn-accent':''}" onclick="setHlColor286('${k}')"><mark class="hl" data-c="${k}">${l}</mark></button>`).join('')}
-    </div>
+    <p class="muted" style="font-size:12px;margin:12px 0 0">🖍️ لون الهايلايت في البحث بقى في القايمة الجانبية تحت (تحت شكل النظام) — كل موظف يختار لونه.</p>
   </div>
   ${returnReasonsCardHTML()}
   ${!isOwner?'':`
@@ -36442,6 +36776,37 @@ window.addEventListener('unhandledrejection', function(e){
   try{ toast('حصلت مشكلة في الاتصال — جرب تاني أو دوس "تحديث البيانات"', true); }catch(x){}
   e.preventDefault();
 });
+/* ============ م295: الهايلايت ملفوف على كل نتايج البحث (نفس فكرة wrapExecutiveOps) ============
+   (1) دوال بتبني HTML النتايج ⇐ النتيجة بتتلوّن بكلام البحث الحالي بتاع الشاشة دي.
+   (2) بحث جوه النوافذ (اختيار قطعة/أمر/عميل…) بيرسم في صندوق ⇐ الصندوق بيتلوّن بعد الرسم علطول.
+   شاشة جديدة فيها بحث؟ سطر واحد هنا. */
+(function wrapSearchHl295(){
+  const builders = [
+    ['inventoryRowsHTML', ()=>invSearchTerm], ['mvRowsHTML', ()=>mvFilters.q], ['expRowsHTML', ()=>expFilters.q],
+    ['rcvRowsHTML', ()=>rcvFilters.search], ['finMvBoxHTML284', ()=>finMvF.q], ['supplierCardsHTML', ()=>supSearchTerm],
+    ['supGRepRowsHTML', ()=>supGRepFilter.search], ['supInvRowsHTML', ()=>supInvRepF.search], ['estListHTML', ()=>estSearch],
+    ['openJobsRowsHTML', ()=>openJobsSearch], ['custInvTableHTML', ()=>custHistQ], ['scrapRepRowsHTML', ()=>scrapRepFilters.q],
+    ['advRepAreaHTML', ()=>advRep.q], ['empListAreaHTML', ()=>hrEmpSearch], ['cntRowsHTML290', ()=>cntQ290],
+    ['trRepTableHTML', ()=>trRepFilter.q], ['renderToolsList', ()=>toolsSearch], ['renderCustService', ()=>csSearch]];
+  builders.forEach(([n, q])=>{
+    const f = window[n]; if(typeof f !== 'function') return;
+    window[n] = function(...a){ const h = f.apply(this, a); try{ return hlHtml295(h, q()); }catch(e){ return h; } };
+  });
+  const boxes = [
+    ['newCustSearch', ()=>'ncsResults'], ['ncLiveSearch', ()=>'ncMatches'], ['mergeSearch', a=>a[0] === 'src' ? 'mrgSrcRes' : 'mrgDstRes', 1],
+    ['trSearchParts', ()=>'trPartResults'], ['mvJobSearchInput', ()=>'mvJobResults'], ['mvSearchParts', ()=>'mvPartResults'],
+    ['adjSearchParts', ()=>'adjResults'], ['crSearchParts', ()=>'crResults'], ['iuSearchParts', ()=>'iuResults'], ['scSearchParts', ()=>'scResults'],
+    ['plJobSearch', ()=>'plJobResults'], ['bcLinkSearch', ()=>'bcLinkRes'], ['mgSearch', a=>a[0] === 'keep' ? 'mgKeepRes' : 'mgSrcRes', 1],
+    ['plNewSmartSearch', ()=>'plNewSimilar'], ['supRetSearchInput', ()=>'supRetResults']];
+  boxes.forEach(([n, idOf, qi])=>{
+    const f = window[n]; if(typeof f !== 'function') return;
+    window[n] = function(...a){
+      const r = f.apply(this, a);
+      try{ const q = a[qi || 0], el = document.getElementById(idOf(a)); if(el && String(q == null ? '' : q).trim() && /onclick=/.test(el.innerHTML)) el.innerHTML = hlHtml295(el.innerHTML, q); }catch(e){}   // رسالة «مفيش نتايج» مابتتلوّنش
+      return r;
+    };
+  });
+})();
 initApp();
 </script>
 </body>
