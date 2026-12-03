@@ -1830,7 +1830,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
   /* م230: «وصلت/اتفتحت» في خط المقايسة الزمني بتتكتب من جهاز المستلم والتاني بيحفظ بعدها بثواني —
      ضمّها عادي ومتوقع، فمابنزعجش حد بيه (ولا إشعار لصاحب المركز) */
   window._mergeRescues += rescued.length;
-  const loud230 = rescued.filter(r=>!(r.key==='repairEstimates' && r.field==='events') && r.key !== 'employees' && r.key !== 'custodies' && !(r.key==='expenses' && r.field==='photos') && !(r.key==='purchases' && (r.field==='photos' || (r.field==='history' && r.action==='photo'))));   /* م262: صورة مصروف من جهاز تاني = متوقع، من غير شريط أحمر ولا إشعار · م270: وصورة فاتورة المورد كمان */ /* م263: استخدامات العهدة بتتدمج بهدوء — الإشعار المفيد بتاعها (سداد بعد الإقفال/سحب زيادة) من custodyCheckAlerts263 */   /* م239: صرف من الحسابات + جزاء من الـHR على نفس الموظف = متوقع */
+  const loud230 = rescued.filter(r=>!(r.key==='repairEstimates' && r.field==='events') && !(r.key==='inventoryCounts' && r.field==='lines') && r.key !== 'employees' && r.key !== 'custodies' && !(r.key==='expenses' && r.field==='photos') && !(r.key==='purchases' && (r.field==='photos' || (r.field==='history' && r.action==='photo'))));   /* م262: صورة مصروف من جهاز تاني = متوقع، من غير شريط أحمر ولا إشعار · م270: وصورة فاتورة المورد كمان */ /* م263: استخدامات العهدة بتتدمج بهدوء — الإشعار المفيد بتاعها (سداد بعد الإقفال/سحب زيادة) من custodyCheckAlerts263 */   /* م239: صرف من الحسابات + جزاء من الـHR على نفس الموظف = متوقع */
   if(loud230.length){
     const names = [...new Set(loud230.map(r=>r.name))].slice(0,4).join(' · ');
     console.warn('م100: اتنقذ ' + loud230.length + ' بند من المسح', loud230);
@@ -2163,7 +2163,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v320';
+const APP_VERSION = 'v321';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -16919,7 +16919,8 @@ function exportCountCSV(icId){
     const note = x.st === 'gone' ? (appr ? 'اتستثنى من التسوية' : 'الصنف اتأرشف — مش هيتسوّى')
       : done && !appr && x.live !== x.base ? 'اتحرك بعد العدّ — دلوقتي ' + x.live + (x.late ? ' ⚠️ اتأكد إن الحركة ماحصلتش على الرف قبل العدّ' : '') : '';
     return { st:x.st, v, row:[l.sku||'', l.name, l.unit||'', x.c, done ? x.base : x.now, done ? Number(l.physicalQty) : '', done ? x.d : '', done ? v : '',
-      ST[x.st], done ? (l.countedBy||'') : '', done && l.countedAt ? fmtDateTime(l.countedAt) : '', note] };
+      ST[x.st], done ? (l.countedBy||'') : '', done && l.countedAt ? fmtDateTime(l.countedAt) : '',
+      (l.addedAt ? '➕ اتضاف أثناء الجرد (' + fmtDateTime(l.addedAt) + (l.addedBy ? ' — ' + l.addedBy : '') + ')' + (note ? ' — ' : '') : '') + note] };   /* م301 */
   });
   items.sort((a,b)=>ORD[a.st] - ORD[b.st] || Math.abs(b.v) - Math.abs(a.v));
   const rows = [['الكود','الصنف','الوحدة','سعر الشراء','رصيد النظام','الرصيد الفعلي','الفرق','قيمة الفرق','الحالة','اتعدّ بواسطة','إمتى','ملاحظة']]
@@ -17006,7 +17007,7 @@ function cntReportHTML291(ic, forPrint){
   });
   sh.sort((a,b)=>b.v - a.v); su.sort((a,b)=>b.v - a.v);
   const nm = l=>{ const p = cx.byId.get(l.partId);
-    return !forPrint && p ? `<a onclick="openItemCard('${p.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${escNote(l.name)}</a>` : escNote(l.name); };
+    return (!forPrint && p ? `<a onclick="openItemCard('${p.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${escNote(l.name)}</a>` : escNote(l.name)) + cntAddedTag301(l, forPrint); };
   const diffTbl = (rows, kind, tot)=>rows.length ? `<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>رصيد النظام وقت العدّ</th><th>الفعلي</th><th>${kind}</th><th>سعر الشراء</th><th>القيمة</th></tr></thead>
     <tbody>${rows.map((r, i)=>`<tr><td>${i + 1}</td><td>${escNote(r.l.sku||'—')}</td><td>${nm(r.l)}${r.x.late ? `<div style="font-size:10.5px;color:#c77700">⚠️ ${r.x.d < 0 ? 'اتصرف منه' : 'اتورد/اترجع عليه'} بعد العدّ (دلوقتي ${r.x.live}) — اتأكد إن الحركة ماحصلتش على الرف قبل العدّ</div>` : ''}</td>
       <td>${r.x.base}</td><td>${escNote(r.l.physicalQty)}</td><td><b>${Math.abs(r.x.d)}</b></td><td>${money(r.x.c)}</td><td><b>${money(r.v)}</b></td></tr>`).join('')}
@@ -20945,14 +20946,78 @@ function supRetScan(c){
    الترتيب: اللي اتعدّ فوق (الأحدث الأول) ⇐ اللي لسه ⇐ اللي رصيده صفر في الآخر. + بحث ذكي (الاسم · الكود · الفئة · الماركة). */
 function cntIds290(ic){ (ic && ic.lines || []).forEach(l=>{ if(l && !l.id && l.partId) l.id = l.partId; }); }   /* جلسات قبل م290 ⇐ id للدمج */
 function cntDone290(l){ return !!l && l.physicalQty !== null && l.physicalQty !== '' && l.physicalQty !== undefined; }
+/* ============ م301 (طلب سيف): صنف في نفس المخزن بس مش في كشف الجرد ⇐ يتضاف للجلسة المفتوحة ============
+   الكشف بيتعمل لحظة بدء الجرد. صنف اتحوّل للمخزن بعدها (التحويل بيعمل سطر جديد في المخزن اللي رايحله لو الصنف مش متسجل فيه)
+   أو صنف اتعمل جديد ⇐ كان مايتعدّش غير بقفل الجلسة وفتح واحدة جديدة. دلوقتي (زي Odoo/SAP): سكان أو بحث ⇐ «➕ ضيفه للجرد» بتأكيد
+   ⇐ سطر عادي (نفس العدّ والفرق والاعتماد). صنف متسجل في مخزن تاني فعلاً ⇐ ممنوع (يتحوّل الأول).
+   id السطر = id الصنف ⇐ موبايلين ضافوا نفس الصنف = سطر واحد (دمج م290). */
+function cntAddable301(ic, p){
+  return !!(ic && p && !p.archived && !p.merged && (!ic.warehouseId || partWhId(p) === ic.warehouseId)
+    && !(ic.lines || []).some(l=>l.partId === p.id));
+}
+function cntAddCands301(ic, q){
+  if(!ic || !String(q || '').trim()) return [];
+  const have = new Set((ic.lines || []).map(l=>l.partId));
+  return activeInventory().filter(p=>!have.has(p.id) && smartMatch(q, [p.name, p.sku, p.category, p.brand, p.oemNo].concat(partBarcodes(p))) && cntAddable301(ic, p)).slice(0, 5);
+}
+function cntAddedTag301(l, forPrint){
+  if(!l || !l.addedAt) return '';
+  return forPrint ? ' <small>(اتضاف أثناء الجرد)</small>'
+    : ` <span class="tag tag-partial" style="font-size:10.5px" title="اتضاف للجرد ${fmtDateTime(l.addedAt)}${l.addedBy ? ' — ' + escAttr(l.addedBy) : ''}">➕ اتضاف أثناء الجرد</span>`;
+}
+function cntAskAdd301(partId, fromCam){
+  if(!canScreen('inventory')){ toast('مالكش صلاحية على شاشة الجرد', true); return; }
+  const ic = DB.inventoryCounts.find(x=>x.id===currentCountId), p = DB.inventory.find(x=>x.id===partId);
+  if(!ic || ic.status==='approved' || ic.status==='cancelled'){ toast('الجرد ده مقفول', true); return; }
+  if(!cntAddable301(ic, p)){ toast('الصنف ده مايتضافش للجرد ده (في مخزن تاني أو اتأرشف أو موجود خلاص)', true); return; }
+  askConfirm(`«<b>${escNote(p.name)}</b>»${p.sku ? ' (' + escNote(p.sku) + ')' : ''} متسجل في <b>${escNote(whName(partWhId(p)))}</b> بس مش في كشف الجرد ده — غالباً اتحوّل للمخزن أو اتضاف بعد ما الجرد بدأ.<br>تضيفه للجرد وتعدّه؟
+    <div class="muted" style="font-size:12px;margin-top:6px">رصيده على السيستم دلوقتي: ${escNote(p.qty)} ${escNote(p.unit || '')}</div>`,
+    ()=>cntAddPart301(partId, !!fromCam));
+}
+async function cntAddPart301(partId, fromCam){
+  if(!canScreen('inventory')){ toast('مالكش صلاحية على شاشة الجرد', true); return; }
+  const ic = DB.inventoryCounts.find(x=>x.id===currentCountId);
+  if(!ic || ic.status==='approved' || ic.status==='cancelled'){ toast('الجرد ده مقفول', true); closeModal(); return; }
+  if((ic.lines || []).some(l=>l.partId === partId)){ closeModal(); refreshContent(); cntCardOpen290(partId, fromCam); return; }   // اتضاف من جهاز تاني ⇐ نعدّه على طول
+  const p = DB.inventory.find(x=>x.id===partId);
+  if(!cntAddable301(ic, p)){ toast('الصنف ده مايتضافش للجرد ده (في مخزن تاني أو اتأرشف)', true); closeModal(); return; }
+  cntIds290(ic);
+  ic.lines.push({ id:p.id, partId:p.id, sku:p.sku||'', name:p.name, unit:p.unit||'قطعة', wh:whName(partWhId(p)), costPrice:p.costPrice,
+    systemQty:p.qty, physicalQty:null, addedAt:new Date().toISOString(), addedBy:actorName() });
+  await saveKey('inventoryCounts', DB.inventoryCounts);
+  await logAction('➕ إضافة صنف لجرد #' + ic.countNo + ' (مكانش في الكشف — اتحوّل/اتضاف للمخزن بعد بدء الجرد): ' + p.name + (p.sku ? ' — كود ' + p.sku : '') + ' — رصيده ' + p.qty);
+  refreshContent();
+  cntCardOpen290(p.id, fromCam);
+}
+/* م301: الكود على أكتر من صنف (جرد كل المخازن بعد تحويل نسخ الباركود، أو كود متكرر) ⇐ يختار اللي قدامه — مش أول واحد وخلاص */
+function cntPick301(hits, adds, fromCam){
+  const cam = fromCam ? 'true' : 'false';
+  const row = (name, sku, wh, qty, act, lbl)=>`<div class="card" style="padding:8px 10px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <div style="flex:1;min-width:0"><div style="font-weight:700;font-size:12.5px">${sku ? `<span class="muted" style="font-size:11px">${escNote(sku)}</span> · ` : ''}${escNote(name)}</div>
+        <div class="muted" style="font-size:11.5px">📦 ${escNote(wh)} · رصيده ${escNote(qty)}</div></div>
+      <button class="btn btn-sm btn-accent" style="white-space:nowrap" onclick="${act}">${lbl}</button></div>`;
+  openModal(`<h3 style="margin-top:0">🏷️ الكود ده على أكتر من صنف — أنهي واحد اللي قدامك؟</h3>
+    ${hits.map(l=>{ const p = DB.inventory.find(x=>x.id===l.partId);
+      return row(l.name, l.sku, p ? whName(partWhId(p)) : (l.wh || '—'), countLiveQty(l), `cntCardOpen290('${escAttr(l.partId)}', ${cam})`, cntDone290(l) ? '🧮 اتعدّ — عدّ تاني' : '🧮 عدّه'); }).join('')}
+    ${adds.map(p=>row(p.name, p.sku, whName(partWhId(p)), p.qty, `cntAskAdd301('${escAttr(p.id)}', ${cam})`, '➕ ضيفه للجرد')).join('')}
+    <button class="btn" style="width:100%;margin-top:6px" onclick="closeModal()">إلغاء</button>`);
+}
 function cntScan(c){
   const ic = DB.inventoryCounts.find(x=>x.id===currentCountId);
   if(!ic || ic.status==='approved' || ic.status==='cancelled') return false;
-  const ids = new Set(partsByCode(c).map(p=>p.id));
+  const recs = partsByCode(c), ids = new Set(recs.map(p=>p.id));
   const l = ic.lines.find(x=>ids.has(x.partId));
   const inp = document.getElementById('cntScanBox'); if(inp) inp.value = '';
   const fromCam = !!window._cntFromCam290; window._cntFromCam290 = false;
-  if(!l){ if(ids.size) toast('الصنف ده مش في الجرد ده (مخزن تاني)', true); else scanUnknownToast(c); return false; }
+  const adds = recs.filter(p=>cntAddable301(ic, p)), hits = ic.lines.filter(x=>ids.has(x.partId));   /* م301 */
+  if(hits.length + adds.length > 1){ scanBeep(); cntPick301(hits, adds, fromCam); return true; }
+  if(!l){
+    const add = adds[0];
+    if(add){ scanBeep(); cntAskAdd301(add.id, fromCam); return true; }
+    if(recs.length) toast('الصنف ده متسجل في «' + whName(partWhId(recs[0])) + '» مش في «' + (ic.warehouseName || '') + '» — لو هو فعلاً هنا اعمل «تحويل» للمخزن ده الأول وبعدين اعمل سكان تاني', true);
+    else scanUnknownToast(c);
+    return false;
+  }
   scanBeep();
   cntCardOpen290(l.partId, fromCam);
   return true;
@@ -20968,7 +21033,7 @@ function cntCardOpen290(partId, fromCam){
   const moved = done && countLiveQty(l) !== Number(l.systemQty || 0);   // الرصيد اتحرك بعد العدّ القديم ⇐ «زوّد» ممنوع (لازم إعادة عدّ)
   const go = m=>`cntConfirm290('${partId}','${m}','',(document.getElementById('cntCardQty')||{}).value)`;
   openModal(`<h3 style="margin-top:0">🧮 ${escNote(l.name)}</h3>
-    <div class="muted" style="font-size:12.5px;margin-bottom:10px">الكود: ${escNote(l.sku || '—')} · الوحدة: ${unit} · سعر الشراء: ${money(l.costPrice)}${p && p.category ? ' · ' + escNote(p.category) : ''}</div>
+    <div class="muted" style="font-size:12.5px;margin-bottom:10px">الكود: ${escNote(l.sku || '—')} · الوحدة: ${unit} · سعر الشراء: ${money(l.costPrice)}${p && p.category ? ' · ' + escNote(p.category) : ''}${p && !ic.warehouseId ? ' · 📦 ' + escNote(whName(partWhId(p))) : ''}</div>
     <div class="grid g2" style="margin-bottom:12px">${stat(countLiveQty(l) + ' ' + unit, 'رصيد النظام دلوقتي')}${done ? stat(l.physicalQty + ' ' + unit, 'اتعدّ قبل كده' + (l.countedBy ? ' — ' + escNote(l.countedBy) : '')) : ''}</div>
     <label class="f-label">العدد الفعلي (عدّيته بإيدك)</label>
     <input class="f" id="cntCardQty" type="number" inputmode="decimal" min="0" step="any" style="font-size:24px;text-align:center;padding:12px" onkeydown="if(event.key==='Enter'){event.preventDefault();${go('set')}}">
@@ -21043,7 +21108,10 @@ function cntShownTxt290(ic, shown){
   return cntQ290 ? `ظاهر ${shown.length} من ${ic.lines.length} · اتعدّ منهم ${d}` : `${ic.lines.length} صنف · اتعدّ ${d}`;
 }
 function cntRowsHTML290(ic, editable, shown){
-  if(!shown.length) return `<tr><td colspan="8" class="empty">${cntQ290 ? 'مفيش صنف بالبحث ده في الجرد' : 'مفيش أصناف'}</td></tr>`;
+  /* م301: البحث لقى أصناف في نفس المخزن ومش في الكشف ⇐ «➕ ضيفه للجرد» */
+  const add = editable && cntQ290 ? cntAddCands301(ic, cntQ290) : [];
+  const addRows = add.length ? `<tr><td colspan="8" style="background:rgba(255,193,7,.08)"><div style="font-weight:700;font-size:12.5px;margin-bottom:4px">➕ في «${escNote(ic.warehouseName || 'المخزن')}» ومش في كشف الجرد (اتحوّل أو اتضاف بعد ما الجرد بدأ):</div>${add.map(p=>`<div style="display:flex;gap:8px;align-items:center;justify-content:space-between;padding:3px 0"><span>${p.sku ? `<span class="muted" style="font-size:11px">${escNote(p.sku)}</span> · ` : ''}${escNote(p.name)} <span class="muted" style="font-size:11.5px">· رصيده ${escNote(p.qty)} ${escNote(p.unit || '')}</span></span><button class="btn btn-sm btn-accent" style="white-space:nowrap" onclick="cntAskAdd301('${escAttr(p.id)}')">➕ ضيفه للجرد</button></div>`).join('')}</td></tr>` : '';
+  if(!shown.length) return `<tr><td colspan="8" class="empty">${cntQ290 ? 'مفيش صنف بالبحث ده في الجرد' : 'مفيش أصناف'}</td></tr>` + addRows;
   return shown.map((idx, n)=>{
     const l = ic.lines[idx];
     const [dLbl,dCls] = countDiffLabel(l);
@@ -21051,7 +21119,7 @@ function cntRowsHTML290(ic, editable, shown){
     const base = done ? Number(l.systemQty||0) : live, changed = done && live !== base;   /* م291 */
     const go = `cntConfirm290('${l.partId}','set','cq_${idx}',(document.getElementById('cq_${idx}')||{}).value)`;
     return `<tr${done ? ' style="background:rgba(64,192,87,.07)"' : ''}>
-      <td class="muted">${n + 1}</td><td class="muted">${escNote(l.sku||'—')}</td><td>${escNote(l.name)}${done && l.countedAt ? `<div class="muted" style="font-size:10.5px">✓ اتعدّ ${fmtDateTime(l.countedAt)}${l.countedBy ? ' · ' + escNote(l.countedBy) : ''}</div>` : ''}</td>
+      <td class="muted">${n + 1}</td><td class="muted">${escNote(l.sku||'—')}</td><td>${escNote(l.name)}${cntAddedTag301(l)}${done && l.countedAt ? `<div class="muted" style="font-size:10.5px">✓ اتعدّ ${fmtDateTime(l.countedAt)}${l.countedBy ? ' · ' + escNote(l.countedBy) : ''}</div>` : ''}</td>
       <td class="muted">${escNote(l.unit)}</td><td>${money(l.costPrice)}</td>
       <td style="font-weight:800">${base}${changed
         ? `<div class="muted" style="font-size:10.5px;color:var(--accent-2)">دلوقتي ${live} — اتحرك بعد العدّ</div>`
@@ -21061,7 +21129,7 @@ function cntRowsHTML290(ic, editable, shown){
         : (l.physicalQty===null?'—':escNote(l.physicalQty))}</td>
       <td id="cdiff_${idx}">${dCls?`<span class="tag ${dCls}">${dLbl}</span>`:dLbl}</td>
     </tr>`;
-  }).join('');
+  }).join('') + addRows;
 }
 function cntQSet290(v){
   cntQ290 = String(v || '');
@@ -37012,7 +37080,7 @@ function setBusy(on){
     'estSendRequest','estSavePrep',   /* م231 */
     'saveSalaryPay',   /* م238 */
     'doCancelInvoice283', 'doReopenJob283',
-    'cntConfirm290', 'expMarkReviewed299'];   /* م290: تأكيد عدّ صنف في الجرد */   /* م283: إلغاء/إعادة فتح فاتورة بتعكس فلوس ⇒ لازم القفل وسجل انقطاع الكهربا */
+    'cntConfirm290', 'expMarkReviewed299', 'cntAddPart301'];   /* م290: تأكيد عدّ صنف في الجرد */   /* م283: إلغاء/إعادة فتح فاتورة بتعكس فلوس ⇒ لازم القفل وسجل انقطاع الكهربا */
   const origs248 = {}; opNames.forEach(n=>{ origs248[n] = window[n]; });
   opNames.forEach(name=>{
     const orig = window[name];
