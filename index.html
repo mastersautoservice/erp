@@ -463,6 +463,7 @@ tr.ss-tot td{font-weight:800;background:var(--surface-2);border-top:2px solid va
 .anom-box{border:1px solid var(--danger);border-radius:12px;padding:10px 12px;margin-bottom:14px;background:var(--surface)}
 .anom-h{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800;color:var(--danger);margin-bottom:6px}
 .anom-l{font-size:12.5px;line-height:1.9;border-top:1px dashed var(--border);padding-top:4px;margin-top:4px}
+.anom-l.rv299{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.anom-l.rv299>div{flex:1;min-width:220px}
 .t276{margin-bottom:16px}
 .t276-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:10px}
 .t276-c{background:var(--surface-2);border-radius:10px;padding:9px 12px;min-width:0}
@@ -2162,7 +2163,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v316';
+const APP_VERSION = 'v320';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3188,6 +3189,7 @@ async function _loadAllDataCore(guarded){
   seedDefaults();
   _scheduleDupScan();   /* م164: فحص تكرار الأرقام مع كل إقلاع */
   _lastFullAt293 = Date.now();   /* م293: التحميل الكامل اليومي */
+  verifyStamp298();   /* م298: البيانات لسه جاية كاملة من القاعدة */
 }
 /* ============ م185 (المرحلة التانية): التحديث بالفرق بدل التحميل الكامل ============
    المشكلة: كل تحديث كان بيخلي القاعدة تلمّ **كل** الجداول في ملف 8.9 ميجا جوه
@@ -3248,6 +3250,12 @@ function _applyDiff(key, rows, deletedIds){
   if(!arr || (!(rows && rows.length) && !(deletedIds && deletedIds.length))) return 0;
   const sh = _shadow[key] || (_shadow[key] = new Map());
   let n = 0;
+  /* م297ر: المسح الأول وبعدين اللي اتغيّر — سطر اتمسح واتعمل تاني بنفس الرقم بعد آخر مزامنة كان بيختفي */
+  (deletedIds||[]).forEach(id=>{
+    const i = arr.findIndex(r=>r && r.id===id);
+    if(i>=0){ arr.splice(i,1); n++; }
+    sh.delete(id);
+  });
   (rows||[]).forEach(d=>{
     if(!d || !d.id) return;
     const str = JSON.stringify(d);
@@ -3259,11 +3267,6 @@ function _applyDiff(key, rows, deletedIds){
     else arr.push(d);
     sh.set(d.id, str);
     n++;
-  });
-  (deletedIds||[]).forEach(id=>{
-    const i = arr.findIndex(r=>r && r.id===id);
-    if(i>=0){ arr.splice(i,1); n++; }
-    sh.delete(id);
   });
   if(n && key==='repairEstimates') estInboxSoon();   /* م230 */
   return n;
@@ -3280,7 +3283,7 @@ function _applyDiff(key, rows, deletedIds){
    • الصورة مابتتستعملش لو: أقدم من 6.5 يوم (load_since بيرفض أقدم من أسبوع) · أو الجهاز ماتأكدش إنه مش محظور في آخر 24 ساعة ·
      أو فيها جدول ناقص (نسخة قديمة قبل جدول جديد).
    • جهاز اتحظر/اتلغى تفعيله ⇐ الصورة بتتمسح. صندوق الصادر (م248) مابيتلمسش. */
-const CACHE_V293 = 1, CACHE_MAX_AGE293 = 6.5 * 86400000, CACHE_DEV_OK293 = 24 * 3600000, DEV_OK_KEY293 = 'mers_dev_ok_at';
+const CACHE_V293 = 2, CACHE_MAX_AGE293 = 6.5 * 86400000, CACHE_DEV_OK293 = 24 * 3600000, DEV_OK_KEY293 = 'mers_dev_ok_at';
 const BOOT_SAFE_KEYS293 = new Set(['activityLog']);   // إضافة بس — مابتكتبش فوق حاجة (الإشعارات بتتعدّل: حالة/تعليقات ⇐ لأ)
 const CACHE_SAVE_GAP293 = 15 * 60000;   // الصورة كلها ~20 ميجا ⇐ مش أكتر من مرة كل ربع ساعة (+ لما التطبيق يروح الخلفية)
 const _bootDeferred293 = new Set();      // جداول اتعدّلت قبل ما «اللي اتغيّر» يوصل (النت فاصل) ⇐ بترجع لنسخة القاعدة
@@ -3308,11 +3311,16 @@ async function _cStore293(){
 }
 function _cTx293(db, mode, fn){
   return new Promise(res=>{
+    let tx = null;
     try{
-      const tx = db.transaction('c', mode), out = {};
-      fn(tx.objectStore('c'), out);
+      tx = db.transaction('c', mode); const out = {};
       tx.oncomplete = ()=>res(out); tx.onerror = tx.onabort = ()=>{ _cDbP293 = null; res(null); };   // سفاري بيقفل الاتصال ⇐ نفتحه من جديد المرة الجاية
-    }catch(e){ _cDbP293 = null; res(null); }
+      fn(tx.objectStore('c'), out);
+    }catch(e){
+      /* م298: خطأ في نص الكتابة ⇐ الكتابة كلها تتلغي. قبل كده اللي اتكتب قبل الخطأ كان بيتحفظ لوحده (صورة ناقصة جداول) */
+      try{ if(tx) tx.abort(); }catch(e2){}
+      _cDbP293 = null; res(null);
+    }
   });
 }
 async function cacheWipe293(){
@@ -3340,10 +3348,13 @@ async function cacheSave293(force){
       const rec = { meta:{ v:CACHE_V293, savedAt:new Date().toISOString(), cursor:_syncCursor, fullAt:_lastFullAt293 || 0, app:APP_VERSION,
           est:window._estTableOk !== false, team:window._teamTablesOk !== false, keys:DATA_KEYS.slice() },
         kv:JSON.stringify({ users:DB.users || null, settings:DB.settings || null }) };
-      DATA_KEYS.forEach(k=>{ const sh = _shadow[k]; rec['t:' + k] = '[' + (sh ? Array.from(sh.values()).join(',') : '') + ']'; });
+      rec.meta.n = {};   /* م297ر: عدد السطور لكل جدول — صورة اتقطعت/اتحفظت ناقصة بتترفض وهي بتفتح */
+      DATA_KEYS.forEach(k=>{ const sh = _shadow[k]; rec['t:' + k] = '[' + (sh ? Array.from(sh.values()).join(',') : '') + ']'; rec.meta.n[k] = sh ? sh.size : 0; });
       if(!live()) return false;
-      if(st.mem){ st.mem.clear(); Object.keys(rec).forEach(k=>st.mem.set(k, rec[k])); _cSavedDirty293 = dirty0; return true; }
-      const r = await _obTimed(_cTx293(st.db, 'readwrite', os=>{ if(!live()) return; os.clear(); Object.keys(rec).forEach(k=>os.put(rec[k], k)); }), 15000);
+      /* م298: «meta» آخر حاجة بتتكتب = ختم إن الصورة كملت — صورة من غير ختم بتترمي وهي بتفتح */
+      const order = Object.keys(rec).filter(k=>k !== 'meta').concat('meta');
+      if(st.mem){ st.mem.clear(); order.forEach(k=>st.mem.set(k, rec[k])); _cSavedDirty293 = dirty0; return true; }
+      const r = await _obTimed(_cTx293(st.db, 'readwrite', os=>{ if(!live()) return; os.clear(); order.forEach(k=>os.put(rec[k], k)); }), 15000);
       if(r === 'timeout') _cDbP293 = null;
       const okW = !!(r && r !== 'timeout') && live();
       if(okW) _cSavedDirty293 = dirty0;
@@ -3380,7 +3391,15 @@ async function cacheLoad293(){
 function cacheRestore293(rec){
   try{
     const parsed = {};
-    DATA_KEYS.forEach(k=>{ const t = rec['t:' + k]; parsed[k] = t ? JSON.parse(t) : keyDefault(k); if(!Array.isArray(parsed[k])) throw new Error('bad ' + k); });
+    const nn = rec.meta.n;
+    if(!nn || typeof nn !== 'object') throw new Error('no counts');   /* م298: صورة من غير عدّها = مش من نسخة سليمة */
+    DATA_KEYS.forEach(k=>{
+      const t = rec['t:' + k];
+      if(typeof t !== 'string') throw new Error('missing ' + k);   /* م297ر: جدول ناقص من الصورة = صورة بايظة (كان بيتقري [] بصمت) */
+      parsed[k] = JSON.parse(t);
+      if(!Array.isArray(parsed[k])) throw new Error('bad ' + k);
+      if(typeof nn[k] !== 'number' || parsed[k].length !== nn[k]) throw new Error('count ' + k + ' ' + parsed[k].length + '/' + nn[k]);
+    });
     const kv = rec.kv ? JSON.parse(rec.kv) : null;
     if(!kv || !kv.settings) return false;   // صورة من غير إعدادات المركز ⇐ مش صورة قاعدة حقيقية
     DATA_KEYS.forEach(k=>{ DB[k] = parsed[k]; _shadow[k] = _snapshot(k); });
@@ -3390,9 +3409,169 @@ function cacheRestore293(rec){
     _syncCursor = rec.meta.cursor; _lastFullAt293 = Number(rec.meta.fullAt) || 0; _cSavedAt293 = rec.meta.savedAt || null;
     _loadGen++; bumpHayGen();
     return true;
-  }catch(e){ console.error('م293: صورة البيانات اللي على الجهاز بايظة — تحميل كامل', e); cacheWipe293(); return false; }
+  }catch(e){
+    console.error('م293: صورة البيانات اللي على الجهاز بايظة — تحميل كامل', e);
+    window._cacheBad297 = String((e && e.message) || e);   // بيتكتب في السجل بعد التحميل الكامل
+    cacheWipe293(); return false;
+  }
 }
 function _sleep293(ms){ return new Promise(r=>setTimeout(r, ms)); }
+/* ============ م297 (حادثة «جهاز مخزن 2» — 2/12/2026): فحص صورة الجهاز قصاد القاعدة ============
+   الجهاز فتح من صورة ناقصة الفواتير القديمة (24 بدل 1398) ⇐ 1416 أمر «نشط» وأمرين لنفس العربية — والقاعدة نفسها سليمة.
+   «اللي اتغيّر بس» عمره ما بيرجّع اللي ناقص من الصورة. فبعد ما يوصل: بنسأل القاعدة عن عدد السطور في كل جدول (طلب HEAD صغير)
+   ونقارن باللي على الجهاز. أي فرق في أي جدول (بعد ما نعدّ تاني — م297ر) ⇐ تحميل كامل علطول (والحفظ مستني) + سطر في سجل العمليات بالجدول والأرقام.
+   الجداول اللي التحميل الكامل بيقصّها بمدة (السجل · الإشعارات · تقارير الفريق) برّه الفحص. */
+const CACHE_VERIFY_SKIP297 = new Set(['activityLog', 'notifications', 'teamReports', 'teamFeedback']);
+const CACHE_KEY_LBL297 = { invoices:'الفواتير', jobs:'أوامر الشغل', customers:'العملاء', cars:'العربيات', inventory:'الأصناف', stockMoves:'حركة المخزن', purchases:'فواتير الشراء',
+  supplierReturns:'مرتجعات الموردين', suppliers:'الموردين', expenses:'المصروفات', finMoves:'حركات الخزنة', finAccounts:'الحسابات', staff:'المستخدمين', employees:'الموظفين',
+  repairEstimates:'المقايسات', inventoryCounts:'الجرد', attendance:'الحضور' };
+async function cacheVerify297(only){
+  if(!sb || typeof sb.from !== 'function') return { checked:0, bad:[], ok:new Set() };
+  const keys = (only || DATA_KEYS).filter(k=>!CACHE_VERIFY_SKIP297.has(k) && TABLE_MAP[k]);
+  const res = await Promise.all(keys.map(async k=>{
+    let timer = null;
+    try{
+      const r = await Promise.race([
+        sb.from(TABLE_MAP[k]).select('id', { count:'exact', head:true }),
+        new Promise((_, rej)=>{ timer = setTimeout(()=>rej(new Error('timeout')), 8000); })
+      ]);
+      if(!r || r.error || typeof r.count !== 'number') return null;   // جدول مش موجود/النت فصل ⇐ مانحكمش عليه
+      return { k, srv:r.count, loc:(DB[k] || []).filter(x=>x && x.id).length };
+    }catch(e){ return null; }
+    finally{ if(timer) clearTimeout(timer); }
+  }));
+  const ok = res.filter(Boolean);
+  return { checked:ok.length, bad:ok.filter(x=>x.srv !== x.loc), ok:new Set(ok.map(x=>x.k)) };
+}
+/* م297ر: فرق في العدد ⇐ ممكن يكون حاجة لسه اتحفظت من جهاز تاني في نفس اللحظة. نجيب «اللي اتغيّر» تاني ونعدّ الجداول دي بس —
+   ولو لسه مختلفة يبقى نقص حقيقي. وجداول مهمة ماتعدّتش (النت قطع) ⇐ الفحص يتعاد بعد أول مزامنة ناجحة. */
+let _verifyLater297 = false;
+async function cacheVerifySure297(only){
+  const want = (only || DATA_KEYS).filter(k=>!CACHE_VERIFY_SKIP297.has(k) && TABLE_MAP[k]);
+  const v0 = await cacheVerify297(want);
+  _verifyLater297 = ['invoices', 'jobs'].some(k=>want.includes(k) && !v0.ok.has(k));   // الأهم ماتعدّش (النت) ⇐ الفحص يتعاد في أول مزامنة
+  if(!v0.bad.length) return Object.assign(v0, { confirmed:[], unconfirmed:false });
+  const keys = v0.bad.map(x=>x.k);
+  let v1 = null;
+  try{ if((await syncSince({ allowModal:true })) === true) v1 = await cacheVerify297(keys); }catch(e){}
+  /* م298ر: العدّة التانية ماوصلتش (النت/حفظة شغالة) ⇐ الفرق «مش متأكد منه»: الفتح و«تحديث البيانات» بيحمّلوا كامل (الأأمن وهو بيفتح)،
+     والفحص اللي طول اليوم بيعيد العدّ في الدورة الجاية بدل ما يحمّل كامل على رقم مش مؤكد */
+  const confirmed = v1 ? v1.bad : [];
+  const unconf = keys.filter(k=>!(v1 && v1.ok.has(k)));
+  return { checked:v0.checked, ok:v0.ok, bad:confirmed.concat(v0.bad.filter(x=>unconf.includes(x.k))), confirmed, unconfirmed:unconf.length > 0 };
+}
+/* ============ م298 (طلب سيف بعد حادثة «مخزن 2»): الجهاز بيقارن نفسه بالقاعدة طول اليوم — مش بس وهو بيفتح ============
+   كل 5 دقايق تقريباً: عدد الفواتير وأوامر الشغل (طلبين صغيرين — القاعدة بترد برقم بس) · كل ساعة: كل الجداول.
+   بيشتغل مع المزامنة الصامتة — يعني والسيستم مفتوح قدام حد بس. قراية بس: مفيش ولا سطر بيتكتب في القاعدة (إلا سطر السجل لو لقى نقص).
+   فرق ⇐ «اللي اتغيّر» تاني وعدّ تاني (م297ر) ⇐ لو لسه فيه فرق: تحميل كامل فوراً (الشاشة المفتوحة بتتقفل و«بيصلّح» قدامه ثواني) + سطر في السجل.
+   اللي بيغطيه بالظبط: الفواتير وأوامر الشغل في حدود 5 دقايق وباقي الجداول في حدود ساعة — والسيستم مفتوح وفيه حد داخل —
+   + كل فتحة (قبل ما الحفظ يتفتح) + «تحديث البيانات». (العدّ مابيشوفش «سطر ناقص وسطر زيادة» في نفس الجدول — ده شغل المزامنة العادية.)
+   م298ر (المراجعة): مابيزوّدش حمل على القاعدة لو تعبانة — التحميل الكامل بيحترم التهدئة بعد الخطأ (درس 17/9)، وعدّ كل الجداول مرة في الدقيقة بالكتير،
+   وفرق بيرجع تاني بعد تحميل كامل ناجح ⇐ مابيحمّلش كامل كل شوية (المدة بتتضاعف) وبيكتب سطر واحد في السجل. */
+const VERIFY_KEYS298 = ['invoices', 'jobs'];
+const VERIFY_KEY_MS298 = 270000;    // 4.5 دقيقة (المزامنة الصامتة كل 5 — عشان مايفوّتش دورة)
+const VERIFY_ALL_MS298 = 3600000;   // كل الجداول: كل ساعة
+const VERIFY_TRY_MS298 = 60000;     // عدّ كل الجداول مرة في الدقيقة بالكتير (لو العدّ بيقع والمزامنة كل 15 ثانية)
+const VERIFY_AGAIN_MS298 = 1800000; // جدول التحميل الكامل مابيصلّحوش ⇐ المحاولة الجاية بعد 30 دقيقة · ساعة · ساعتين…
+let _vKeyAt298 = 0, _vAllAt298 = 0, _vAllTry298 = 0, _vBusy298 = false, _vRetry298 = null, _vSoon298 = null, _vPendBad298 = null;
+const _vStuck298 = {}, _vHeldLogged298 = new Set();   // جدول → { n, until }: فرق فضل حتى بعد تحميل كامل ناجح
+function verifyStamp298(){ _vKeyAt298 = _vAllAt298 = Date.now(); _verifyLater297 = false; _vPendBad298 = null; }   // تحميل كامل/فحص كامل لسه حالاً
+function _vMs298(name, def){ const n = Number(window[name]); return n ? n : def; }   // الاختبار بيصغّر المدد
+async function periodicVerify298(){
+  if(_vBusy298 || !loaded || !_deviceAuthed || window._devLocked || window._bootSync293 || fullLoadBusy()) return;
+  const now = Date.now();
+  let all = _verifyLater297 || now - _vAllAt298 >= _vMs298('_verifyAllMs298', VERIFY_ALL_MS298);
+  if(all && now - _vAllTry298 < _vMs298('_verifyTryMs298', VERIFY_TRY_MS298)) all = false;
+  if(!all && now - _vKeyAt298 < _vMs298('_verifyKeyMs298', VERIFY_KEY_MS298)) return;
+  _vBusy298 = true;
+  try{
+    if(all) _vAllTry298 = now;
+    const want = all ? DATA_KEYS.filter(k=>!CACHE_VERIFY_SKIP297.has(k) && TABLE_MAP[k]) : VERIFY_KEYS298;
+    const v = await _obTimed(cacheVerifySure297(want), 40000);   // سفاري قديم مالوش مهلة للطلبات ⇐ الفحص مايعلقش للأبد
+    if(v === 'timeout'){ _verifyLater297 = true; return; }
+    if(v.unconfirmed) _verifyLater297 = true;
+    else if(!_verifyLater297){ _vKeyAt298 = now; if(all && v.checked >= want.length) _vAllAt298 = now; }
+    /* جدول التحميل الكامل اتجرّب عليه ومابيصلّحوش (فرق ثابت) ⇐ مانحمّلش كامل كل دورة — بيستنى مدته (بتتضاعف) */
+    const bad = v.confirmed.filter(x=>!(_vStuck298[x.k] && now < _vStuck298[x.k].until));
+    if(bad.length) await dataFixNow298(bad);
+  }catch(e){}
+  finally{ _vBusy298 = false; }
+}
+/* حاجة من القاعدة طلعت مش على الجهاز (فحص أمر الشغل الجديد) ⇐ عدّ كامل بعد ثواني (بنفس حدود الحمل) */
+function verifySoon298(){
+  _verifyLater297 = true;
+  clearTimeout(_vSoon298);
+  _vSoon298 = setTimeout(()=>{ if(loaded && !window._devLocked) silentSyncTick(true); }, _vMs298('_verifySoonMs298', 20000));
+}
+function dataFixOverlay298(on){
+  let el = document.getElementById('dataFix298');
+  if(!on){ if(el && el.remove) el.remove(); return; }
+  if(!el){
+    el = document.createElement('div'); el.id = 'dataFix298';
+    el.style.cssText = 'position:fixed;top:0;right:0;bottom:0;left:0;z-index:2000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;color:#fff;font-size:17px;font-weight:800;line-height:1.9;text-align:center;padding:24px';
+    el.textContent = '⏳ البيانات على الجهاز كانت ناقصة — بيصلّحها من القاعدة… ثواني';
+    document.body.appendChild(el);
+  }
+  try{ const a = document.activeElement; if(a && a.blur) a.blur(); }catch(e){}
+}
+/* التصليح وسط الشغل: بيستنى أي عملية/حفظة شغالة (ثواني) — وبعدين يقفل الشاشة المفتوحة ويحمّل كامل (نفس التحميل الآمن م179).
+   م298ر: عمره ما بيعدّي التهدئة بعد خطأ من القاعدة (م185 — القاعدة تعبانة ⇐ مانضربهاش بتحميل كامل كل 30 ثانية زي 17/9) */
+function _fixWaitMs298(){ return Math.max(0, _loadErrBackoff - (Date.now() - _lastFullLoadAt)); }
+async function dataFixNow298(bad){
+  _vPendBad298 = bad;
+  if(window._opBusy || _pendingSaves > 0 || _unsavedKeys.size || fullLoadBusy() || _fixWaitMs298() > 0){ dataFixRetry298(); return false; }
+  /* الشاشة المفتوحة بتتشال من غير «بعد القفل» (تنبيهات مؤجلة/إذن خروج) — دي بتشتغل بعد ما التصليح يخلص */
+  try{ const ov = document.getElementById('modalOverlay'); if(ov) ov.remove(); }catch(e){}
+  dataFixOverlay298(true);
+  let ok = false;
+  try{
+    if(!_loadErrBackoff) _lastFullLoadAt = 0;   // بنعدّي المسافة العادية بين تحميلين (دقيقة) بس — مش التهدئة بعد خطأ
+    const r = await _obTimed(loadAllData(true), 45000);   // مايعلقش للأبد (الشاشة السودا لازم تختفي)
+    ok = r !== false && r !== 'timeout';
+  }catch(e){ ok = false; }
+  finally{ dataFixOverlay298(false); }
+  if(!ok){
+    try{ closeModal(); }catch(e){}
+    try{ toast('⏳ البيانات على الجهاز محتاجة تتصلّح من القاعدة — هيحاول تاني لوحده بعد شوية', true); }catch(e){}
+    if(_vPendBad298) dataFixRetry298();   // (لو التحميل خلص في الخلفية بعد المهلة ⇐ اتصلّح خلاص ومفيش إعادة)
+    return false;
+  }
+  _vPendBad298 = null;
+  try{ closeModal(); }catch(e){}
+  try{ refreshContent(); toast('✅ البيانات على الجهاز كانت ناقصة واتصلّحت من القاعدة — لو كنت فاتح شاشة افتحها تاني'); }catch(e){}
+  await cacheLogBad297('⚠️ البيانات على الجهاز كانت ناقصة — اتعمل تحميل كامل: ' + cacheBadTxt297(bad));
+  cacheSave293(true);   // الصورة الجديدة (السليمة) بعد ما سطر السجل اتحفظ
+  await dataFixCheck298(bad);
+  return true;
+}
+/* م298ر: بعد التصليح علطول بنعدّ الجداول دي تاني (طلبات صغيرة). لسه مختلفة ⇐ التحميل الكامل مابيصلّحهاش (فرق ثابت — مش نقص على الجهاز):
+   مانحمّلش كامل كل دورة (حمل على القاعدة) ⇐ المحاولة الجاية بعد 30 دقيقة ثم ساعة ثم ساعتين… + سطر واحد في السجل.
+   اتساوت ⇐ التصليح شغال ⇐ لو الجدول نقص تاني بعدين بيتصلّح علطول. */
+async function dataFixCheck298(bad){
+  try{
+    const v = await _obTimed(cacheVerifySure297(bad.map(x=>x.k)), 40000);
+    if(v === 'timeout') return;
+    const still = v.confirmed || [];
+    bad.forEach(x=>{ if(v.ok.has(x.k) && !still.some(y=>y.k === x.k)) delete _vStuck298[x.k]; });
+    still.forEach(x=>{ const st = _vStuck298[x.k] || { n:0 }; st.n++; st.until = Date.now() + _vMs298('_verifyAgainMs298', VERIFY_AGAIN_MS298) * Math.pow(2, st.n - 1); _vStuck298[x.k] = st; });
+    const nw = still.filter(x=>!_vHeldLogged298.has(x.k));
+    if(nw.length){ nw.forEach(x=>_vHeldLogged298.add(x.k)); cacheLogBad297('⚠️ فرق ثابت بين الجهاز والقاعدة حتى بعد التحميل الكامل (ابعت السطر ده لكلود): ' + cacheBadTxt297(nw)); }
+  }catch(e){}
+}
+/* إعادة التصليح (مش العدّ تاني — الفرق اتأكد خلاص): بعد ثواني لو فيه شغل جاري، أو بعد التهدئة لو القاعدة رفضت */
+function dataFixRetry298(){
+  clearTimeout(_vRetry298);
+  _vRetry298 = setTimeout(()=>{
+    if(!loaded || window._devLocked || !_vPendBad298) return;   // اتصلّح في النص (تحميل كامل تاني) ⇐ خلاص
+    dataFixNow298(_vPendBad298);
+  }, Math.max(_vMs298('_dataFixRetryMs', 15000), _fixWaitMs298()));
+}
+function cacheDevName297(){
+  try{ const r = _devState && _devState.row; return (r && r.name) || devId() || ''; }catch(e){ return ''; }
+}
+/* سطر في سجل العمليات بيتحفظ قبل ما التحميل الكامل يبدّل الذاكرة (من غيرها السطر بيضيع) — مش عملية بصلاحية */
+async function cacheLogBad297(text){ try{ logAction(text + ' — الجهاز: ' + cacheDevName297()).catch(()=>{}); await saveKey('activityLog'); }catch(e){} }
+function cacheBadTxt297(bad){ return bad.slice(0, 6).map(x=>(CACHE_KEY_LBL297[x.k] || x.k) + ' ' + x.loc + ' من ' + x.srv).join(' · '); }
 function bootWaitMsg293(){
   return window._bootBarMode293 === 'offline'
     ? 'مفيش نت دلوقتي — بتشوف بيانات آخر مرة، والحفظ هيشتغل أول ما النت يرجع'
@@ -3418,13 +3597,29 @@ async function bootCatchUp293(){
   window._bootSync293 = true; bootBar293('sync');
   let wait = Number(window._catchUpWaitMs) || 1000;
   try{
+    let need297 = null;   // الفحص لقى نقص ⇐ من هنا تحميل كامل بس (من غير فرق ولا عدّ ولا سطر سجل مع كل محاولة)
     while(!window._devLocked){
-      let r;
-      try{ r = await syncSince({ allowModal:true }); }
-      catch(e){ bootBar293('offline'); await _sleep293(wait); wait = Math.min(wait * 2, 8000); continue; }
-      if(r === true) break;
+      let r = need297 ? 'full' : null;
+      if(!r){
+        try{ r = await syncSince({ allowModal:true }); }
+        catch(e){ bootBar293('offline'); await _sleep293(wait); wait = Math.min(wait * 2, 8000); continue; }
+      }
+      if(r === true){
+        /* م297: الصورة مطابقة للقاعدة؟ ناقصة ⇐ تحميل كامل قبل ما الحفظ يتفتح */
+        let v = { bad:[] };
+        try{ v = await cacheVerifySure297(); }catch(e){}
+        if(!v.bad.length){ if(!_verifyLater297) verifyStamp298(); break; }
+        console.warn('م297: صورة الجهاز ناقصة', v.bad);
+        need297 = v.bad; r = 'full';
+      }
       if(r === 'full'){
-        try{ if((await loadAllData(false)) !== false) break; }
+        try{
+          if((await loadAllData(false)) !== false){
+            _verifyLater297 = false;
+            if(need297) cacheLogBad297('⚠️ صورة البيانات على الجهاز كانت ناقصة — اتعمل تحميل كامل من القاعدة: ' + cacheBadTxt297(need297));
+            break;
+          }
+        }
         catch(e){ bootBar293('offline'); await _sleep293(wait); wait = Math.min(wait * 2, 8000); continue; }
       }
       /* false = حفظة شغالة (سطر في السجل مثلاً) ⇐ نبعت اللي متعلّق ونعيد */
@@ -3807,6 +4002,7 @@ function bootStartUi293(){
   startDevtoolsWatch();
 }
 async function bootAfterData293(){
+  if(window._cacheBad297){ cacheLogBad297('⚠️ صورة البيانات على الجهاز كانت بايظة (' + window._cacheBad297 + ') — اترمت واتعمل تحميل كامل'); window._cacheBad297 = null; }
   // إصلاح ذاتي: استرجاع أي حركات صرف اتفقدت بسبب فشل حفظ سابق
   try{ await repairMissingStockMoves(); }catch(e){ console.error('repair failed', e); }
   // م121: تنظيف الأرشيف القديم (لو سيف فعّل مدة) — صامت ومايوقفش التشغيل
@@ -3867,12 +4063,18 @@ async function silentSyncTick(force){
          ماكانش بيوصله (رسالة طلب #0052 وصلت فوزي بعد 12 دقيقة) */
       if(!_diffSafeNow()) return;
       const d248 = await syncSince({ allowModal:true });
-      if(d248 === true){ _lastSyncAt = Date.now(); _scheduleRtRefresh(); estInboxSoon(); cacheSave293(false); }
+      if(d248 === true){ _lastSyncAt = Date.now(); _scheduleRtRefresh(); estInboxSoon(); await periodicVerify298(); cacheSave293(false); }
       return;
     }
     /* م185ب: الفرق الأول — كام كيلوبايت بدل 8.9 ميجا */
     const diff185 = await syncSince();
-    if(diff185 === true){ _lastSyncAt = Date.now(); refreshContent(); cacheSave293(false); return; }
+    if(diff185 === true){
+      _lastSyncAt = Date.now();
+      try{ refreshContent(); }catch(e){ console.error('refresh', e); }   // م298ر: غلطة رسم في شاشة مابتوقفش الفحص
+      await periodicVerify298();   /* م298 (وبيغطي م297ر: الفحص اللي اتأجل وقت الفتح) */
+      cacheSave293(false);
+      return;
+    }
     if(diff185 === false) return;              // اتأجل لشغل جاري
     const applied = await loadAllData(true);   /* م179: بيتأكد تاني بعد وصول الرد */
     if(applied === false) return;
@@ -4779,6 +4981,13 @@ async function refreshData(){
   toast('جاري تحديث البيانات...');
   let done185 = false;
   try{ done185 = (await syncSince()) === true; }catch(e){}   /* م185ب: الفرق الأول */
+  if(done185){   /* م297: «تحديث البيانات» بيتأكد كمان إن الجهاز عنده كل حاجة القاعدة عندها */
+    try{
+      const v = await cacheVerifySure297();
+      if(!v.bad.length && !_verifyLater297) verifyStamp298();
+      if(v.bad.length){ done185 = false; await cacheLogBad297('⚠️ البيانات على الجهاز كانت ناقصة — اتعمل تحميل كامل («تحديث البيانات»): ' + cacheBadTxt297(v.bad)); }
+    }catch(e){}
+  }
   if(!done185) await loadAllData();   /* م185: لو فيه تحميل شغال بيستناه بدل ما يعمل واحد جديد */
   refreshContent();
   cacheSave293(false);   /* م293 */
@@ -6345,13 +6554,70 @@ function openNewJobModal(carId){
     <button class="btn btn-accent" id="jobSaveBtn" style="width:100%" onclick="saveNewJob('${carId}')">إنشاء أمر الشغل</button>
   `);
 }
+/* ============ م298: أمر شغل جديد بيسأل القاعدة — مش ذاكرة الجهاز بس ============
+   حادثة «مخزن 2» (2/12/2026): ذاكرة الجهاز كانت ناقصة الفواتير ⇐ أوامر متفوترة باينة «مفتوحة». ومنع التكرار كان بيبص على الجهاز بس:
+   ذاكرة ناقصة أمر مفتوح ⇐ كان ممكن يتفتح أمر تاني لنفس العربية · ذاكرة ناقصة فاتورة ⇐ كان بيمنع أمر جديد صح.
+   دلوقتي بنجيب من القاعدة أوامر العربية دي وفواتيرها ونجمعها مع اللي على الجهاز (اللي لسه في الطريق للقاعدة):
+   الأمر «مفتوح» لو مش ملغي (لا هنا ولا هناك) ومفيش عليه فاتورة شغالة (الفاتورة الملغية في أي ناحية = ملغية — مابترجعش).
+   ولو القاعدة فيها حاجة مش على الجهاز ⇐ بتتضاف للجهاز (الشاشة تتصلّح) والفحص الكامل (م298) يشتغل بعد ثواني.
+   النت واقع / القاعدة ما ردتش في 5 ثواني ⇐ فحص الجهاز زي الأول (نفس قرار سيف في م259). */
+async function carOpenJob298(carId){
+  const local = ()=>({ job:DB.jobs.find(j=>j.carId===carId && !isJobClosed(j)) || null, offline:true, closedIds:new Set() });
+  if(!carId || !sb || typeof sb.from !== 'function') return local();
+  const until = Date.now() + _jobInvCheckMs;   // م298ر: 5 ثواني للسؤالين مع بعض (مش 5 لكل واحد)
+  const race = (q)=>{
+    let timer = null;
+    return Promise.race([q, new Promise((_, rej)=>{ timer = setTimeout(()=>rej(new Error('timeout')), Math.max(0, until - Date.now())); })])
+      .then(r=>{ clearTimeout(timer); return r; }, e=>{ clearTimeout(timer); throw e; });
+  };
+  let srvJobs, srvInv;
+  try{
+    const rj = await race(sb.from(TABLE_MAP.jobs).select('id,data').eq('data->>carId', carId));
+    if(!rj || rj.error || !Array.isArray(rj.data)) return local();
+    srvJobs = rj.data.map(r=>r && r.data).filter(x=>x && x.id && x.carId === carId);
+    const ids = Array.from(new Set(srvJobs.map(x=>x.id).concat(DB.jobs.filter(j=>j.carId===carId).map(j=>j.id))));
+    if(ids.length){
+      const ri = await race(sb.from(TABLE_MAP.invoices).select('id,data').in('data->>jobId', ids));
+      if(!ri || ri.error || !Array.isArray(ri.data)) return local();
+      srvInv = ri.data.map(r=>r && r.data).filter(x=>x && x.id && x.jobId);
+    } else srvInv = [];
+  }catch(e){ return local(); }
+  const jobs = new Map();
+  DB.jobs.forEach(j=>{ if(j && j.carId === carId) jobs.set(j.id, { loc:j, srv:null }); });
+  srvJobs.forEach(x=>{ const e = jobs.get(x.id); if(e) e.srv = x; else jobs.set(x.id, { loc:null, srv:x }); });
+  const invs = new Map();
+  srvInv.forEach(x=>invs.set(x.id, { srv:x, loc:null }));
+  const jobIds = new Set(jobs.keys());
+  DB.invoices.forEach(i=>{ if(!i || !jobIds.has(i.jobId)) return; const e = invs.get(i.id); if(e) e.loc = i; else invs.set(i.id, { srv:null, loc:i }); });
+  const liveInvFor = (jobId)=>Array.from(invs.values()).some(e=>((e.srv || e.loc).jobId === jobId) && !(e.srv && e.srv.cancelled) && !(e.loc && e.loc.cancelled));
+  let open = null;
+  const closedIds = new Set();
+  jobs.forEach((e, id)=>{
+    const cancelled = (e.srv && e.srv.status === 'ملغاة') || (e.loc && e.loc.status === 'ملغاة');
+    if(cancelled || liveInvFor(id)) closedIds.add(id);
+    else if(!open) open = e.loc || e.srv;
+  });
+  /* الجهاز كان ناقصه حاجة من القاعدة ⇐ نضيفها (لو مفيش حفظ شغال) ونشغّل الفحص الكامل */
+  const missJ = srvJobs.filter(x=>!jobs.get(x.id).loc), missI = srvInv.filter(x=>!invs.get(x.id).loc);
+  if(missJ.length || missI.length){
+    if(!_pendingSaves && !_unsavedKeys.has('jobs') && !_unsavedKeys.has('invoices')){
+      missJ.forEach(x=>_applyRemote('jobs', { eventType:'INSERT', new:{ id:x.id, data:x } }));
+      missI.forEach(x=>_applyRemote('invoices', { eventType:'INSERT', new:{ id:x.id, data:x } }));
+    }
+    console.warn('م298: الجهاز كان ناقصه من القاعدة', missJ.length, 'أمر ·', missI.length, 'فاتورة — للعربية', carId);
+    verifySoon298();
+  }
+  return { job:open, offline:false, closedIds };
+}
 async function saveNewJob(carId){
   if(!can('jobs.create')){ toast('مالكش صلاحية إنشاء أوامر شغل', true); return; }
   const car = DB.cars.find(c=>c.id===carId);
-  // حماية من التكرار: ممنوع أمر شغل جديد لسيارة عندها أمر مفتوح بالفعل
-  const existingOpen = DB.jobs.find(j=>j.carId===carId && !isJobClosed(j));
+  // حماية من التكرار: ممنوع أمر شغل جديد لسيارة عندها أمر مفتوح بالفعل — م298: القاعدة هي اللي بتحكم (والجهاز لو النت واقع)
+  const chk298 = await carOpenJob298(carId);
+  const existingOpen = chk298.job;
   if(existingOpen){
     toast('السيارة دي عندها أمر شغل مفتوح بالفعل (#'+existingOpen.jobNo+') — اقفله أو ألغيه الأول', true);
+    refreshContent();
     return;
   }
   const notes = document.getElementById('jobNotes').value.trim();
@@ -6374,7 +6640,7 @@ async function saveNewJob(carId){
   await saveKey('cars', DB.cars);
   const jobNo179 = await reserveNo('jobNo', DB.jobs, 'jobNo');   /* م164: حجز مركزي */
   /* م179ج: بعد الانتظار على الشبكة — جهاز تاني فتح أمر لنفس العربية في نفس اللحظة؟ */
-  if(DB.jobs.some(j=>j.carId===carId && !isJobClosed(j))){ toast('اتفتح أمر شغل لنفس السيارة من جهاز تاني حالاً', true); closeModal(); refreshContent(); return; }
+  if(DB.jobs.some(j=>j.carId===carId && !isJobClosed(j) && !chk298.closedIds.has(j.id))){ toast('اتفتح أمر شغل لنفس السيارة من جهاز تاني حالاً', true); closeModal(); refreshContent(); return; }
   const job = {
     id: jobId, jobNo: jobNo179,
     carId, customerId: car.customerId, status:'مستلمة',
@@ -24410,17 +24676,57 @@ function expAnomAfterSave276(e){
         { category:'financial', priority:'high', amount:Number(e.amount) || 0, refType:'expense', refId:'big|' + e.id, refNo:e.expNo || null, system:true });
   }catch(x){ /* المراقبة ماتوقفش التسجيل أبداً */ }
 }
+/* ============ م299 (طلب سيف): «✓ تم المراجعة» جنب كل سطر في «محتاج تراجع» ============
+   قبل كده السطر مابيختفيش غير لو المصروف اتمسح أو اتقلّل (يعني كان لازم «يعكس أثره» عشان التنبيه يمشي).
+   دلوقتي (زي «تم الاطلاع» في SAP/Odoo): المصروف نفسه مابيتغيرش — بيتسجل عليه مين راجعه وإمتى وبكام وفي أنهي بند،
+   والسطر يختفي من الصندوق على كل الأجهزة + سطر في سجل العمليات. تاب «🔎 مراجعة المصروفات» بيفضل يعرض كله بعلامة «✓ اتراجع».
+   · المصروف الكبير: لو مبلغه أو بنده اتغيّر بعد المراجعة ⇐ يرجع يظهر.
+   · «البند عدّى المعتاد»: المراجعة على مصروفات البند ده الشهر ده — ومصروف جديد في نفس البند بعد المراجعة ⇐ السطر يرجع يظهر. */
+function expRevOk299(e, f){ const r = e && e[f]; return !!r && _r2_207(Number(r.amt) || 0) === _r2_207(Number(e.amount) || 0) && r.cat === expCatKey276(e); }
+function expCatMonth299(cat, ym){ return operatingExpenses().filter(e=>expCatKey276(e) === cat && ym276(e.date) === ym); }
+function expCatReviewed299(cat, ym){ const l = expCatMonth299(cat, ym); return l.length > 0 && l.every(e=>expRevOk299(e, 'revCat')); }
+function expRevTag299(r){ return r ? `<span style="color:var(--success);font-weight:700;white-space:nowrap">✓ اتراجع — ${escNote(r.by || '—')} ${fmtDate(r.at)}</span>` : ''; }
+/* seen = المبلغ اللي كان قدامه على الشاشة وهو بيدوس — لو اتغيّر (مصروف جديد/تعديل من جهاز تاني) المراجعة مابتتسجلش على حاجة ماشافهاش */
+async function expMarkReviewed299(kind, ref, seen){
+  if(!canScreen('finance')){ toast('المراجعة للي معاه شاشة «الخزنة والحسابات»', true); return; }
+  const stamp = (e)=>({ by:actorName(), staffId:(session && session.staffId) || null, at:new Date().toISOString(), amt:_r2_207(Number(e.amount) || 0), cat:expCatKey276(e) });
+  const changed = ()=>{ toast('⚠️ الأرقام اتغيّرت من وقت ما فتحت الشاشة (مصروف جديد أو تعديل) — بص على السطر تاني وبعدين «✓ تم المراجعة»', true); refreshContent(); };
+  const cur = ym276(new Date());
+  let log = '';
+  if(kind === 'big'){
+    const e = DB.expenses.find(x=>x.id === ref);
+    if(!e || expRevOk299(e, 'revBig') || ym276(e.date) !== cur || !expBigEntries276([e]).length){ refreshContent(); return; }   // مابقاش محتاج مراجعة
+    if(seen != null && _r2_207(Number(seen)) !== _r2_207(Number(e.amount) || 0)) return changed();
+    e.revBig = stamp(e);
+    log = '✓ تم مراجعة مصروف كبير' + (e.expNo ? ' #' + e.expNo : '') + ' — ' + expCatKey276(e) + ' ' + money(e.amount);
+  } else {
+    const cat = String(ref || '');
+    const r = expCatStats276().find(x=>x.cat === cat && x.over);
+    if(!r || expCatReviewed299(cat, cur)){ refreshContent(); return; }   // البند مابقاش فوق المعتاد / اتراجع خلاص
+    if(seen != null && _r2_207(Number(seen)) !== _r2_207(r.now)) return changed();
+    const l = expCatMonth299(cat, cur).filter(e=>!expRevOk299(e, 'revCat'));
+    l.forEach(e=>{ e.revCat = stamp(e); });
+    log = '✓ تم مراجعة بند «' + cat + '» (فوق المعتاد) الشهر ده: ' + money(r.now) + ' — ' + l.length + ' مصروف';
+  }
+  await saveKey('expenses');
+  await logAction(log);
+  toast('✓ اتسجّلت المراجعة');
+  refreshContent();
+}
 /* صندوق «محتاج تراجع» فوق شاشة المصروفات — للي معاه شاشة الخزنة (نفس قاعدة الأرصدة) */
 function expAnomBoxHTML276(){
   if(!canScreen('finance')) return '';
   const cur = ym276(new Date());
-  const over = expCatStats276().filter(r=>r.over);
-  const big = expBigEntries276(DB.expenses.filter(e=>ym276(e.date) === cur));
+  const over = expCatStats276().filter(r=>r.over && !expCatReviewed299(r.cat, cur));   /* م299 */
+  const big = expBigEntries276(DB.expenses.filter(e=>ym276(e.date) === cur)).filter(x=>!expRevOk299(x.e, 'revBig'));
   if(!over.length && !big.length) return '';
-  const lines = over.map(r=>`🚨 <b>${escNote(r.cat)}</b>: ${money(r.now)} الشهر ده — المعتاد من ${money(r.lo)} لـ${money(r.hi)} (آخر ${r.n} شهور)`)
-    .concat(big.map(x=>`💸 مصروف واحد كبير${x.e.expNo ? ' #' + x.e.expNo : ''}: ${escNote(expCatKey276(x.e))} <b>${money(x.e.amount)}</b> — المعتاد للمصروف الواحد في البند ده حوالي ${money(x.med)} · سجّله ${escNote(x.e.actor || x.e.recordedBy || '—')}`));
+  const btn = (attrs)=>`<button class="btn btn-sm" style="white-space:nowrap" ${attrs}>✓ تم المراجعة</button>`;
+  const lines = over.map(r=>({ t:`🚨 <b>${escNote(r.cat)}</b>: ${money(r.now)} الشهر ده — المعتاد من ${money(r.lo)} لـ${money(r.hi)} (آخر ${r.n} شهور)`,
+      b:btn(`data-cat="${escAttr(r.cat)}" onclick="expMarkReviewed299('cat', this.getAttribute('data-cat'), ${_r2_207(r.now)})"`) }))
+    .concat(big.map(x=>({ t:`💸 مصروف واحد كبير${x.e.expNo ? ' #' + x.e.expNo : ''}: ${escNote(expCatKey276(x.e))} <b>${money(x.e.amount)}</b> — المعتاد للمصروف الواحد في البند ده حوالي ${money(x.med)} · سجّله ${escNote(x.e.actor || x.e.recordedBy || '—')}`,
+      b:btn(`onclick="expMarkReviewed299('big','${escAttr(x.e.id)}', ${_r2_207(Number(x.e.amount) || 0)})"`) })));
   return `<div class="anom-box"><div class="anom-h"><span>🚨 محتاج تراجع (${lines.length})</span><button class="btn btn-sm" onclick="setExpenseView('audit')">🔎 مراجعة المصروفات</button></div>
-    ${lines.slice(0, 5).map(l=>`<div class="anom-l">${l}</div>`).join('')}
+    ${lines.slice(0, 5).map(l=>`<div class="anom-l rv299"><div>${l.t}</div>${l.b}</div>`).join('')}
     ${lines.length > 5 ? `<div class="muted" style="font-size:12px;margin-top:4px">و${lines.length - 5} كمان في «🔎 مراجعة المصروفات»</div>` : ''}</div>`;
 }
 /* 📈 كل بند: الشهر ده · اللي فات · اللي قبله · المعتاد — فوق «تقارير المصروفات» */
@@ -24553,9 +24859,9 @@ function renderExpAudit276(){
     <div class="muted" style="font-size:11.5px;margin-top:6px">${a.list.length} عملية في الفترة · بنعلّم على اللي يستاهل نظرة — مش معناه إن فيه غلط. دوس على أي سطر تفتحه في القايمة.</div>
   </div>
   ${sec('🚨 بنود فوق المعتاد الشهر ده', over.length, 'البند عدّى أعلى شهر في آخر 6 شهور بأكتر من 20%.',
-    `<table><thead><tr><th>البند</th><th>الشهر ده</th><th>المعتاد</th></tr></thead><tbody>${over.map(r=>`<tr><td><b>${escNote(r.cat)}</b></td><td style="color:var(--danger);font-weight:800">${money(r.now)}</td><td>${money(r.lo)} — ${money(r.hi)}</td></tr>`).join('')}</tbody></table>`)}
+    `<table><thead><tr><th>البند</th><th>الشهر ده</th><th>المعتاد</th></tr></thead><tbody>${over.map(r=>`<tr><td><b>${escNote(r.cat)}</b>${expCatReviewed299(r.cat, ym276(new Date())) ? '<div style="font-size:11.5px">' + expRevTag299(expCatMonth299(r.cat, ym276(new Date())).map(e=>e.revCat).sort((a, b)=>String(b.at).localeCompare(String(a.at)))[0]) + '</div>' : ''}</td><td style="color:var(--danger);font-weight:800">${money(r.now)}</td><td>${money(r.lo)} — ${money(r.hi)}</td></tr>`).join('')}</tbody></table>`)}
   ${sec('💸 مصروف واحد كبير على غير العادة', a.big.length, 'المصروف أكبر من 3 أضعاف المصروف المعتاد في نفس البند.',
-    th('المعتاد') + cap276(a.big).map(x=>expAudRow276(x.e, 'حوالي ' + money(x.med) + ' (×' + x.x + ')')).join('') + '</tbody></table>' + capNote276(a.big))}
+    th('المعتاد') + cap276(a.big).map(x=>expAudRow276(x.e, 'حوالي ' + money(x.med) + ' (×' + x.x + ')' + (expRevOk299(x.e, 'revBig') ? '<div>' + expRevTag299(x.e.revBig) + '</div>' : ''))).join('') + '</tbody></table>' + capNote276(a.big))}
   ${sec('🔁 شكله متسجّل أكتر من مرة', a.dups.length, 'نفس البند ونفس المبلغ كذا مرة ورا بعض (كل مرة بعد اللي قبلها بـ3 أيام أو أقل) — اتأكد إنهم مصروفات مختلفة فعلاً. دوس على أي رقم تفتحه.',
     `<table><thead><tr><th>البند</th><th>المبلغ</th><th>كام مرة</th><th>من — لحد</th><th>سجّلها</th><th>أرقام العمليات</th></tr></thead><tbody>${cap276(a.dups).map(cl=>`<tr>
       <td><b>${escNote(expCatKey276(cl[0]))}</b>${cl.length > 5 ? '<div class="muted" style="font-size:11px">كتير — ممكن يكون مصروف يومي عادي</div>' : ''}</td>
@@ -35991,17 +36297,17 @@ function renderActivityLog(){
       <div class="form-row"><label class="f-label">الموظف / القسم</label>
         <select class="f" onchange="auditFilters.actor=this.value;refreshAuditTable()">
           <option value="">الكل</option>
-          ${actors.map(a=>`<option value="${a}" ${auditFilters.actor===a?'selected':''}>${a}</option>`).join('')}
+          ${actors.map(a=>`<option value="${escAttr(a)}" ${auditFilters.actor===a?'selected':''}>${escNote(a)}</option>`).join('')}
         </select>
       </div>
       <div class="form-row"><label class="f-label">نوع العملية (بحث حر)</label>
-        <input class="f" placeholder="صرف، فاتورة، إلغاء، جرد..." value="${auditFilters.text}" oninput="auditFilters.text=this.value;refreshAuditTable()"></div>
-      <div class="form-row"><label class="f-label">من تاريخ</label><input class="f" type="date" value="${auditFilters.dateFrom}" onchange="auditFilters.dateFrom=this.value;refreshAuditTable()"></div>
-      <div class="form-row"><label class="f-label">إلى تاريخ</label><input class="f" type="date" value="${auditFilters.dateTo}" onchange="auditFilters.dateTo=this.value;refreshAuditTable()"></div>
+        <input class="f" placeholder="صرف، فاتورة، إلغاء، جرد..." value="${escAttr(auditFilters.text)}" oninput="auditFilters.text=this.value;refreshAuditTable()"></div>
+      <div class="form-row"><label class="f-label">من تاريخ</label><input class="f" type="date" value="${escAttr(auditFilters.dateFrom)}" onchange="auditFilters.dateFrom=this.value;refreshAuditTable()"></div>
+      <div class="form-row"><label class="f-label">إلى تاريخ</label><input class="f" type="date" value="${escAttr(auditFilters.dateTo)}" onchange="auditFilters.dateTo=this.value;refreshAuditTable()"></div>
     </div>
     <div class="grid g2" style="max-width:520px">
       <div class="form-row"><label class="f-label">رقم أمر شغل / فاتورة</label>
-        <input class="f" placeholder="مثال: 0010" value="${auditFilters.refNo}" oninput="auditFilters.refNo=this.value;refreshAuditTable()"></div>
+        <input class="f" placeholder="مثال: 0010" value="${escAttr(auditFilters.refNo)}" oninput="auditFilters.refNo=this.value;refreshAuditTable()"></div>
       <div class="form-row" style="align-self:flex-end"><button class="btn btn-sm" onclick="auditFilters={actor:'',text:'',dateFrom:'',dateTo:'',refNo:''};_auditOldRows=[];_auditFetchState={from:'',to:'',loading:false,error:false};refreshContent()">مسح الفلاتر</button></div>
     </div>
   </div>
@@ -36026,7 +36332,7 @@ function auditRowsHTML(){
     if(f.text && !smartMatch(f.text, [l.text, l.actor, l.role, l.device])) return false;   // م126: بحث ذكي
     if(f.dateFrom && new Date(l.date) < localDayStart(f.dateFrom)) return false;   /* م154: توقيت محلي */
     if(f.dateTo && new Date(l.date) > localDayEnd(f.dateTo)) return false;
-    if(f.refNo && !l.text.includes('#'+f.refNo.trim())) return false;
+    if(f.refNo && !String(l.text||'').includes('#'+f.refNo.trim())) return false;   // م300: سطر من غير نص مايوقعش الشاشة
     return true;
   });
   const shown = list.slice(0, auditShowLimit);
@@ -36043,11 +36349,13 @@ function auditRowsHTML(){
       <button class="btn btn-sm btn-accent" onclick="auditShowMore()">⬇ تحميل المزيد (${Math.min(100, list.length-shown.length)} كمان)</button>
       <button class="btn btn-sm" onclick="auditShowLimit=Infinity;auditShowMore()">عرض الكل (${list.length.toLocaleString(NUM_LOCALE)})</button></td></tr>`;
   if(shown.length===0 && !extraRow) return `<tr><td colspan="4" class="empty">لا توجد عمليات مطابقة</td></tr>`;
+  /* م300: السجل بيتحفظ زي ما اتكتب (فيه أسامي عملاء/بنود/ملاحظات كتبها موظفين) ⇐ بيتعرض ككلام بس هنا، عمره ما يتنفذ كـ HTML.
+     ⚠️ ماحدش يأمّن الكلام قبل logAction (هيظهر هنا متشوّه &amp;lt;) — التأمين مكانه هنا. */
   return shown.map(l=>`<tr>
     <td style="white-space:nowrap">${fmtDateTime(l.date)}</td>
-    <td style="font-weight:700">${l.actor||l.role||'—'}</td>
-    <td class="muted" style="font-size:11.5px">${l.device||'—'}</td>
-    <td>${l.text}</td></tr>`).join('') + extraRow;
+    <td style="font-weight:700">${escNote(l.actor||l.role||'—')}</td>
+    <td class="muted" style="font-size:11.5px">${escNote(l.device||'—')}</td>
+    <td>${escNote(l.text)}</td></tr>`).join('') + extraRow;
 }
 
 /* ======================= SETTINGS (owner only) ======================= */
@@ -36704,7 +37012,7 @@ function setBusy(on){
     'estSendRequest','estSavePrep',   /* م231 */
     'saveSalaryPay',   /* م238 */
     'doCancelInvoice283', 'doReopenJob283',
-    'cntConfirm290'];   /* م290: تأكيد عدّ صنف في الجرد */   /* م283: إلغاء/إعادة فتح فاتورة بتعكس فلوس ⇒ لازم القفل وسجل انقطاع الكهربا */
+    'cntConfirm290', 'expMarkReviewed299'];   /* م290: تأكيد عدّ صنف في الجرد */   /* م283: إلغاء/إعادة فتح فاتورة بتعكس فلوس ⇒ لازم القفل وسجل انقطاع الكهربا */
   const origs248 = {}; opNames.forEach(n=>{ origs248[n] = window[n]; });
   opNames.forEach(name=>{
     const orig = window[name];
