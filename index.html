@@ -675,8 +675,13 @@ body.busy button{pointer-events:none;opacity:.55;}
 #busyBar{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:var(--surface-3);border:1px solid var(--accent);color:var(--accent);padding:10px 22px;border-radius:24px;font-size:13.5px;font-weight:800;z-index:500;display:none;box-shadow:0 6px 20px rgba(0,0,0,.4);}
 #printArea{display:none;}
 @media print{
+  /* م303 (طلب سيف): حواف المتصفح صفر ⇐ مالوش مكان يكتب فيه اللينك/التاريخ/اسم الصفحة/رقم الصفحة.
+     الهوامش بقت جوه الورقة (padding) وبتتكرر في كل صفحة (box-decoration-break). المقاس A4 (اللي ليها مقاس/اتجاه خاص بتكسب لأنها بعده) */
+  @page{size:A4;margin:0}
+  html,body{background:#fff !important}
   body > *:not(#printArea){display:none !important;}
-  #printArea{display:block !important;background:#fff;color:#111;padding:20px;font-family:Tahoma,Arial,sans-serif;}
+  #printArea{display:block !important;background:#fff;color:#111;padding:9mm 11mm 8mm;position:relative;-webkit-box-decoration-break:clone;box-decoration-break:clone;font-family:Tahoma,Arial,sans-serif;}
+  #printArea .pstamp303{position:absolute;top:4mm;left:11mm;font-size:9px;line-height:1;color:#444;white-space:nowrap;direction:rtl}   /* أول 3-4 مللي الطابعة مابتطبعش فيهم */
   #printArea h1{font-size:20px;margin-bottom:2px;}
   #printArea .pmuted{color:#555;font-size:13px;}
   #printArea table{width:100%;border-collapse:collapse;margin-top:16px;}
@@ -884,7 +889,7 @@ function deviceWaitingHTML(){
     <div id="devWaitMsg" class="muted" style="font-size:12.5px;min-height:18px;margin-bottom:10px">بيحاول تاني...</div>
     <button class="btn btn-accent" style="width:100%" onclick="location.reload()">🔄 جرّب تاني دلوقتي</button>
     <p class="muted" style="font-size:11.5px;margin:10px 0 0;line-height:1.8">
-      لو صاحب المركز متأكد إن الجهاز محتاج تفعيل من جديد فعلاً:
+      لو صاحب المركز غيّر باسورد المركز، أو متأكد إن الجهاز محتاج تفعيل من جديد:
       <a href="#" id="devShowAct" onclick="showDeviceActivationForm();return false;" style="color:var(--accent)">افتح شاشة التفعيل</a>
     </p>
   </div></div>`;
@@ -924,18 +929,30 @@ function deviceActivationHTML(){   // م78: مفيش حالة "مع تخطي" �
       دي <b>مش</b> بيانات دخول الموظفين، دي بيانات المركز اللي عند صاحب المركز.</span>
     </p>
     <div class="form-row"><label class="f-label">إيميل المركز</label>
-      <input class="f" id="devEmail" type="email" autocomplete="username" dir="ltr" placeholder="name@example.com"></div>
+      <input class="f" id="devEmail" ${noSaveAttrs304(false)} inputmode="email" dir="ltr" placeholder="name@example.com"></div>
     <div class="form-row"><label class="f-label">كلمة سر المركز</label>
-      <input class="f" id="devPass" type="password" autocomplete="current-password" dir="ltr"
+      <input class="f" id="devPass" ${noSaveAttrs304(true)} dir="ltr"
         onkeydown="if(event.key==='Enter')activateDevice()"></div>
+    <div class="muted" style="font-size:11px;margin:-4px 0 8px">🔒 المتصفح مش هيحفظ الإيميل ولا كلمة السر دي على الجهاز</div>
     <div id="devErr" style="color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:8px"></div>
     <button class="btn btn-accent" id="devBtn" style="width:100%" onclick="activateDevice()">تفعيل الجهاز</button>
     <p class="muted" style="font-size:11.5px;margin:8px 0 0;line-height:1.8">مفيش دخول من غير تفعيل — التفعيل مرة واحدة وخلاص. لو مش معاك بيانات المركز، كلم صاحب المركز.</p>
   </div></div>`;
 }
+/* ============ م304 (سيف: «إيميل وباسورد المركز معايا أنا بس — مفيش مخلوق يعرفهم») ============
+   صفحة التفعيل كانت متعلّمة «اسم مستخدم + كلمة سر» ⇐ Edge/Chrome بيقولوا «تحفظ كلمة السر؟» ولو حد داس حفظ
+   الباسورد بيفضل على الجهاز ويتكتب لوحده لأي حد. دلوقتي: مفيش خانة «باسورد» في نظر المتصفح (خانة نص بنقط ●●●)
+   ومن غير autocomplete ولا اسم ثابت ⇐ مفيش «تحفظ؟» ومفيش كتابة تلقائية. المتصفح القديم اللي مايعرفش النقط ⇐ باسورد «جديد» (مابيتكتبش لوحده). */
+function noSaveAttrs304(secret){
+  let dots = false;
+  try{ dots = !!(secret && window.CSS && CSS.supports && CSS.supports('-webkit-text-security', 'disc')); }catch(e){}
+  const type = !secret ? 'type="text"' : dots ? 'type="text" style="-webkit-text-security:disc"' : 'type="password"';
+  return type + ' autocomplete="' + (secret && !dots ? 'new-password' : 'off') + '" autocapitalize="off" autocorrect="off" spellcheck="false" name="mx' + tcRand() + '" data-lpignore="true" data-1p-ignore="true" data-form-type="other"';
+}
 async function activateDevice(){
   const email = ((document.getElementById('devEmail')||{}).value||'').trim();
   const pass  = (document.getElementById('devPass')||{}).value||'';
+  try{ document.getElementById('devPass').value = ''; }catch(e){}   /* م304: الباسورد مابيفضلش مكتوب في الصفحة */
   const err = document.getElementById('devErr');
   const btn = document.getElementById('devBtn');
   if(!email || !pass){ if(err) err.textContent='اكتب الإيميل وكلمة السر'; return; }
@@ -1038,7 +1055,8 @@ async function devPing(extra){
     if(!r.data || typeof r.data !== 'object') return null;
     _devState.ok = true; _devState.row = r.data;
     if(r.data.blocked){ devLockNow(); return r.data; }
-    try{ localStorage.removeItem(DEV_BLOCK_FLAG); localStorage.setItem(DEV_OK_KEY293, String(Date.now())); }catch(e){}   /* م293: آخر مرة اتأكدنا إن الجهاز مش محظور */
+    if(r.data.approved === false){ devPendingNow(r.data); return r.data; }   /* م304: مستني الموافقة (في أي وقت — مش وقت الفتح بس) */
+    try{ localStorage.removeItem(DEV_BLOCK_FLAG); localStorage.setItem(DEV_OK_KEY293, String(Date.now())); }catch(e){}   /* م293: آخر مرة اتأكدنا إن الجهاز مش محظور (ومتوافق عليه) */
     return r.data;
   }catch(e){ return null; }
 }
@@ -1070,11 +1088,83 @@ function devBlockedHTML(){
 async function devBootGuard(){
   const r = await devPing({});
   if(r && r.blocked) return true;
+  if(r && r.approved === false){ devPendingNow(r); return true; }   /* م304: مستني موافقة صاحب المركز */
+  /* م304 (مراجعة أمان): جهاز عمره ما اتأكدنا منه والسيرفر مارّدش (نت/مهلة) ⇐ مانفتحش من غير ما نتأكد — كان بيفتح عادي.
+     الجهاز اللي اتأكدنا منه قبل كده (شغال من زمان) بيفتح زي الأول · ملف الأجهزة مش متنفذ (ok=false) ⇐ زي الأول */
+  if(!r && _devState.ok !== false && !devWasOk304()){ devPendingNow({}, true); return true; }
   if(r && r.isNew) window._devNew = true;
   return false;
 }
+function devWasOk304(){ try{ return !!localStorage.getItem(DEV_OK_KEY293); }catch(e){ return true; } }
+/* ============ م304: ⏳ أي جهاز (أو متصفح) جديد مستني موافقة صاحب المركز ============
+   سيف: «عايز أحظر الجهاز نفسه مش المتصفح». المتصفح مابيدّيش أي موقع رقم الجهاز (سيريال/IMEI) — ده قانون Microsoft/Google/Apple.
+   الحل: أي متصفح/أبلكيشن جديد = جهاز جديد بيتسجل «مستني الموافقة» (ملف SQL م304) ⇐ واحد محظور فتح من متصفح تاني بيقف هنا.
+   مفيش تحميل بيانات وهو مستني · بيكمّل لوحده أول ما صاحب المركز يوافق (مزامنة لحظية + كل 15 ثانية).
+   صاحب المركز على جهاز جديد ⇐ يوافق عليه بنفسه بالرقم السري بتاعه (عشان مايتقفلش برا لو مامعاهوش جهاز تاني).
+   ملف م304 لسه ماتنفذش ⇐ مفيش «approved» ⇐ كل حاجة زي الأول بالظبط. */
+function devPendingNow(r, unsure){
+  const mode = unsure ? 'u' : 'p';
+  if(window._devPending && window._devPendMode === mode) return;   // نفس الشاشة ظاهرة خلاص
+  window._devPending = true; window._devPendMode = mode;
+  try{ cacheWipe293(); }catch(e){}
+  session = null;
+  try{ const ov = document.getElementById('modalOverlay'); if(ov && !document.getElementById('devOwnPin')) ov.remove(); }catch(e){}
+  const root = document.getElementById('root'); if(root) root.innerHTML = devPendingHTML(r || {}, unsure);
+  devPendingWatch();
+}
+function devPendingHTML(r, unsure){
+  const id = String(devId() || '');
+  return `
+  <div class="login-wrap"><div class="login-card" style="text-align:right;max-width:520px">
+    ${unsure ? `<p class="login-title">🔄 بنتأكد من الجهاز ده…</p>
+    <p class="login-sub" style="line-height:2">مش قادر أوصل للسيرفر عشان أتأكد إن الجهاز ده <b>متوافق عليه</b> — بيحاول لوحده كل 15 ثانية.<br>لو الجهاز جديد، صاحب المركز لازم يوافق عليه من «⚙️ الإعدادات ← 📱 الأجهزة».</p>`
+    : `<p class="login-title">⏳ الجهاز ده مستني موافقة صاحب المركز</p>
+    <p class="login-sub" style="line-height:2">الجهاز اتفعّل، بس <b>أي جهاز جديد لازم صاحب المركز يوافق عليه الأول</b> من «⚙️ الإعدادات ← 📱 الأجهزة».<br>أول ما يوافق، الجهاز هيكمّل لوحده.</p>`}
+    <div class="card" style="padding:10px 12px;font-size:12.5px;line-height:1.9">الجهاز: <b>${escNote(devAutoLabel(r))}</b>${r.browser ? ' · ' + escNote(r.browser) : ''}${r.app ? ' · تطبيق' : ''}<br>رقمه: <span dir="ltr" style="font-family:monospace">${escNote(id.slice(-6))}</span></div>
+    <button class="btn btn-accent" style="width:100%;margin-top:10px" onclick="devPendingCheck(true)">🔄 اتأكد دلوقتي</button>
+    <p class="muted" style="font-size:11.5px;margin:10px 0 0;line-height:1.8">صاحب المركز؟ <a href="#" style="color:var(--accent)" onclick="openDevOwnerApprove();return false;">وافق على الجهاز ده بالرقم السري بتاعك</a></p>
+  </div></div>`;
+}
+async function devPendingCheck(manual){
+  if(window._devLocked) return;
+  const r = await devPing({});   // محظور ⇐ devPing بيقفله (devLockNow)
+  if(window._devLocked) return;
+  if(r && r.approved !== false){ try{ location.reload(); }catch(e){} return; }
+  if(manual) toast(r ? 'لسه مستني موافقة صاحب المركز' : 'مفيش اتصال دلوقتي — جرّب تاني', !r);
+}
+function devPendingWatch(){
+  if(window._devPendT) return;
+  try{ window._devPendT = setInterval(()=>{ devPendingCheck(false); }, 15000); if(window._devPendT && window._devPendT.unref) window._devPendT.unref(); }catch(e){}
+  try{
+    const id = devId();
+    if(id && sb && typeof sb.channel === 'function') sb.channel('devp-' + id).on('postgres_changes', { event:'UPDATE', schema:'public', table:'devices', filter:'id=eq.' + id }, p=>{
+      const d = p && p.new && p.new.data; if(d && (d.blocked || d.approved !== false)) devPendingCheck(false); }).subscribe();
+  }catch(e){}
+}
+function openDevOwnerApprove(){
+  openModal(`<h3>✅ أنا صاحب المركز — وافق على الجهاز ده</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:8px">اكتب الرقم السري بتاع «صاحب المركز» (اللي بتدخل بيه من «🔑 دخول الأقسام»).</div>
+    <div class="form-row"><input class="f" id="devOwnPin" ${noSaveAttrs304(true)} inputmode="numeric" dir="ltr" onkeydown="if(event.key==='Enter')devOwnerApprove()"></div>
+    <div id="devOwnErr" style="color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:6px"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="devOwnerApprove()">✅ وافق على الجهاز ده</button>`);
+}
+async function devOwnerApprove(){
+  const err = document.getElementById('devOwnErr');
+  const el = document.getElementById('devOwnPin'), pin = String((el && el.value) || '').trim();
+  if(el) el.value = '';
+  if(!pin){ if(err) err.textContent = 'اكتب الرقم السري'; return; }
+  /* م304 (مراجعة أمان): الرقم بيتشيّك على السيرفر (device_self_approve) — للجهاز ده بس، و5 مرات غلط ⇐ قفل ربع ساعة على السيرفر */
+  let r = null;
+  try{ r = await sb.rpc('device_self_approve', { p_id:devId(), p_pin:pin }); }catch(e){ r = { error:e }; }
+  if(!r || r.error){ if(err) err.textContent = 'مش قادر أتأكد دلوقتي — راجع النت وجرّب تاني'; return; }
+  const d = r.data || {};
+  if(d.ok){ try{ location.reload(); }catch(e){} return; }
+  if(err) err.textContent = d.locked ? 'محاولات غلط كتير — الموافقة من الجهاز ده اتقفلت ربع ساعة'
+    : d.legacy ? 'الرقم السري بتاعك متسجل بطريقة قديمة — ادخل مرة بحساب صاحب المركز من أي جهاز تاني وبعدين جرّب'
+    : 'الرقم السري غلط';
+}
 /* المزامنة اللحظية لسطر الجهاز ده بس (قناة لوحدها — لو الجدول مش موجود ماتوقعش قناة البيانات) + نبضة كل 5 دقايق */
-function devOnRemote(p){ const d = p && p.new && p.new.data; if(d && d.blocked) devLockNow(); }
+function devOnRemote(p){ const d = p && p.new && p.new.data; if(d && d.blocked) devLockNow(); else if(d && d.approved === false) devPendingNow(d); }   /* م304 */
 function devPresenceSet(state){
   const m = {};
   Object.entries(state || {}).forEach(([k, metas])=>{ const a = Array.isArray(metas) ? metas : []; const x = a[a.length - 1] || {}; m[k] = { staff:x.staff || null, at:x.at || null }; });
@@ -1126,16 +1216,41 @@ function devStartWatch(){
     const id = devId();
     _devState.ch = sb.channel('dev-' + id).on('postgres_changes', { event:'UPDATE', schema:'public', table:'devices', filter:'id=eq.' + id }, devOnRemote).subscribe();
   }catch(e){}
+  /* م304: جهاز جديد اتسجل وصاحب المركز فاتح ⇐ يعرف في نفس اللحظة */
+  try{
+    sb.channel('dev-new304').on('postgres_changes', { event:'INSERT', schema:'public', table:'devices' }, p=>{
+      const d = p && p.new && p.new.data; if(d && d.approved === false && isOwnerSession()) devOwnerPendingAlert(); }).subscribe();
+  }catch(e){}
 }
 /* بعد دخول أي يوزر: آخر مين دخل من الجهاز ده — وأول دخول من جهاز جديد ⇐ إشعار لصاحب المركز */
 async function devAfterLogin(){
   const r = await devPing({ lastStaff:actorName(), lastLoginAt:new Date().toISOString() });
   if(!r || r.blocked) return;
   devPresenceTrack();   /* م253ب */
-  if(r.isNew || window._devNew){
+  if((r.isNew || window._devNew) && r.approved === undefined){   /* م304: من غير ملف م304 بس — بعده صاحب المركز بيوافق قبل أي دخول */
     window._devNew = false;
-    notify('device_new', '📱 جهاز جديد اتسجل على السيستم: ' + devAutoLabel(r) + ' (' + (r.browser || '') + (r.app ? ' — تطبيق' : '') + ') — أول دخول منه: ' + actorName(), { category:'system' });
+    notify('device_new', '📱 جهاز جديد اتسجل على السيستم: ' + devTxt304(devAutoLabel(r)) + ' (' + devTxt304(r.browser) + (r.app ? ' — تطبيق' : '') + ') — أول دخول منه: ' + actorName(), { category:'system' });
   }
+  window._devNew = false;
+  devOwnerPendingAlert();   /* م304 */
+}
+/* م304: نوع الجهاز/المتصفح بيبعتهم الجهاز نفسه ⇐ مايدخلوش إشعار فيهم علامات (الإشعار بيتعرض زي ما هو) */
+function devTxt304(s){ return String(s == null ? '' : s).replace(/[<>&"'`]/g, '').slice(0, 40); }
+/* م304: صاحب المركز دخل ⇐ لو فيه أجهزة مستنية موافقته: إشعار (مرة لكل جهاز) + تنبيه */
+async function devOwnerPendingAlert(){
+  if(!isOwnerSession() || !sb || typeof sb.from !== 'function') return;
+  try{
+    const r = await sb.from('devices').select('id,data');
+    if(!r || r.error) return;
+    const pend = (r.data || []).map(x=>Object.assign({ id:x.id }, x.data || {})).filter(d=>d.approved === false && !d.blocked);
+    if(!pend.length || !isOwnerSession()) return;
+    pend.forEach(d=>{
+      if((DB.notifications || []).some(n=>n.type === 'device_new' && n.refId === d.id)) return;
+      notify('device_new', '⏳ جهاز جديد مستني موافقتك: ' + devTxt304(devAutoLabel(d)) + (d.browser ? ' (' + devTxt304(d.browser) + (d.app ? ' — تطبيق' : '') + ')' : '') + ' — وافق عليه أو احظره من «⚙️ الإعدادات ← 📱 الأجهزة»', { category:'system', refId:d.id, system:true });   // system ⇐ بيتسجل حتى وصاحب المركز هو اللي فاتح (pushNotif)
+    });
+    toast('⏳ فيه ' + pend.length + ' جهاز جديد مستني موافقتك — «⚙️ الإعدادات ← 📱 الأجهزة»');
+    if(_devList){ _devList = null; devLoadList(); }
+  }catch(e){}
 }
 /* ---------- شاشة «📱 الأجهزة» (صاحب المركز بس) ---------- */
 var _devList = null;   // null = لسه بيتحمّل · { error } · { rows }
@@ -1158,20 +1273,23 @@ function devListHTML(){
   }
   const me = devId(), pres = _devPresence;
   const live = d => (pres && !d.blocked) ? (pres[d.id] || null) : null;
-  const rows = _devList.rows.slice().sort((a, b)=>(!!a.blocked - !!b.blocked) || (!!live(b) - !!live(a)) || String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
+  const waiting = d => d.approved === false && !d.blocked;   /* م304 */
+  const rows = _devList.rows.slice().sort((a, b)=>(waiting(b) - waiting(a)) || (!!a.blocked - !!b.blocked) || (!!live(b) - !!live(a)) || String(b.lastSeen || '').localeCompare(String(a.lastSeen || '')));
   if(!rows.length) return '<div class="muted" style="font-size:12.5px">لسه مفيش أجهزة اتسجلت — كل جهاز بيظهر هنا أول ما يفتح السيستم.</div>';
   const nLive = rows.filter(d=>live(d)).length;
   const liveTag = d => { const p = live(d); if(!p) return ''; return p.staff ? ' <span style="font-size:11.5px">🟢 فاتح دلوقتي — داخل: <b>' + escNote(p.staff) + '</b></span>' : ' <span style="font-size:11.5px">🟡 فاتح على شاشة الدخول</span>'; };
-  return `<div class="muted" style="font-size:12px;margin-bottom:8px">${rows.length} جهاز${pres ? ' · 🟢 ' + nLive + ' فاتحين دلوقتي' : ''}${rows.some(d=>d.blocked) ? ' · 🚫 ' + rows.filter(d=>d.blocked).length + ' محظور' : ''}</div>`
-    + rows.map(d=>`<div class="card" style="padding:10px 12px;margin-bottom:8px${d.blocked ? ';border:1px solid var(--danger);opacity:.85' : ''}">
+  const nWait = rows.filter(waiting).length;
+  return `<div class="muted" style="font-size:12px;margin-bottom:8px">${rows.length} جهاز${nWait ? ' · <b style="color:var(--accent-2)">⏳ ' + nWait + ' مستني موافقتك</b>' : ''}${pres ? ' · 🟢 ' + nLive + ' فاتحين دلوقتي' : ''}${rows.some(d=>d.blocked) ? ' · 🚫 ' + rows.filter(d=>d.blocked).length + ' محظور' : ''}</div>`
+    + rows.map(d=>`<div class="card" style="padding:10px 12px;margin-bottom:8px${d.blocked ? ';border:1px solid var(--danger);opacity:.85' : waiting(d) ? ';border:1px solid var(--accent-2)' : ''}">
       <div class="flex-between" style="gap:8px;flex-wrap:wrap">
         <div style="min-width:0">
-          <div style="font-weight:800">${escNote(devLabel(d))}${d.id === me ? ' <span class="tag tag-paid" style="font-size:10.5px">الجهاز ده</span>' : ''}${d.blocked ? ' <span class="tag tag-unpaid" style="font-size:10.5px">🚫 محظور</span>' : liveTag(d)}</div>
+          <div style="font-weight:800">${escNote(devLabel(d))}${d.id === me ? ' <span class="tag tag-paid" style="font-size:10.5px">الجهاز ده</span>' : ''}${d.blocked ? ' <span class="tag tag-unpaid" style="font-size:10.5px">🚫 محظور</span>' : waiting(d) ? ' <span class="tag tag-partial" style="font-size:10.5px">⏳ مستني موافقتك</span>' : liveTag(d)}</div>
           <div class="muted" style="font-size:11.5px;line-height:1.8">${escNote([d.name ? devAutoLabel(d) : '', d.browser, d.app ? 'تطبيق' : 'متصفح', d.screen].filter(Boolean).join(' · '))}
             <br>آخر دخول: <b>${escNote(d.lastStaff || '—')}</b>${d.lastLoginAt ? ' (' + fmtDateTime(d.lastLoginAt) + ')' : ''} ${live(d) ? '' : ' · آخر ظهور: <b>' + devAgo(d.lastSeen) + '</b>'} · اتسجل: ${d.firstSeen ? fmtDate(d.firstSeen) : '—'}
             ${d.blocked ? '<br><span style="color:var(--danger)">اتحظر ' + (d.blockedAt ? fmtDateTime(d.blockedAt) : '') + ' — ' + escNote(d.blockReason || '') + '</span>' : ''}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
+          ${waiting(d) ? `<button class="btn btn-sm btn-accent" onclick="openDevApprove('${escAttr(d.id)}')">✅ وافق</button>` : ''}
           <button class="btn btn-sm" onclick="openDevRename('${escAttr(d.id)}')">✏️ اسم</button>
           ${d.blocked ? `<button class="btn btn-sm" onclick="openDevUnblock('${escAttr(d.id)}')">✅ فك الحظر</button>`
             : d.id === me ? '' : `<button class="btn btn-sm btn-danger" onclick="openDevBlock('${escAttr(d.id)}')">🚫 حظر الجهاز</button>`}
@@ -1181,7 +1299,10 @@ function devListHTML(){
 function devFind(id){ return ((_devList && _devList.rows) || []).find(d=>d.id === id) || null; }
 async function devAdmin(id, patch){
   const r = await sb.rpc('device_admin', { p_id:id, p_patch:patch });
-  if(r && r.error) throw r.error;
+  if(r && r.error){
+    if(/caller device not approved/i.test(String(r.error.message || ''))) throw new Error('الجهاز اللي إنت فاتح منه لسه ماتأكدش منه — اعمل تحديث للصفحة وجرّب تاني');   /* م304 */
+    throw r.error;
+  }
   return r && r.data;
 }
 function openDevRename(id){
@@ -1200,6 +1321,26 @@ async function saveDevRename(id){
   await logAction('📱 تسمية جهاز: ' + devAutoLabel(d) + ' ⇐ «' + (name || '—') + '»');
   closeModal(); toast('اتحفظ اسم الجهاز'); _devList = null; devLoadList();
 }
+/* م304: موافقة صاحب المركز على جهاز جديد — بيسمّيه وهو بيوافق (عشان مايتلخبطش بين الأجهزة المتشابهة) */
+function openDevApprove(id){
+  if(!isOwnerSession()){ toast('الأجهزة لصاحب المركز بس', true); return; }
+  const d = devFind(id); if(!d) return;
+  openModal(`<h3>✅ موافقة على جهاز جديد</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:8px">${escNote(devAutoLabel(d))}${d.browser ? ' · ' + escNote(d.browser) : ''}${d.app ? ' · تطبيق' : ''}${d.screen ? ' · ' + escNote(d.screen) : ''}<br>اتسجل: ${d.firstSeen ? fmtDateTime(d.firstSeen) : '—'} · رقمه: <span dir="ltr" style="font-family:monospace">${escNote(String(d.id).slice(-6))}</span>
+      <br>⚠️ لو مش عارف الجهاز ده — ماتوافقش، احظره.</div>
+    <div class="form-row"><label class="f-label">اسم الجهاز (عشان تعرفه بعدين)</label><input class="f" id="devApproveName" value="${escAttr(d.name || '')}" placeholder="مثال: Dell الاستقبال · موبايل أحمد علي"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="saveDevApprove('${escAttr(id)}')">✅ وافق</button>`);
+}
+async function saveDevApprove(id){
+  if(!isOwnerSession()){ toast('الأجهزة لصاحب المركز بس', true); return; }
+  const d = devFind(id); if(!d) return;
+  const name = ((document.getElementById('devApproveName') || {}).value || '').trim().slice(0, 60);
+  const patch = { approved:true, approvedAt:new Date().toISOString(), approvedBy:actorName() };
+  if(name) patch.name = name;
+  try{ await devAdmin(id, patch); }catch(e){ toast('الموافقة ماتمتش — ' + String((e && e.message) || e).slice(0, 80), true); return; }
+  await logAction('✅ موافقة على جهاز جديد: ' + devAutoLabel(d) + (name ? ' ⇐ «' + name + '»' : '') + auditDetails([['المتصفح', (d.browser || '') + (d.app ? ' — تطبيق' : '')], ['رقمه', String(d.id).slice(-6)]]));
+  closeModal(); toast('✅ الجهاز اتوافق عليه — هيكمّل لوحده'); _devList = null; devLoadList();
+}
 function openDevBlock(id){
   if(!isOwnerSession()){ toast('الأجهزة لصاحب المركز بس', true); return; }
   const d = devFind(id); if(!d) return;
@@ -1208,6 +1349,7 @@ function openDevBlock(id){
     🔒 الجهاز هيتقفل في نفس اللحظة وأي حد داخل منه هيخرج — <b>ومفيش دخول منه بأي يوزر</b><br>
     🔑 تفعيله هيتلغي من السيرفر — مايرجعش يشتغل غير بإيميل وكلمة سر المركز، حتى لو مسح السيستم ونزّله تاني<br>
     🛡️ <b>مفيش أي بيانات هتتمسح</b> — لا من السيرفر ولا من الجهاز<br>
+    <div style="border:1px dashed var(--accent-2);border-radius:8px;padding:6px 10px;margin:8px 0;font-size:12.5px;line-height:1.9">🔐 <b>لو موظف مشي — كمّل الأمان:</b><br>1) اقفل حسابه من «المستخدمين والصلاحيات»<br>2) غيّر أرقام دخول الأقسام اللي كان عارفها<br>3) غيّر باسورد المركز من «🔑 تغيير باسورد المركز» (لو كان متسيّف على جهازه)</div>
     <span class="muted" style="font-size:12px">لو الجهاز مقفول أو من غير نت دلوقتي، هيتقفل أول ما يفتح · وتقدر تفك الحظر بعدين</span>`, reason=>saveDevBlock(id, reason));
 }
 async function saveDevBlock(id, reason){
@@ -1235,6 +1377,49 @@ async function saveDevUnblock(id){
   catch(e){ toast('ماتمش — ' + String((e && e.message) || e).slice(0, 80), true); return; }
   await logAction('✅ فك الحظر عن جهاز: ' + devLabel(d));
   toast('✅ اتفك الحظر — فعّل الجهاز بإيميل وكلمة سر المركز'); _devList = null; devLoadList();
+}
+/* م304: باسورد المركز (اللي بيفعّل الأجهزة مع إيميل المركز) — صاحب المركز يغيّره من هنا ⇐ بيتسجل في Supabase في نفس اللحظة.
+   الأجهزة المفعّلة مابتقفلش · أي نسخة قديمة متسيّفة على أي جهاز بتبقى مالهاش لازمة · الباسورد عمره ما بيتكتب في السجل. */
+function openShopPassChange(){
+  if(!isOwnerSession()){ toast('تغيير باسورد المركز لصاحب المركز بس', true); return; }
+  openModal(`<h3>🔑 تغيير باسورد المركز</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.9;margin-bottom:10px">ده الباسورد اللي بتفعّل بيه الأجهزة (مع إيميل المركز) — <b>مش</b> باسورد الموظفين ولا أرقام الأقسام.<br>🔒 احفظه عندك في مكان أمين — محدش غيرك يعرفه.</div>
+    <div style="border:1px solid var(--danger);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:12.5px;line-height:1.9">⚠️ <b>مهم:</b> Supabase بيخرّج <b>كل الأجهزة التانية</b> لما الباسورد يتغيّر (الجهاز ده بس اللي بيفضل شغال) —
+      في خلال ساعة كل جهاز هيطلب يتفعّل تاني <b>بالباسورد الجديد</b>، وإنت بس اللي عارفه. اعمله في وقت هادي.
+      <label style="display:flex;gap:6px;align-items:center;margin-top:6px;cursor:pointer"><input type="checkbox" id="shopPassAck"> فاهم — كل الأجهزة التانية هتحتاج تتفعّل تاني</label></div>
+    <div class="form-row"><label class="f-label">الباسورد الجديد (8 حروف/أرقام على الأقل)</label><input class="f" id="shopPass1" ${noSaveAttrs304(true)} dir="ltr"></div>
+    <div class="form-row"><label class="f-label">اكتبه تاني</label><input class="f" id="shopPass2" ${noSaveAttrs304(true)} dir="ltr" onkeydown="if(event.key==='Enter')saveShopPassChange()"></div>
+    <div id="shopPassErr" style="color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:6px"></div>
+    <button class="btn btn-accent" id="shopPassBtn" style="width:100%" onclick="saveShopPassChange()">💾 غيّر الباسورد</button>`);
+}
+async function saveShopPassChange(){
+  if(!isOwnerSession()){ toast('تغيير باسورد المركز لصاحب المركز بس', true); return; }
+  const err = document.getElementById('shopPassErr'), btn = document.getElementById('shopPassBtn');
+  const a = String((document.getElementById('shopPass1') || {}).value || ''), b = String((document.getElementById('shopPass2') || {}).value || '');
+  const say = t=>{ if(err) err.textContent = t; };
+  if(a.length < 8){ say('الباسورد لازم يبقى 8 حروف/أرقام على الأقل'); return; }
+  if(/^\s|\s$/.test(a)){ say('من غير مسافات في الأول أو الآخر'); return; }
+  if(a !== b){ say('الاتنين مش زي بعض — اكتبهم تاني'); return; }
+  if(!(document.getElementById('shopPassAck') || {}).checked){ say('علّم على «فاهم» الأول — كل الأجهزة التانية هتحتاج تتفعّل تاني'); return; }   /* م304 */
+  if(!sb || !sb.auth || typeof sb.auth.updateUser !== 'function'){ say('مش متاح على الجهاز ده'); return; }
+  if(btn){ btn.disabled = true; btn.textContent = 'جاري التغيير...'; }
+  try{
+    const r = await sb.auth.updateUser({ password:a });
+    if(r && r.error) throw r.error;
+  }catch(e){
+    const m = String((e && (e.message || e.code)) || e);
+    say(/same|different from the old/i.test(m) ? 'ده نفس الباسورد القديم — اختار واحد جديد'
+      : /reauth|nonce|recent|aal|session/i.test(m) ? 'Supabase طالب تأكيد هويتك — غيّره المرة دي من لوحة Supabase (Authentication ← Users)'
+      : /weak|short|least|characters/i.test(m) ? 'Supabase شايفه ضعيف — طوّله أو زوّد أرقام وحروف'
+      : /fetch|network|timeout/i.test(m) ? 'مفيش اتصال بالإنترنت — جرّب تاني'
+      : 'ماتغيّرش — ' + m.slice(0, 80));
+    if(btn){ btn.disabled = false; btn.textContent = '💾 غيّر الباسورد'; }
+    return;
+  }
+  try{ document.getElementById('shopPass1').value = ''; document.getElementById('shopPass2').value = ''; }catch(e){}
+  closeModal();
+  await logAction('🔑 صاحب المركز غيّر باسورد المركز (تفعيل الأجهزة)');
+  toast('✅ اتغيّر باسورد المركز — الأجهزة التانية هتطلب تتفعّل تاني بالباسورد الجديد');
 }
 function _actor(){ try{ return (session && typeof actorName==='function') ? actorName() : null; }catch(e){ return null; } }
 function _snapshot(key){
@@ -2163,7 +2348,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v321';
+const APP_VERSION = 'v324';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3901,7 +4086,7 @@ async function initApp(){
   const snap293 = await snapP293;
   if(snap293 && cacheRestore293(snap293)){
     /* في الخلفية: الجهاز المحظور بيتقفل وصورته بتتمسح (devLockNow) — والسليم بتبدأ مراقبته (الحظر اللحظي + «فاتح دلوقتي») */
-    devBootGuard().then(b=>{ if(!b && !window._devLocked) devStartWatch(); }).catch(()=>{});
+    devBootGuard().then(b=>{ if(window._devPending){ try{ location.reload(); }catch(e){} return; } if(!b && !window._devLocked) devStartWatch(); }).catch(()=>{});   /* م304 */
     loaded = true;
     _bootSyncP293 = bootCatchUp293();
     bootStartUi293();
@@ -5033,7 +5218,7 @@ function renderTab(){
     default: return '';
   }
 }
-function refreshContent(){ const c=document.getElementById('contentArea'); if(c){ c.innerHTML = renderTab(); try{ ssEnhance(c); }catch(e){} } estInboxSoon(); apptPaintBadges(); }   /* م272 */
+function refreshContent(){ const c=document.getElementById('contentArea'); const k302 = c && currentTab==='inventoryCount' ? cntAnchor302() : null; _cntSkip302 = null; if(c){ c.innerHTML = renderTab(); try{ ssEnhance(c); }catch(e){} cntRestore302(k302); } estInboxSoon(); apptPaintBadges(); }   /* م272 · م302: شاشة الجرد مابتنطّش لفوق */
 /* ============ م229: «تحميل المزيد» في كل القوايم الطويلة ============
    طلب سيف: أي قايمة طويلة (تنبيه النفاد في الرئيسية · المخزون · الفواتير · العملاء · سجل العمليات …)
    بتعرض أول 100 سطر بس وتحتها «⬇ تحميل المزيد (100 كمان)» و«عرض الكل» — عشان ماينزلش لتحت كتير.
@@ -7321,7 +7506,7 @@ function tcPrint(jobId){
   /* الصور لازم تحمّل الأول وإلا بتطلع فاضية في الورقة */
   let area = document.getElementById('printArea');
   if(!area){ area = document.createElement('div'); area.id = 'printArea'; document.body.appendChild(area); }
-  area.innerHTML = tcPrintHTML(job) + printStampHTML();
+  area.innerHTML = printStampTop303() + tcPrintHTML(job) + PAGE_FIX303;   /* م303 */
   const imgs = (typeof area.querySelectorAll === 'function') ? [...area.querySelectorAll('img')] : [];
   let done = false;
   const go = ()=>{ if(done) return; done = true; try{ window.print(); }catch(e){ toast('الطباعة المباشرة متقفلة هنا', true); } };
@@ -7911,7 +8096,7 @@ function jobOrderFormCSS(){
   .jo-foot{margin-top:4px;font-size:10px;display:flex;justify-content:space-between;color:#333}
   @media print{
     body{padding:0 !important}
-    #printArea{padding:0 !important}
+    #printArea{padding:7mm 8mm !important}   /* م303: كان هامش المتصفح — بقى جوه الورقة */
     .jo-head{border-bottom-color:#000}
     .jo-h{background:#fff !important}
     .jo-wh{background:#fff !important;color:#000 !important;border-bottom:1.3px solid #000}
@@ -8068,7 +8253,7 @@ function estimateCSS(){
   .es-foot{margin-top:4px;font-size:10px;display:flex;justify-content:space-between;color:#333}
   @media print{
     body{padding:0 !important}
-    #printArea{padding:0 !important}
+    #printArea{padding:7mm 8mm !important}   /* م303: كان هامش المتصفح — بقى جوه الورقة */
     .es-head{border-bottom-color:#000}
     .es-h,.es-grand div:first-child{background:#fff !important}
     .es-th div{background:#fff !important;color:#000 !important;border-bottom:1.3px solid #000}
@@ -21045,7 +21230,7 @@ function cntCardOpen290(partId, fromCam){
     <div>
     </div>
     <button class="btn" style="width:100%;margin-top:8px" onclick="_cntCardCam290=false;closeModal()">إلغاء</button>`);
-  setTimeout(()=>{ try{ const i = document.getElementById('cntCardQty'); if(i) i.focus(); }catch(e){} }, 60);
+  setTimeout(()=>{ try{ const i = document.getElementById('cntCardQty'); if(i) i.focus({ preventScroll:true }); }catch(e){} }, 60);
 }
 /* «✓ تأكيد» — من الكارت (cntCardQty) أو من خانة الجدول (cq_N) */
 async function cntConfirm290(partId, mode, inputId, rawQty){
@@ -21060,7 +21245,7 @@ async function cntConfirm290(partId, mode, inputId, rawQty){
   if(raw === '' && inputId && cntDone290(l)){   /* م290: مسح الخانة + ✓ في الجدول ⇐ الصنف يرجع «لسه ماتعدّش» */
     l.physicalQty = null; delete l.countedAt; delete l.countedBy;
     await saveKey('inventoryCounts', DB.inventoryCounts);
-    refreshContent(); toast('اتشال عدّ «' + l.name + '» — رجع «لسه ماتعدّش»');
+    _cntSkip302 = partId; refreshContent(); toast('اتشال عدّ «' + l.name + '» — رجع «لسه ماتعدّش»');
     return;
   }
   if(raw === '' || isNaN(parseFloat(raw))){ toast('اكتب العدد الأول', true); return; }
@@ -21078,10 +21263,47 @@ async function cntConfirm290(partId, mode, inputId, rawQty){
   _cntCardCam290 = false;
   await saveKey('inventoryCounts', DB.inventoryCounts);
   if(!inputId) closeModal();
+  _cntSkip302 = partId;   /* م302 */
   refreshContent();
   toast('✔ ' + l.name + ' = ' + v + ' — ' + countDiffLabel(l)[0]);
   if(cam && camAvailable()) setTimeout(()=>{ try{ openCamScanner('cntScanBox', 'cnt'); }catch(e){} }, 350);
-  else setTimeout(()=>{ try{ const b = document.getElementById('cntScanBox'); if(b && !inputId) b.focus(); }catch(e){} }, 60);
+  else setTimeout(()=>{ try{ const b = document.getElementById('cntScanBox'); if(b && !inputId) b.focus({ preventScroll:true }); }catch(e){} }, 60);   /* م302: من غير ما الشاشة تطلع لفوق */
+}
+/* ============ م302 (طلب سيف): الشاشة تفضل ثابتة وإنت بتجرد ============
+   بعد ✓ الصنف بيطلع فوق والشاشة بتترسم من الأول ⇐ كانت بترجّعه لأول الليستة فينزل 250 صنف تاني عشان يكمّل.
+   دلوقتي: قبل الرسم بنحفظ مكان صف «مرجع» على الشاشة وبعده بنرجّعه لنفس المكان بالظبط (نفس الليستة ونفس الترتيب).
+   · الصنف اللي اتعدّ كان قدامك ⇐ المرجع = الصف اللي فوقه ⇐ اللي فوق مابيتحركوش، والصنف اللي بعده بيطلع في نفس مكانه.
+   · غير كده (سكان لصنف بعيد / موبايل تاني عدّ وشاشتك اتحدثت) ⇐ المرجع = أول صف ظاهر.
+   · لسه فوق الليستة (ماانزلتش فيها) ⇐ مابنحركش حاجة. */
+var _cntSkip302 = null;   // var: refreshContent ممكن يتنادى قبل السطر ده
+function cntAnchor302(){
+  try{
+    const b = document.getElementById('cntBody290');
+    if(!b || !b.querySelectorAll || !b.getBoundingClientRect) return null;
+    if(b.getBoundingClientRect().top >= 0) return null;   // لسه فوق الليستة
+    const vh = window.innerHeight || 0, rows = Array.from(b.querySelectorAll('tr[data-pid]'));
+    const at = r=>({ pid:r.getAttribute('data-pid'), top:r.getBoundingClientRect().top, cid:currentCountId });
+    const vis = r=>{ const t = r.getBoundingClientRect(); return t.bottom > 0 && t.top < vh; };
+    const me = _cntSkip302 ? rows.find(r=>r.getAttribute('data-pid') === _cntSkip302) : null;
+    if(me && vis(me)){ const i = rows.indexOf(me), ref = rows[i - 1] || rows[i + 1]; return ref ? at(ref) : null; }
+    const first = rows.find(r=>r !== me && vis(r));
+    return first ? at(first) : null;
+  }catch(e){ return null; }
+}
+function cntRestore302(k){
+  if(!k || (k.cid && k.cid !== currentCountId)) return;   // فتحت جرد تاني («جردات سابقة ⇐ عرض») ⇐ يبدأ من أوله
+  /* الموبايل: الجدول بيتحوّل كروت بعد 60ms من الرسم (rtLabelInit) ⇐ القياس قبلها بيطلع غلط — نحوّله دلوقتي */
+  try{ rtLabelTables(document.getElementById('contentArea')); }catch(e){}   // (بتدوّر على الجداول «جوه» العنصر ⇐ مش الجدول نفسه)
+  const fix = ()=>{ try{
+    const b = document.getElementById('cntBody290'); if(!b || !b.querySelectorAll) return;
+    const r = Array.from(b.querySelectorAll('tr[data-pid]')).find(x=>x.getAttribute('data-pid') === k.pid); if(!r) return;
+    const d = r.getBoundingClientRect().top - k.top;
+    if(Math.abs(d) >= 1) window.scrollBy(0, d);
+  }catch(e){} };
+  fix();
+  /* تاني بعد ما المتصفح يرتّب الشاشة — بس لو الإيد ماحرّكتش الشاشة في النص (الإطار ممكن يتأخر لو الشاشة في الخلفية) */
+  const y1 = window.scrollY;
+  try{ requestAnimationFrame(()=>{ if(Math.abs((window.scrollY || 0) - (y1 || 0)) < 2) fix(); }); }catch(e){}
 }
 /* الترتيب + البحث */
 let cntQ290 = '', _cntQFor290 = null, _cntQT290 = null;
@@ -21118,7 +21340,7 @@ function cntRowsHTML290(ic, editable, shown){
     const live = countLiveQty(l), done = cntDone290(l);
     const base = done ? Number(l.systemQty||0) : live, changed = done && live !== base;   /* م291 */
     const go = `cntConfirm290('${l.partId}','set','cq_${idx}',(document.getElementById('cq_${idx}')||{}).value)`;
-    return `<tr${done ? ' style="background:rgba(64,192,87,.07)"' : ''}>
+    return `<tr data-pid="${escAttr(l.partId)}"${done ? ' style="background:rgba(64,192,87,.07)"' : ''}>
       <td class="muted">${n + 1}</td><td class="muted">${escNote(l.sku||'—')}</td><td>${escNote(l.name)}${cntAddedTag301(l)}${done && l.countedAt ? `<div class="muted" style="font-size:10.5px">✓ اتعدّ ${fmtDateTime(l.countedAt)}${l.countedBy ? ' · ' + escNote(l.countedBy) : ''}</div>` : ''}</td>
       <td class="muted">${escNote(l.unit)}</td><td>${money(l.costPrice)}</td>
       <td style="font-weight:800">${base}${changed
@@ -21141,7 +21363,7 @@ function cntQSet290(v){
     const editable = ic.status!=='approved' && ic.status!=='cancelled', shown = cntShownIdx290(ic);
     b.innerHTML = cntRowsHTML290(ic, editable, shown);
     if(c) c.textContent = cntShownTxt290(ic, shown);
-    try{ rtLabelTables(b.closest ? b.closest('table') : b); }catch(e){}
+    try{ const tb = b.closest ? b.closest('table') : null; rtLabelTables(tb && tb.parentNode ? tb.parentNode : b); }catch(e){}   /* م302: الجدول نفسه مش «جواه» جدول ⇐ كانت الكروت بتستنى 60ms */
   }, 150);
 }
 let _cntAutoT = null;
@@ -23053,16 +23275,23 @@ async function savePayment(invId){
 /* ============ م159: ختم تاريخ الطباعة على كل مطبوعات السيستم ============
    طلب سيف: أي ورقة بتطلع من السيستم يبان عليها اتطبعت امتى — للرقابة
    والمراجعة (تفرق بين نسخة قديمة ونسخة حديثة من نفس التقرير).
-   الختم بيتضاف هنا مركزياً فبيغطي كل مطبوعات printHTML وdownloadHTML
-   تلقائياً — والليبلات الصغيرة ليها ختمها المصغر جواها. */
+   م303: الختم المركزي بقى printStampTop303 (فوق في الهامش) لـprintHTML/downloadHTML/التعليقات الفنية —
+   السطر ده (تحت) فاضل بس لمستندات الموظفين (ختم على كل ورقة). الليبلات الصغيرة ليها ختمها المصغر جواها. */
 function printStampHTML(){
   return `<div style="text-align:center;font-size:10px;color:#555;margin-top:6mm;border-top:1px dashed #aaa;padding-top:2mm">
-    🖨 تاريخ الطباعة: ${fmtDateTime(new Date().toISOString())} — ${(DB.settings&&DB.settings.centerName)||''}</div>`;
+    🖨 تاريخ الطباعة: ${fmtDateTime(new Date().toISOString())} — ${escNote((DB.settings&&DB.settings.centerName)||'')}</div>`;
 }
+/* م303: تاريخ الطباعة في الهامش اللي فوق (مكانه absolute) ⇐ مابياخدش مساحة من الورقة ومستحيل يفتح ورقة لوحده
+   (قبل كده كان سطر تحت بمسافة وخط ⇐ فواتير كتير كانت بتطلع ورقة تانية فيها السطر ده بس) */
+function printStampTop303(){
+  return `<div class="pstamp303">تاريخ الطباعة: ${fmtDateTime(new Date().toISOString())} — ${escNote((DB.settings && DB.settings.centerName) || '')}</div>`;
+}
+/* م303: مطبوعات ليها @page خاص بهامش (أمر الشغل/المقايسة/المرتبات/تقارير بالعرض) ⇐ ده بييجي بعدها فيكسب: الحواف صفر برضه (المقاس/الاتجاه بتوعها زي ما هم) */
+const PAGE_FIX303 = '<style>@page{margin:0}</style>';   // @page أصلاً للطباعة بس
 function printHTML(html){
   let area = document.getElementById('printArea');
   if(!area){ area = document.createElement('div'); area.id='printArea'; document.body.appendChild(area); }
-  area.innerHTML = stripHl295(html) + printStampHTML();   /* م159 · م295: من غير هايلايت */
+  area.innerHTML = printStampTop303() + stripHl295(html) + PAGE_FIX303;   /* م159 · م295: من غير هايلايت · م303: الختم فوق */
   setTimeout(()=>{ try{ window.print(); }catch(e){ toast('الطباعة المباشرة متقفلة هنا — استخدم زرار "تحميل" واطبع الملف من المتصفح', true); } }, 150);
 }
 function downloadHTML(html, filename){
@@ -23071,7 +23300,10 @@ function downloadHTML(html, filename){
   <style>
   body{font-family:Tahoma,Arial,sans-serif;color:#111;background:#fff;margin:0;padding:28px;}
   ${brandedInvoiceCSS()}
-  </style></head><body>${html}${printStampHTML()}
+  #printArea{position:relative;padding-top:6mm}
+  .pstamp303{position:absolute;top:0;left:0;font-size:9px;line-height:1;color:#444;white-space:nowrap;direction:rtl}
+  @media print{@page{size:A4;margin:0} body{padding:0 !important} #printArea{padding:9mm 11mm 8mm;-webkit-box-decoration-break:clone;box-decoration-break:clone} .pstamp303{top:4mm;left:11mm}}
+  </style></head><body><div id="printArea">${printStampTop303()}${html}</div>${PAGE_FIX303}
   <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
   const blob = new Blob([full], {type:'text/html;charset=utf-8'});
   const url = URL.createObjectURL(blob);
@@ -23131,6 +23363,7 @@ function brandedInvoiceCSS(){
     .binv-due{color:#000 !important;font-weight:900 !important;}
     .binv-foot{color:#000 !important;border-top:2px solid #000 !important;}
     .binv-foot .wtitle{color:#000 !important;}
+    .binv-foot{margin-top:12px !important;padding-top:8px !important;line-height:1.7 !important;}   /* م303: أقل مسافة فوق الضمان ⇐ ورق أقل */
   }
   `;
 }
@@ -36631,8 +36864,9 @@ function renderSettings(){
       : `<button class="btn btn-accent" style="width:100%" onclick="promptDeviceActivation()">🔐 فعّل الجهاز دلوقتي</button>`}
   </div>
   <div class="card" style="max-width:720px;margin-top:18px">
-    <div class="flex-between" style="gap:8px"><h3 style="margin:0">📱 الأجهزة</h3>
-      <button class="btn btn-sm" onclick="_devList=null;devLoadList()">🔄 تحديث</button></div>
+    <div class="flex-between" style="gap:8px;flex-wrap:wrap"><h3 style="margin:0">📱 الأجهزة</h3>
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn-sm" onclick="openShopPassChange()">🔑 تغيير باسورد المركز</button>
+      <button class="btn btn-sm" onclick="_devList=null;devLoadList()">🔄 تحديث</button></div></div>
     <p class="muted" style="font-size:12px;line-height:1.8;margin:6px 0 10px">كل جهاز شغال عليه السيستم (موبايل · كمبيوتر · تابلت) — آخر مين دخل منه وآخر ظهور.
       لو موظف مشي أو الجهاز مابقاش جهاز المركز: <b>🚫 حظر الجهاز</b> ⇐ يتقفل ومايدخلش منه أي يوزر، ومايرجعش غير بإيميل وكلمة سر المركز. <b>الحظر مابيمسحش أي بيانات.</b></p>
     <div id="devListBox">${(()=>{ setTimeout(devLoadList, 30); return devListHTML(); })()}</div>
