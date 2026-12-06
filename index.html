@@ -1428,6 +1428,158 @@ function _snapshot(key){
   return m;
 }
 
+/* ============ م305 (v325): رصيد الصنف بيتحسب على السيرفر — الجهاز بيبعت «اتصرف كام» مش «الرصيد بقى كام» ============
+   حادثة سيف (8/10 اسبراي صدا · 8/10 زيت فرامل · 16/10 زيت ماجنتيك · 21/11 فلتر حشوة بيجو): جهازين بيصرفوا نفس
+   الصنف والنت بطيء ⇐ التاني بيكتب الرصيد القديم اللي عنده فوق خصم الأول ⇐ الخصم بيضيع والسيستم يفتكر فيه قطعة
+   مش موجودة ⇐ عجز وهمي في الجرد بيتخصم من أمين المخزن.
+   دلوقتي (بعد ملف SQL م305): كل حفظة لصف صنف بتبعت معاه «_ops» = الخصومات/الإضافات اللي الجهاز ده عملها (كل واحدة
+   برقم) ⇐ محفز في القاعدة بيقفل الصف ويجمعها على الرصيد **اللي في القاعدة**، ولو نفس الرقم وصل تاني (النت قطع بعد
+   ما اتحفظ والجهاز بعته تاني) بيتحسب مرة واحدة بس. باقي خانات الصنف (السعر · الاسم …) زي الأول بالظبط.
+   الحساب: اللي لسه ماتبعتش = رصيد الجهاز − رصيد الظل − اللي اتبعت ومستني تأكيد — وده ثابت مهما وصل تحديث من القاعدة.
+   ملف SQL لسه ماتنفذش ⇐ كل حاجة زي الأول (الرصيد كرقم كامل). */
+let _invOps305 = null;      // true = ملف م305 اتنفذ · false = لسه · null = لسه ماعرفناش
+let _invOpsAt305 = 0;
+const _invPend305 = {};     // رقم الصنف ⇐ [{op, d}] اتسجلت (على الجهاز/اتبعتت) ولسه القاعدة ماأكدتهاش
+const _invTag305 = {};      // رقم الصنف ⇐ {op, d} عملية برقم ثابت (اعتماد الجرد: جهازين اعتمدوا نفس الجرد ⇐ تتحسب مرة)
+const _invAbs305 = new Set();   // أصناف رجعت من صندوق صادر قديم (من غير أرقام) ⇐ بتتبعت رقم كامل مرة زي v324 (مانخصمهاش تاني)
+function _invLs305(){ return 'mers_inv305_' + String(SUPABASE_URL || '').replace(/^https?:\/\//, '').split('.')[0]; }
+function _invHasPend305(){ return Object.keys(_invPend305).some(k=>(_invPend305[k] || []).length); }
+function _invOn305(){ if(_invOps305 === true) return true; try{ if(localStorage.getItem(_invLs305()) === '1'){ _invOps305 = true; return true; } }catch(e){} return false; }
+async function invOpsReady305(){
+  if(_invOn305()) return true;   // الملف مابيترجعش فيه
+  if(_invOps305 === false && Date.now() - _invOpsAt305 < 600000) return false;
+  _invOpsAt305 = Date.now();
+  try{
+    const { data, error } = await sb.rpc('inv_ops_ready');
+    if(error){ if(_isMissingFn(error)) _invOps305 = false; return false; }
+    if(data === true){ _invOps305 = true; try{ localStorage.setItem(_invLs305(), '1'); }catch(e){} }
+    return _invOps305 === true;
+  }catch(e){ return false; }
+}
+function _n305(v){ return (typeof v === 'number' && isFinite(v)) ? v : null; }   // القاعدة بتجمع على الرقم بس (زي المحفز)
+function _r305(n){ return Math.round(n * 1000) / 1000; }
+function _sq305(str){ try{ return str ? _n305(JSON.parse(str).qty) : null; }catch(e){ return null; } }
+function _pSum305(id){ return (_invPend305[id] || []).reduce((s, o)=>s + o.d, 0); }
+function _obDelOk305(obId){ return !(obId.indexOf('inventory|') === 0 && _opsOf305('inventory', obId.slice(10))); }   // true = يتمسح
+function _opsOf305(key, id){ const p = key === 'inventory' && _invPend305[id]; return p && p.length ? p.map(o=>({ op:o.op, d:o.d })) : undefined; }
+/* نسخة من القاعدة أقدم من اللي عندنا (_v بيزيد مع كل كتابة في المحفز) ⇐ ماتتاخدش */
+function _invOlder305(d, shStr){
+  const nv = d && d._v; if(typeof nv !== 'number' || !shStr) return false;
+  let sv; try{ sv = JSON.parse(shStr)._v; }catch(e){}
+  return typeof sv === 'number' && nv < sv;
+}
+/* اللي اتغيّر في رصيد الصنف ولسه مالوش رقم عملية ⇐ رقم جديد (أو الرقم الثابت بتاع اعتماد الجرد).
+   بيتنده لحظة ما التغيير بيتسجل على الجهاز (أول العملية · قبل الرفع) ⇐ النور قطع / تابين فتحوا نفس الصندوق ⇐ نفس الرقم.
+   بيرجّع true لو الصنف بيتبعت «عمليات» · false = رقم كامل زي الأول (صنف جديد · رصيد مش رقم · راجع من صندوق قديم) */
+function _invAssign305(id, row, shStr){
+  /* صنف جديد (مالوش ظل) ⇐ الأساس صفر: الكمية الأولى نفسها عملية برقم — لو أول حفظة وصلت والرد ضاع وجهاز تاني صرف منه،
+     الإعادة مابترجّعش الرقم القديم فوق صرفه (القاعدة عارفة الرقم) */
+  const q1 = _n305(row && row.qty), q0 = shStr ? _sq305(shStr) : 0;
+  if(_invAbs305.has(id) || q1 === null || q0 === null){ delete _invTag305[id]; return false; }
+  const pend = _invPend305[id] || [];
+  let d = _r305(q1 - q0 - _pSum305(id));
+  const tg = _invTag305[id];
+  if(tg){ delete _invTag305[id]; if(!pend.some(o=>o.op === tg.op)){ pend.push({ op:tg.op, d:tg.d }); d = _r305(d - tg.d); } }
+  if(d) pend.push({ op:'iop_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10), d });
+  if(pend.length) _invPend305[id] = pend; else delete _invPend305[id];
+  return true;
+}
+/* قبل الرفع: الأصناف اللي بتتبعت «عمليات» */
+function _invPrep305(cur, ups, shadow, nextShadow){
+  const ids = new Set(), inUps = new Set(ups.map(u=>u.id));
+  Object.keys(_invPend305).forEach(id=>{   // عمليات مااتأكدتش والصف شكله مش متغيّر (+1 و−1) ⇐ لازم تتبعت برضه
+    if(inUps.has(id) || !(_invPend305[id] || []).length) return;
+    const r = cur.find(x=>x && x.id === id);
+    if(!r){ delete _invPend305[id]; return; }
+    ups.push({ id, data:r, updated_by:_actor() }); nextShadow.set(id, JSON.stringify(r)); inUps.add(id);
+  });
+  ups.forEach(u=>{ if(_invAssign305(u.id, u.data, shadow.get(u.id))) ids.add(u.id); });
+  return ids;
+}
+function _sameButQty305(o, sentStr){
+  if(!sentStr) return false;
+  const had = Object.prototype.hasOwnProperty.call(o, 'qty'), q = o.qty;
+  try{ o.qty = JSON.parse(sentStr).qty; return JSON.stringify(o) === sentStr; }
+  catch(e){ return false; }
+  finally{ if(had) o.qty = q; else delete o.qty; }
+}
+/* بعد ما القاعدة أكدت: العمليات اللي اتبعتت بس بتتشال (اللي اتسجل أثناء الرفع بيفضل) · الظل = رد القاعدة (أو الأحدث منه)
+   والجهاز = نفس الرقم + اللي لسه ماوصلش. ده شغال حتى لو القاعدة اتحمّلت كاملة أثناء الرفع (التحميل بيرجّع العمليات المعلقة على الرقم) */
+function _invAfterSave305(chunk, back, ids, sentOps, nextShadow){
+  const res = new Map();
+  (Array.isArray(back) ? back : []).forEach(r=>{ if(r && r.id && r.data) res.set(r.id, r.data); });
+  const sh = _shadow.inventory || (_shadow.inventory = new Map());
+  chunk.forEach(u=>{
+    if(!ids.has(u.id)) return;
+    const sentIds = sentOps.get(u.id) || new Set();
+    let pSum = 0;
+    const left = (_invPend305[u.id] || []).filter(o=>{ if(sentIds.has(o.op)){ pSum += o.d; return false; } return true; });
+    if(left.length) _invPend305[u.id] = left; else delete _invPend305[u.id];   // اتطبّقت في القاعدة (أو كانت اتطبّقت قبل كده)
+    const sent = nextShadow.get(u.id); nextShadow.delete(u.id);   // ظل الصف ده بيتظبط هنا — مش في الدمج العام
+    const sNow = sh.get(u.id), o = (DB.inventory || []).find(r=>r && r.id === u.id);
+    const lq = o ? _n305(o.qty) : null, sq = sNow ? _sq305(sNow) : 0;   // صنف جديد ⇐ الأساس صفر
+    const rest = (lq === null || sq === null) ? 0 : _r305(lq - sq - pSum);   // اللي على الجهاز ولسه ماوصلش القاعدة
+    const q = res.get(u.id);
+    let bestStr;
+    if(q && !(sNow && _invOlder305(q, sNow))) bestStr = JSON.stringify(q);
+    else if(q && sNow) bestStr = sNow;   // وصل من القاعدة نسخة أحدث من رد الحفظ (وفيها خصمنا)
+    else { try{ const b = JSON.parse(sent); b.qty = _r305((sq || 0) + pSum); bestStr = JSON.stringify(b); }catch(e){ bestStr = sent; } }
+    if(!bestStr) return;
+    sh.set(u.id, bestStr);
+    if(!o) return;
+    let B; try{ B = JSON.parse(bestStr); }catch(e){ return; }
+    if(_n305(B.qty) === null) return;
+    if(o !== B && _sameButQty305(o, sent)){ Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, B); }   // نفس شكل القاعدة ⇐ مفيش حفظة وهمية
+    o.qty = _r305(B.qty + rest);
+  });
+}
+/* صف صنف جاي من القاعدة (جهاز تاني / المزامنة / صدى حفظتنا): كام لسه ماوصلش القاعدة من الجهاز ده ⇐ يتحط فوق رقم القاعدة.
+   «_opsOk» = آخر أرقام عمليات القاعدة حسبتها على الصف ⇐ عملياتنا اللي فيها اتأكدت (مانحسبهاش مرتين على الشاشة) */
+function _invKeep305(o, shStr, d){
+  const pend = (o && _invPend305[o.id]) || [];
+  if(!pend.length && !_invOn305()) return 0;   // قبل ملف SQL م305 ⇐ زي الأول
+  const a = _n305(o && o.qty), b = shStr ? _sq305(shStr) : (pend.length ? 0 : null);   // صنف جديد ومستني تأكيد ⇐ الأساس صفر
+  if(a === null || b === null) return 0;
+  const ok = new Set(Array.isArray(d && d._opsOk) ? d._opsOk : []);
+  let conf = 0;
+  if(ok.size && pend.length){
+    const left = pend.filter(x=>{ if(ok.has(x.op)){ conf += x.d; return false; } return true; });
+    if(left.length) _invPend305[o.id] = left; else delete _invPend305[o.id];
+  }
+  return _r305(a - b - conf);
+}
+/* م305: تحميل كامل والجهاز عنده عمليات مستنية تأكيد ⇐ بترجع فوق رقم القاعدة وتتبعت تاني **بنفس أرقامها**
+   (لو كانت وصلت القاعدة مابتتحسبش تاني · لو ماوصلتش بتتحسب) — قبل كده كانت بتتشال فالخصم ممكن يضيع لو الحفظة فشلت بعدها */
+function invReloadPend305(){
+  const ids = Object.keys(_invPend305).filter(k=>(_invPend305[k] || []).length);
+  if(!ids.length) return;
+  const sh = _shadow.inventory || new Map();
+  ids.forEach(id=>{
+    const o = (DB.inventory || []).find(r=>r && r.id === id), sq = _sq305(sh.get(id));
+    if(!o || sq === null){ delete _invPend305[id]; return; }
+    const ok = new Set(Array.isArray(o._opsOk) ? o._opsOk : []);   // اللي القاعدة حسبته خلاص (موجود في الرقم اللي اتحمّل)
+    const left = _invPend305[id].filter(x=>!ok.has(x.op));
+    if(left.length) _invPend305[id] = left; else delete _invPend305[id];
+    o.qty = _r305(sq + _pSum305(id));
+  });
+  setTimeout(()=>{ saveKey('inventory').catch(()=>{}); }, 0);
+}
+/* م305: عملية اترقّمت (أول العملية) وبعدين اتلغت على الجهاز (الحفظ فشل ⇐ الكمية رجعت) ⇐ رقم «تعويض» بعكسها
+   يتسجل قبل ما الذاكرة تتبدل/الصندوق يتقفل — الاتنين بيتبعتوا مع بعض فالصافي صفر، سواء الأولى وصلت القاعدة ولا لأ */
+function _invFold305(ids){
+  const sh = _shadow.inventory || new Map();
+  (ids || Object.keys(_invPend305)).forEach(id=>{
+    if(!(_invPend305[id] || []).length) return;
+    const r = (DB.inventory || []).find(x=>x && x.id === id);
+    if(r) _invAssign305(id, r, sh.get(id));
+  });
+}
+/* م305: صف صنف جديد اتنسخ من صنف تاني (تحويل لمخزن جديد {...src}) ⇐ رقم النسخة بتاع الأصلي مايتنسخش —
+   كان بيخلّي الجهاز يتجاهل كل تحديث للصنف الجديد (فاكره «أقدم») ⇐ رصيده يتجمّد على الشاشة */
+function _invNewRows305(ups, shadow, nextShadow){
+  ups.forEach(u=>{ if(!shadow.has(u.id) && u.data && Object.prototype.hasOwnProperty.call(u.data, '_v')){ delete u.data._v; delete u.data._opsOk; nextShadow.set(u.id, JSON.stringify(u.data)); } });
+}
+
 let _saveQueue = Promise.resolve();
 let _pendingSaves = 0;
 const _queuedKeys = {};
@@ -1515,8 +1667,14 @@ async function _persistKey(key){
   });
   const dels = [];
   shadow.forEach((v, id)=>{ if(!curIds.has(id)) dels.push(id); });
+  /* م305: المخزون ⇐ الرصيد بيتبعت «اتصرف/اتضاف كام» والقاعدة هي اللي بتجمع (لازم قبل الصندوق — الأرقام بتتسجل معاه) */
+  if(key === 'inventory') _invNewRows305(ups, shadow, nextShadow);
+  /* عمليات معلقة على الجهاز = الملف اتنفذ أكيد (ماتتعملش غير بعده) */
+  const inv305 = (key === 'inventory' && (ups.length || _invHasPend305()) && (_invHasPend305() || _invOps305 === true || await invOpsReady305()))
+    ? _invPrep305(cur, ups, shadow, nextShadow) : null;
+  if(key === 'inventory') ups.sort((a, b)=>a.id < b.id ? -1 : a.id > b.id ? 1 : 0);   /* م305: نفس ترتيب الأقفال على كل الأجهزة (مفيش deadlock بين حفظتين فيهم كذا صنف) */
   /* م247: قبل ما يتبعت أي حاجة — بيتكتب على الجهاز نفسه، عشان لو النور قطع يرجع يتحفظ لما الجهاز يفتح */
-  const obIds = (ups.length || dels.length) ? await _obRecord(key, ups, dels, shadow) : [];
+  const obIds = (ups.length || dels.length) ? await _obRecord(key, ups, dels, shadow, inv305) : [];
   try{
   /* ⚠️ م100: حماية من مسح بنود جهاز تاني.
      الحفظ بيكتب **صف أمر الشغل كامل** فوق اللي في القاعدة. فلو أمين المخزن
@@ -1531,8 +1689,16 @@ async function _persistKey(key){
   await _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow);
   for(let i=0; i<ups.length; i+=400){
     const chunk = ups.slice(i, i+400);
-    const { error } = await sb.from(t).upsert(chunk);
+    const sentOps305 = new Map();
+    const body = inv305 ? chunk.map(u=>{
+      if(!inv305.has(u.id)) return u;
+      const ops = _opsOf305(key, u.id) || [];
+      sentOps305.set(u.id, new Set(ops.map(o=>o.op)));
+      return Object.assign({}, u, { data:Object.assign({}, u.data, { _ops:ops }) });
+    }) : chunk;
+    const { data:back305, error } = inv305 ? await sb.from(t).upsert(body).select() : await sb.from(t).upsert(body);
     if(error) throw error;
+    if(inv305) _invAfterSave305(chunk, back305, inv305, sentOps305, nextShadow);   /* م305 — قبل ظل م248 تحت */
     /* م248: حفظة كبيرة (استيراد بصمات مثلاً) بتتبعت على دفعات — اللي اترفع منها بقى في القاعدة فعلاً.
        قبل كده لو دفعة في النص فشلت (النت قطع) الظل ماكانش بيعرف إن الدفعات اللي قبلها وصلت، فلو السطور
        دي اتشالت من الذاكرة بعد كده المسح ماكانش بيروح للقاعدة وبترجع تظهر (اتلقطت في اختبار «النت مش مستقر») */
@@ -1552,10 +1718,11 @@ async function _persistKey(key){
   if(key === 'jobs') _protFlush260(ups);   /* م260: إشعار الصرف الضايع/الاسترداد المغلوب بعد نجاح الرفع بس */
   }catch(err){
     /* رفض حقيقي من القاعدة (صلاحية/قيد) ⇒ الشريط الأحمر — ومايترجعش يتحاول كل مرة الجهاز يفتح */
-    if(obIds.length && !_isTransientErr(err)) await _obDel(obIds);
+    if(obIds.length && !_isTransientErr(err)) await _obDel(obIds.filter(_obDelOk305));
     throw err;
   }
-  if(obIds.length) await _obDel(obIds);   /* م247: وصلت القاعدة ⇒ تتشال من على الجهاز */
+  if(obIds.length) await _obDel(obIds.filter(_obDelOk305));   /* م247: وصلت القاعدة ⇒ تتشال من على الجهاز (م305: إلا صنف لسه عليه عملية اتسجلت أثناء الرفع) */
+  if(key === 'inventory') _invAbs305.clear();   /* م305: «رقم كامل» مرة واحدة بس */
   /* م179: لو القاعدة اتحمّلت كاملة أثناء الرفع، الظل اتبنى من الحقيقة خلاص —
      منلمسوش (كان بيتبدل بلقطة قديمة فالحفظة التابعة تمسح سجلات حقيقية) */
   if(_loadGen !== gen0) return true;
@@ -2044,6 +2211,7 @@ function unsavedCount(){ return _unsavedKeys.size; }
 function _isTransientErr(e){
   if(!e) return true;
   const code = String(e.code||'');
+  if(/^(40P01|40001|55P03)$/.test(code)) return true;   /* م305: قفل متبادل/زحمة على نفس السطر ⇐ مؤقت (الصندوق مايتمسحش) */
   if(/^\d{5}$/.test(code) || /^PGRST\d+/.test(code)) return false;   // خطأ من القاعدة نفسها — مش نت
   return true;   // TypeError/AbortError/timeout/5xx/بدون كود
 }
@@ -2229,10 +2397,10 @@ async function _obAll(){
   return out.filter(e=>e && e.id && e.key);
 }
 /* بيتنده من _persistKey قبل ما أي حاجة تتبعت للقاعدة */
-async function _obRecord(key, ups, dels, shadow){
+async function _obRecord(key, ups, dels, shadow, dm305){
   try{
     const at = new Date().toISOString(), by = _actor();
-    const entries = ups.map(u=>({ id:key + '|' + u.id, key, rowId:u.id, data:JSON.parse(JSON.stringify(u.data)), base:shadow.get(u.id) || null, at, by }))
+    const entries = ups.map(u=>({ id:key + '|' + u.id, key, rowId:u.id, data:JSON.parse(JSON.stringify(u.data)), base:shadow.get(u.id) || null, at, by, ops:(dm305 && dm305.has(u.id)) ? (_opsOf305(key, u.id) || []) : undefined }))
       .concat(dels.map(id=>({ id:key + '|' + id, key, rowId:id, del:true, base:shadow.get(id) || null, at, by })));
     await _obPut(entries);
     return entries.map(e=>e.id);
@@ -2281,7 +2449,10 @@ function _obCaptureKeys(keys){
       ids.add(r.id);
       const s0 = shadow.get(r.id);
       const s1 = JSON.stringify(r);
-      if(s0 !== s1){ entries.push({ id:key + '|' + r.id, key, rowId:r.id, data:JSON.parse(s1), base:s0 || null, at, by }); dirty.add(key); }
+      if(s0 !== s1 || _opsOf305(key, r.id)){
+        /* م305: رقم العملية بيتحدد هنا (أول ما التغيير يتسجل على الجهاز) ⇐ لو النور قطع أو تابين فتحوا نفس الصندوق ⇐ نفس الرقم */
+        const dm = key === 'inventory' && (_invHasPend305() || _invOn305()) && _invAssign305(r.id, r, s0);
+        entries.push({ id:key + '|' + r.id, key, rowId:r.id, data:JSON.parse(s1), base:s0 || null, at, by, ops:dm ? (_opsOf305(key, r.id) || []) : undefined }); dirty.add(key); }
     });
     shadow.forEach((v, id)=>{ if(!ids.has(id)){ entries.push({ id:key + '|' + id, key, rowId:id, del:true, base:v, at, by }); dirty.add(key); } });
   });
@@ -2290,14 +2461,21 @@ function _obCaptureKeys(keys){
 }
 /* آخر العملية: اللي اترجّع في الذاكرة (العملية فشلت واترجعت) يتشال من الجهاز — عشان مايرجعش بعد الفتح */
 async function _obReconcile(ids){
-  const stale = [];
+  const stale = [], fresh = [];
   ids.forEach(id=>{
     const i = id.indexOf('|'), key = id.slice(0, i), rowId = id.slice(i + 1);
     const sh = _shadow[key] || new Map(), row = (DB[key] || []).find(r=>r && r.id === rowId);
     const dirty = row ? sh.get(rowId) !== JSON.stringify(row) : sh.has(rowId);
-    if(!dirty) stale.push(id);
+    /* م305: صنف عليه عمليات مستنية ⇐ لو العملية اترجعت على الجهاز يتسجل رقم تعويض، والصندوق يتكتب من جديد بالأرقام كلها */
+    if(key === 'inventory' && row && _opsOf305(key, rowId)){
+      _invFold305([rowId]);
+      fresh.push({ id, key, rowId, data:JSON.parse(JSON.stringify(row)), base:sh.get(rowId) || null, at:new Date().toISOString(), by:_actor(), ops:_opsOf305(key, rowId) || [] });
+      return;
+    }
+    if(!dirty && !_opsOf305(key, rowId)) stale.push(id);
   });
   if(stale.length) await _obDel(stale);
+  if(fresh.length){ await _obPut(fresh); setTimeout(()=>{ saveKey('inventory').catch(()=>{}); }, 0); }
 }
 /* بعد ما الجهاز يفتح وتتحمّل البيانات: اللي كان لسه ماوصلش القاعدة يرجع ويتحفظ */
 async function outboxReplay(){
@@ -2318,10 +2496,20 @@ async function outboxReplay(){
       if(!srv || cSrv !== cBase){ drop.push(e.id); return; }   // اتمسح خلاص · أو اتعدّل من جهاز تاني بعدها ⇒ مانمسحش
       arr.splice(i, 1);
     } else {
-      if(cSrv === _mergeCanon(e.data)){ drop.push(e.id); return; }   // كانت وصلت القاعدة قبل ما الجهاز يقفل
+      /* م305: صنف معاه أرقام عمليات ⇐ بيتبعت تاني دايماً — القاعدة بتعرف الرقم اللي اتحسب قبل كده (مايتحسبش مرتين)،
+         والمقارنة بنسخة القاعدة ماتنفعش هنا (جهاز تاني ممكن يكون وصّلها لنفس الرقم وخصمنا لسه ماوصلش) */
+      const dm305 = e.key === 'inventory' && Array.isArray(e.ops);   // اتسجل وهو بيبعت «عمليات» (حتى لو فاضية = مفيش تغيير رصيد)
+      const ops305 = dm305 && e.ops.length ? e.ops : null;
+      /* «_v» بيتحط من محفز القاعدة بس ⇐ حفظة كاملة (من غير أرقام) وصلت بعد ملف م305 مايبقاش شكلها «ماوصلتش» */
+      const noV305 = o=>{ if(e.key !== 'inventory' || !o) return o; const c = Object.assign({}, o); delete c._v; return c; };
+      if(!ops305 && srv && _mergeCanon(noV305(srv)) === _mergeCanon(noV305(e.data))){ drop.push(e.id); return; }   // كانت وصلت القاعدة قبل ما الجهاز يقفل
       if(srv && !e.base){ drop.push(e.id); return; }                 // سجل جديد بتاعنا وصل واتعدّل بعدها
       if(i >= 0) arr[i] = e.data; else arr.push(e.data);
       if(e.base) sh.set(e.rowId, e.base); else sh.delete(e.rowId);  // الظل = آخر نسخة شفناها ⇒ الدمج بيحمي شغل الأجهزة التانية
+      if(ops305){
+        _invPend305[e.rowId] = ops305.map(o=>({ op:o.op, d:o.d }));
+        _invOps305 = true; try{ localStorage.setItem(_invLs305(), '1'); }catch(x){}   // الصندوق ده اتعمل بعد الملف ⇐ أكيد اتنفذ
+      } else if(e.key === 'inventory' && !dm305) _invAbs305.add(e.rowId);   // صندوق قديم من غير أرقام ⇐ رقم كامل زي v324 (مايتخصمش تاني)
     }
     keys.add(e.key); n++;
   });
@@ -2348,7 +2536,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v324';
+const APP_VERSION = 'v325';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3175,46 +3363,13 @@ function moveActorFromLog(m){
   }
   return best ? { actor: best.actor, fromLog: true, at: best.date } : null;
 }
-async function repairMissingStockMoves(){
-  let created = 0;
-  DB.jobs.forEach(job=>{
-    if(job.status==='ملغاة') return;   /* م155: الملغي برا الاستعادة التلقائية */
-    const partItems = job.items.filter(it=>it.kind==='part' && it.partId);
-    if(partItems.length===0) return;
-    const byPart = {};
-    partItems.forEach(it=>{ (byPart[it.partId] = byPart[it.partId]||[]).push(it); });
-    Object.entries(byPart).forEach(([pid, items])=>{
-      /* م179: بند اتصرف من أقل من 10 دقايق؟ حركته لسه في الطريق على جهاز تاني —
-         الاستعادة كانت بتعمل حركة تانية فوقها (م120) */
-      if(items.some(it=>it.addedAt && (Date.now() - new Date(it.addedAt).getTime()) < 600000)) return;
-      // نحسب الحركات الموجودة لنفس الأمر ونفس القطعة (بالمعرف أو برقم الأمر في الوصف للحركات القديمة)
-      /* م155: مطابقة رقم الأمر بحد كلمة — «#12» كان بيطابق «#123» فالعدّ يزيد
-         والحركة الناقصة فعلاً ماتترجعش */
-      const jobNoRe = new RegExp('#'+String(job.jobNo)+'(?![0-9])');
-      const have = DB.stockMoves.filter(m=>m.type==='out' && m.partId===pid &&
-        (m.jobId===job.id || (m.note && jobNoRe.test(m.note)))).length;
-      for(let i=have; i<items.length; i++){
-        const it = items[i];
-        const car = DB.cars.find(c=>c.id===job.carId);
-        pushStockMove({
-          id:uid('mv'), partId:pid, type:'out', qty:it.qty, unitCost:it.costPrice, unitPrice:it.unitPrice,
-          warehouseId: (()=>{ const p0 = DB.inventory.find(x=>x.id===pid); return p0 ? partWhId(p0) : null; })(),
-          date: job.receivedAt, jobId: job.id, customerId: job.customerId,
-          // م86: دي استعادة من النظام — ممنوع تتنسب للموظف اللي فاتح السيستم دلوقتي
-          actor: 'النظام (استعادة تلقائية)',
-          note:'صرف لأمر شغل #'+job.jobNo+(car?' — السيارة: '+car.plate+(carLabel(car)?' / '+carLabel(car):''):'')+' (استعادة تلقائية لحركة لم تُحفظ وقتها)'
-        });
-        created++;
-      }
-    });
-  });
-  if(created>0){
-    await saveKey('stockMoves', DB.stockMoves);
-    logAction('استعادة تلقائية لعدد '+created+' حركة صرف كانت مفقودة من السجل');
-    toast('تم استرجاع '+created+' حركة مخزن كانت مفقودة وربطها بأوامر الشغل ✓');
-    refreshContent();
-  }
-}
+/* ⚠️ م305 (v325): «الاستعادة التلقائية» (repairMissingStockMoves) اتشالت بأمر سيف.
+   كانت كل ما جهاز يفتح تدوّر على قطع على أوامر شغل مالهاش «حركة صرف» وتعمل واحدة — والجهاز اللي لسه
+   ماوصلتلوش الحركة الأصلية كان بيعمل حركة **مكررة** (4,271 حركة من يوليو لـ2/12/2026). الرصيد نفسه ماكانش
+   بيتغيّر، بس كارت الصنف وملخص المخزون الشهري اتضخموا، والمرتجع كان بيسمح بأكتر من اللي اتصرف (أمر #1010).
+   الأنظمة الكبيرة (SAP / Odoo) عمرها ما بتعمل حركة مخزن لوحدها — أي فرق بيظهر في الجرد كـ«فرق سيستم» (م305)
+   والإنسان هو اللي يقرر. ملف SQL م305 بيعلّم الحركات المكررة «out_dup» (مش محسوبة) ومابيمسحش حاجة،
+   وبيحوّل أي حركة استعادة جاية من جهاز لسه على نسخة قديمة لـ«out_dup» لوحده. */
 async function storageSelfTest(){
   try{
     const { error } = await sb.from('kv_store').select('key').limit(1);
@@ -3364,11 +3519,13 @@ async function _loadAllDataCore(guarded){
   const teamWas258 = window._teamTablesOk;
   window._teamTablesOk = !!(data && Object.prototype.hasOwnProperty.call(data, 'teamAgents'));
   if(((estWas230 === false && window._estTableOk) || (teamWas258 === false && window._teamTablesOk)) && _rtChannel){ try{ sb.removeChannel(_rtChannel); }catch(e){} startRealtime(); }
+  _invFold305();   /* م305: قبل ما الذاكرة تتبدل */
   DATA_KEYS.forEach(k=>{
     DB[k] = (data && data[k]) ? data[k] : keyDefault(k);
     _shadow[k] = _snapshot(k);
   });
   KV_KEYS.forEach(k=>{ DB[k] = (data && data[k]) ? data[k] : keyDefault(k); });
+  invReloadPend305();
   bumpHayGen();   /* م186: البيانات اتبدلت ⇒ كاش البحث لازم يتبني من جديد */
   if(stamp185) _syncCursor = stamp185;   /* م185ب: من هنا بنكمّل بالفرق */
   seedDefaults();
@@ -3445,10 +3602,14 @@ function _applyDiff(key, rows, deletedIds){
     if(!d || !d.id) return;
     const str = JSON.stringify(d);
     if(sh.get(d.id) === str) return;   // نفس اللي عندنا بالظبط
+    if(key === 'inventory' && _invOlder305(d, sh.get(d.id))) return;   /* م305 */
     const i = arr.findIndex(r=>r && r.id===d.id);
     /* التحديث في نفس الكائن مش استبداله — عملية واقفة على await وماسكة مرجع
        للسجل ماتكملش على «نسخة ميتة» (نفس درس م179) */
-    if(i>=0){ const o = arr[i]; if(o !== d){ const src = Object.assign({}, d); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src); } }
+    if(i>=0){ const o = arr[i]; if(o !== d){
+      const keep = key === 'inventory' ? _invKeep305(o, sh.get(d.id), d) : 0;   /* م305 */
+      const src = Object.assign({}, d); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src);
+      if(keep && _n305(o.qty) !== null) o.qty = _r305(o.qty + keep); } }
     else arr.push(d);
     sh.set(d.id, str);
     n++;
@@ -3990,10 +4151,15 @@ function _applyRemote(key, p){
       if(!row || !row.id) return;
       const s = JSON.stringify(row.data);
       if(_shadow[key] && _shadow[key].get(row.id) === s) return; // تغيير صادر من نفس الجهاز
+      if(key === 'inventory' && _shadow[key] && _invOlder305(row.data, _shadow[key].get(row.id))) return;   /* م305: نسخة أقدم من اللي عندنا */
       const i = arr.findIndex(r=>r.id===row.id);
       /* م179: التحديث في نفس الكائن مش استبداله — عملية واقفة على await وماسكة
          مرجع للسجل كانت بتكمّل تعديلها على «نسخة ميتة» فيضيع بصمت */
-      if(i>=0){ const o = arr[i]; if(o !== row.data){ const src = Object.assign({}, row.data); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src); } }
+      if(i>=0){ const o = arr[i]; if(o !== row.data){
+        /* م305: صرف على الجهاز ده لسه ماوصلش القاعدة ⇐ بيتحط فوق رقم القاعدة الجديد (كان بيتمسح فالخصم يضيع) */
+        const keep = key === 'inventory' ? _invKeep305(o, _shadow[key] && _shadow[key].get(row.id), row.data) : 0;
+        const src = Object.assign({}, row.data); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src);
+        if(keep && _n305(o.qty) !== null) o.qty = _r305(o.qty + keep); } }
       else arr.push(row.data);
       if(_shadow[key]) _shadow[key].set(row.id, s);
     }
@@ -4188,8 +4354,7 @@ function bootStartUi293(){
 }
 async function bootAfterData293(){
   if(window._cacheBad297){ cacheLogBad297('⚠️ صورة البيانات على الجهاز كانت بايظة (' + window._cacheBad297 + ') — اترمت واتعمل تحميل كامل'); window._cacheBad297 = null; }
-  // إصلاح ذاتي: استرجاع أي حركات صرف اتفقدت بسبب فشل حفظ سابق
-  try{ await repairMissingStockMoves(); }catch(e){ console.error('repair failed', e); }
+  invOpsReady305().catch(()=>{});   /* م305: ملف SQL الرصيد على السيرفر اتنفذ؟ (في الخلفية) */
   // م121: تنظيف الأرشيف القديم (لو سيف فعّل مدة) — صامت ومايوقفش التشغيل
   try{ await cleanupArchivedNotifs(); }catch(e){ console.error('archive cleanup failed', e); }
   // م124: مدة الاحتفاظ بسجل العمليات (لو سيف حددها) — صامت ومايوقفش التشغيل
@@ -12329,7 +12494,8 @@ const MOVE_SIGN = {
   in:+1, customer_return:+1, transfer_in:+1,
   out:-1, return:-1, scrap:-1, internal_use:-1, transfer_out:-1,
   paint_out:-1,   /* خامات الدهان partId=null دايماً — مش بتلمس رصيد صنف */
-  ext_part:0, ext_work:0, adjustment:0 /* التسوية بالـdelta المخزن عليها */
+  ext_part:0, ext_work:0, adjustment:0, /* التسوية بالـdelta المخزن عليها */
+  out_dup:0   /* م305: صرف مكرر من «الاستعادة التلقائية» القديمة — اتلغى من الرصيد (ملف SQL م305) ومتساب في السجل للمراجعة */
 };
 const STOCK_IN_TYPES = new Set(Object.keys(MOVE_SIGN).filter(t=>MOVE_SIGN[t]===+1));
 const STOCK_OUT_TYPES = new Set(Object.keys(MOVE_SIGN).filter(t=>MOVE_SIGN[t]===-1));
@@ -12839,6 +13005,7 @@ function renderStockMoves(){
           <option value="ext_work" ${mvFilters.type==='ext_work'?'selected':''}>أعمال خارجية</option>
           <option value="paint_out" ${mvFilters.type==='paint_out'?'selected':''}>صرف خامات دهان</option>
           <option value="transfer" ${mvFilters.type==='transfer'?'selected':''}>تحويل مخزني</option>
+          <option value="out_dup" ${mvFilters.type==='out_dup'?'selected':''}>🔁 صرف مكرر — ملغي (مش محسوب)</option>
         </select>
       </div>
       <div class="form-row"><label class="f-label">المورد</label>
@@ -12875,7 +13042,8 @@ function renderStockMoves(){
 }
 function mvCountLabel(){
   const shown = DB.stockMoves.filter(moveMatchesFilters).length;
-  return shown===DB.stockMoves.length ? `${shown} حركة` : `${shown} من ${DB.stockMoves.length} حركة`;
+  const total = mvFilters.type === 'out_dup' ? DB.stockMoves.length : DB.stockMoves.filter(m=>m.type !== 'out_dup').length;   /* م305: المكرر الملغي مش من العدد */
+  return shown===total ? `${shown} حركة` : `${shown} من ${total} حركة`;
 }
 /* ============ الملاحظة 51: بحث ذكي شامل في سجل حركة المخزن ============
    بيدوّر في كل الحقول المهمة مرة واحدة: الصنف وكوده وOEM والماركة والفئة،
@@ -12883,6 +13051,7 @@ function mvCountLabel(){
 const MOVE_TYPE_WORDS = {
   in:'توريد شراء استلام وارد',
   out:'صرف صرف قطع خروج',
+  out_dup:'صرف مكرر ملغي استعادة تلقائية',
   customer_return:'مرتجع عميل مرتجعات',
   return:'مرتجع مورد مرتجعات',
   adjustment:'تسوية جرد تعديل كمية',
@@ -12971,6 +13140,7 @@ function moveMatchesFilters(m){
   if(f.dateTo && new Date(m.date) > new Date(new Date(f.dateTo).getTime()+86399999)) return false;
   if(f.type==='transfer'){ if(m.type!=='transfer_in' && m.type!=='transfer_out') return false; }
   else if(f.type && m.type!==f.type) return false;
+  if(m.type==='out_dup' && f.type!=='out_dup') return false;   /* م305: المكرر الملغي بيظهر بس لو اخترته من «النوع» */
   if(f.supplierId && m.supplierId!==f.supplierId) return false;
   if(f.partId && m.partId!==f.partId) return false;
   if(f.reqById && m.reqById!==f.reqById) return false;
@@ -13019,6 +13189,7 @@ function mvRowsHTML(){
   const typeTagMap = {
     in: '<span class="tag tag-ready">توريد</span>',
     out: '<span class="tag tag-cancel">صرف</span>',
+    out_dup: '<span class="tag" title="حركة مكررة من «الاستعادة التلقائية» القديمة — الصرف الأصلي موجود — مش محسوبة في الرصيد">🔁 صرف مكرر — ملغي</span>',
     customer_return: '<span class="tag tag-inspect">مرتجع عميل</span>',
     return: '<span class="tag tag-partial">مرتجع لمورد</span>',
     adjustment: '<span class="tag tag-working">تسوية</span>',
@@ -13117,7 +13288,7 @@ function moveRefSub(m){
 }
 /* نافذة تفاصيل الحركة الكاملة (الملاحظة 55، البند 13) — وبتعمل كـ«مستند» للتسوية/المرتجع/التحويل/الهالك */
 const MOVE_TYPE_LABEL = {
-  in:'توريد / إضافة مخزون', out:'صرف لأمر شغل', customer_return:'مرتجع عميل', return:'مرتجع لمورد',
+  in:'توريد / إضافة مخزون', out:'صرف لأمر شغل', out_dup:'صرف مكرر — ملغي (مش محسوب في الرصيد)', customer_return:'مرتجع عميل', return:'مرتجع لمورد',
   adjustment:'تسوية مخزون', scrap:'هالك / تالف', internal_use:'استهلاك داخلي (معدات المركز)',
   ext_part:'قطعة غيار خارجية', ext_work:'أعمال خارجية',
   paint_out:'صرف خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر'
@@ -14352,7 +14523,7 @@ function workOrderReportHTML(jobId, opts){
   }
   // نسخة بدون أرباح: للمخزن ولأي حد مالوش صلاحية الربحية (الملاحظتان 26 و32)
   if(!can('rep.profit')){
-    const jobMoves = DB.stockMoves.filter(m=>m.jobId===job.id).sort((a,b)=>new Date(a.date)-new Date(b.date));
+    const jobMoves = DB.stockMoves.filter(m=>m.jobId===job.id && m.type!=='out_dup').sort((a,b)=>new Date(a.date)-new Date(b.date));   /* م305 */
     const mvLabel = (m)=> m.type==='out'?'صرف من المخزن': m.type==='ext_part'?'قطعة خارجية': m.type==='paint_out'?'خامات دهان': m.type;
     return `
   <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
@@ -15004,11 +15175,12 @@ function exportSupGlobalXLSX(){
   _xlToast296();
 }
 /* ---- المخزون ---- */
-const MOVE_LBL296 = { in:'توريد / شراء', out:'صرف', customer_return:'مرتجع عميل', return:'مرتجع لمورد', adjustment:'تسوية', internal_use:'استهلاك داخلي', scrap:'هالك / تالف', ext_part:'قطعة خارجية', ext_work:'أعمال خارجية', paint_out:'خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر' };
+const MOVE_LBL296 = { in:'توريد / شراء', out:'صرف', out_dup:'صرف مكرر — ملغي', customer_return:'مرتجع عميل', return:'مرتجع لمورد', adjustment:'تسوية', internal_use:'استهلاك داخلي', scrap:'هالك / تالف', ext_part:'قطعة خارجية', ext_work:'أعمال خارجية', paint_out:'خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر' };
 const MOVE_ST296 = { in:'pay', customer_return:'pay', transfer_in:'pay', return:'ret', scrap:'ret', adjustment:'adj' };
 const MOVE_LEGEND296 = '🟩 وارد (توريد · مرتجع عميل · تحويل وارد) · 🟧 مرتجع لمورد / هالك · 🟪 تسوية · من غير لون = صرف وباقي الخارج';
 function moveQty296(m){
   if(m.type === 'adjustment' && typeof m.qtyBefore === 'number' && typeof m.qtyAfter === 'number') return _r2_296(m.qtyAfter - m.qtyBefore);
+  if(m.type === 'out_dup') return 0;   /* م305: مش محسوب */
   const d = moveDelta(m);
   return d || Number(m.qty) || 0;
 }
@@ -16297,7 +16469,8 @@ function printReturnsReport(){
 /* ======================= ITEM CARD (كارت الصنف / Item Ledger) ======================= */
 let icFilters = { dateFrom:'', dateTo:'', supplierId:'', type:'', jobNo:'' };
 function itemMoves(partId){
-  return DB.stockMoves.filter(m=>m.partId===partId).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  /* م305: الصرف المكرر الملغي (out_dup) مش بيأثر في الرصيد ومابيظهرش في كارت الصنف ولا إحصائياته */
+  return DB.stockMoves.filter(m=>m.partId===partId && m.type!=='out_dup').sort((a,b)=>new Date(a.date)-new Date(b.date));
 }
 function itemStats(partId){
   /* ⚠️ م103: المتوسط وقائمة الأسعار كانوا بيتحسبوا بقاعدتين مختلفتين:
@@ -16656,7 +16829,7 @@ function itemLedgerRowsHTML(partId){
   const withBalance = itemLedgerData296(partId);
   if(withBalance.length===0) return `<div class="empty">لا توجد حركات مطابقة</div>`;
   const typeTagMap = {
-    in: '<span class="tag tag-ready">شراء</span>', out: '<span class="tag tag-cancel">صرف</span>',
+    in: '<span class="tag tag-ready">شراء</span>', out: '<span class="tag tag-cancel">صرف</span>', out_dup: '<span class="tag">🔁 صرف مكرر — ملغي</span>',
     customer_return: '<span class="tag tag-inspect">مرتجع عميل</span>', return: '<span class="tag tag-partial">مرتجع مورد</span>',
     adjustment: '<span class="tag tag-working">تسوية</span>', internal_use: '<span class="tag tag-inspect">🏍 استهلاك داخلي</span>', scrap: '<span class="tag tag-cancel">هالك/تالف</span>', paint_out: '<span class="tag tag-partial">خامات دهان</span>',
     transfer_in: '<span class="tag tag-ready">تحويل وارد</span>',
@@ -16912,7 +17085,8 @@ function setCountQty(idx, val){
   if(l.physicalQty !== null){
     l.systemQty = countLiveQty(l);
     const p291 = DB.inventory.find(x=>x.id===l.partId); if(p291) l.costPrice = Number(p291.costPrice)||0;   /* م291: سعر الشراء وقت العدّ */
-  }
+    const g305 = invGap305(p291); if(g305 === null) delete l.gap305; else l.gap305 = g305;   /* م305: فرق السيستم لحظة العدّ */
+  } else delete l.gap305;
   const [dLbl,dCls] = countDiffLabel(l);
   const cell = document.getElementById('cdiff_'+idx);
   if(cell) cell.innerHTML = dCls?`<span class="tag ${dCls}">${dLbl}</span>`:dLbl;
@@ -16986,6 +17160,7 @@ function approveCount(icId){
   askConfirm('اعتماد التسوية النهائية لجرد #'+ic.countNo+'؟ هيتسوّى '+safe154.length+' صنف بالفرق اللي طلع في الجرد (الصافي: '+cntNetTxt291(s291.net)+') وتتسجل حركة تسوية موثقة لكل صنف.'
     +(s291.left?'<br><span style="font-size:12px">'+s291.left+' صنف لسه ماتعدّش — رصيدهم هيفضل زي ما هو.</span>':'')
     +(s291.late?'<br><span style="font-size:12px;color:var(--accent-2)">⚠️ '+s291.late+' صنف '+CNT_LATE291+'. التفاصيل في «📊 تقرير الجرد».</span>':'')
+    +(cntSysTxt305(s291)?'<br><span style="font-size:12px;line-height:1.9">'+cntSysTxt305(s291)+'</span>':'')   /* م305 */
     +(skipped154.length?'<br><span style="font-size:12px;color:var(--danger)">⚠️ '+skipped154.length+' صنف هيتستثنى (اتأرشف أثناء الجرد): '+skipped154.slice(0,3).join(' · ')+(skipped154.length>3?' وغيرهم':'')+'</span>':'')
     +' هذا الإجراء نهائي.', async ()=>{
     /* م196: إعادة الفحص **بعد** التأكيد — الجرد نفسه لسه مفتوح؟ والرصيد بيتقري دلوقتي (مش وقت فتح النافذة) */
@@ -16999,11 +17174,13 @@ function approveCount(icId){
     const applied196 = [], gone196 = [], again196 = [];
     /* 🛡️ مايتطبّقش مرتين: جهازين اعتمدوا في نفس اللحظة / الجهاز التاني وصله رصيد الصنف قبل حالة الجرد ⇐ الصنف اللي ليه تسوية من الجرد ده بيتساب */
     const done291 = new Set(DB.stockMoves.filter(m=>m.countId===icNow196.id).map(m=>m.partId));
+    const led305 = _invOps305 === true ? invLedgerMap305() : null;   /* م305: فرق السيستم قبل أي تسوية */
     for(const l of countLinesWithDiff(icNow196)){
       const p = DB.inventory.find(x=>x.id===l.partId);
       if(!p || p.archived || p.merged){ gone196.push((l.name || l.partId)+' (اتأرشف أثناء الجرد)'); continue; }
       if(p.cntAdj291 === icNow196.id || done291.has(p.id)){ again196.push(l.name || l.partId); continue; }
       const base = Number(l.systemQty||0), diff = Math.round((Number(l.physicalQty) - base)*1000)/1000;
+      if(typeof l.gap305 !== 'number'){ const g305 = invGap305(p, led305); if(g305 !== null) l.gap305 = g305; }   /* م305: التقرير بعد الاعتماد يفضل يعرضه */
       const before = Number(p.qty||0);
       let after = Math.round((before + diff)*1000)/1000;
       const clamp = after < 0; if(clamp) after = 0;   // مفيش رصيد سالب
@@ -17011,6 +17188,8 @@ function approveCount(icId){
       const mvBal = partMovementBalance(p.id).balance;
       const ledgerDelta = Math.round((after - mvBal)*100)/100;
       p.qty = after; p.cntAdj291 = icNow196.id;   // الختم بيمشي مع الرصيد (المخزون بيتحفظ الأول)
+      /* م305: رقم عملية ثابت للجرد ده والصنف ده ⇐ جهازين اعتمدوا نفس الجرد في نفس اللحظة ⇐ الفرق يتطبّق مرة واحدة في القاعدة */
+      if(_r305(after - before) && (_invOn305() || _invHasPend305())) _invTag305[p.id] = { op:'iop_cnt_' + icNow196.id + '_' + p.id, d:_r305(after - before) };
       l.liveAtApprove291 = before; l.qtyAfter291 = after;   // systemQty بيفضل «السيستم وقت العدّ» للتوثيق
       pushStockMove({
         id: uid('mv'), partId: p.id, type:'adjustment', qty: Math.abs(ledgerDelta), delta: ledgerDelta,
@@ -17040,6 +17219,7 @@ function approveCount(icId){
     await saveKey('stockMoves', DB.stockMoves);
     await saveKey('inventoryCounts', DB.inventoryCounts);
     await logAction('اعتماد تسوية جرد المخزن #'+icNow196.countNo+' — تعديل '+applied196.length+' صنف — الصافي: '+cntNetTxt291(sumNow.net)
+      +(sumNow.sysShort?' — منه فرق سيستم (مش على حد): '+money(sumNow.sysShortVal):'')
       +(gone196.length?' — واستثناء '+gone196.length+' (مؤرشفين)':''));
     toast('تم اعتماد التسوية وتحديث أرصدة المخزون'+(gone196.length?' — '+gone196.length+' صنف اتستثنى (اتأرشف)':''));
     refreshContent();
@@ -17103,47 +17283,75 @@ function exportCountCSV(icId){
     const x = cntLine291(ic, l, cx), done = x.st !== 'left', v = Math.round(x.d * x.c * 100)/100;
     const note = x.st === 'gone' ? (appr ? 'اتستثنى من التسوية' : 'الصنف اتأرشف — مش هيتسوّى')
       : done && !appr && x.live !== x.base ? 'اتحرك بعد العدّ — دلوقتي ' + x.live + (x.late ? ' ⚠️ اتأكد إن الحركة ماحصلتش على الرف قبل العدّ' : '') : '';
-    return { st:x.st, v, row:[l.sku||'', l.name, l.unit||'', x.c, done ? x.base : x.now, done ? Number(l.physicalQty) : '', done ? x.d : '', done ? v : '',
+    return { st:x.st, v, row:[l.sku||'', l.name, l.unit||'', x.c, done ? x.base : x.now, done ? Number(l.physicalQty) : '', done ? x.d : '', done ? v : '', x.sys || '',
       ST[x.st], done ? (l.countedBy||'') : '', done && l.countedAt ? fmtDateTime(l.countedAt) : '',
       (l.addedAt ? '➕ اتضاف أثناء الجرد (' + fmtDateTime(l.addedAt) + (l.addedBy ? ' — ' + l.addedBy : '') + ')' + (note ? ' — ' : '') : '') + note] };   /* م301 */
   });
   items.sort((a,b)=>ORD[a.st] - ORD[b.st] || Math.abs(b.v) - Math.abs(a.v));
-  const rows = [['الكود','الصنف','الوحدة','سعر الشراء','رصيد النظام','الرصيد الفعلي','الفرق','قيمة الفرق','الحالة','اتعدّ بواسطة','إمتى','ملاحظة']]
+  const rows = [['الكود','الصنف','الوحدة','سعر الشراء','رصيد النظام','الرصيد الفعلي','الفرق','قيمة الفرق','منه فرق سيستم (مش على حد)','الحالة','اتعدّ بواسطة','إمتى','ملاحظة']]
     .concat(items.map(x=>x.row), [[''],
       ['ملخص الجرد #' + ic.countNo + ' — ' + (ic.warehouseName || 'جميع المخازن'), appr ? 'معتمد ' + fmtDateTime(ic.approvedAt) : 'لحد ' + fmtDateTime(new Date().toISOString())],
       ['عدد الأصناف في الجرد', sm.n], ['اتعدّ', sm.done], ['لسه ماتعدّش', sm.left], ['مطابق', sm.match],
-      ['أصناف فيها عجز', sm.short], ['قيمة العجز', sm.shortVal], ['أصناف فيها زيادة', sm.sur], ['قيمة الزيادة', sm.surVal],
+      ['أصناف فيها عجز', sm.short], ['قيمة العجز', sm.shortVal]]
+      .concat(sm.sysShort ? [['منه فرق سيستم (مش على حد) — أصناف', sm.sysShort], ['قيمة فرق السيستم في العجز', sm.sysShortVal], ['العجز الحقيقي', Math.round((sm.shortVal - sm.sysShortVal)*100)/100]] : [],
+      [['أصناف فيها زيادة', sm.sur], ['قيمة الزيادة', sm.surVal]], sm.sysSur ? [['منها فرق سيستم — أصناف', sm.sysSur], ['قيمة فرق السيستم في الزيادة', sm.sysSurVal]] : [], [
       ['الصافي (' + (sm.net < 0 ? 'عجز' : sm.net > 0 ? 'زيادة' : 'مطابق') + ')', Math.abs(sm.net)],
       ['إجمالي البضاعة على السيستم', sm.valNow], ['إجمالي البضاعة بعد تسوية الجرد', sm.valAfter]]
-      .concat(sm.gone ? [['أصناف مالهاش تسوية (اتأرشفت/اتستثنت)', sm.gone]] : []));
+      .concat(sm.gone ? [['أصناف مالهاش تسوية (اتأرشفت/اتستثنت)', sm.gone]] : [])));
   const csv = '﻿' + rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
   downloadXLSXFromCSV('جرد-المخزن-'+ic.countNo, csv);   /* م176 */
   toast('تم تصدير ملف Excel');
+}
+/* ============ م305 (طلب سيف): «فرق سيستم» — في الجرد بس (استثناء صريح من م120) ============
+   فرق السيستم = رصيد الصنف على السيستم − رصيد حركاته (توريد − صرف ± تسويات …) — المفروض الاتنين واحد.
+   الرصيد زايد عن حركاته (خصم ضاع من السيستم قبل م305) ⇐ الجرد هيطلع عجز بنفس القيمة **من غير ما حاجة تخرج من الرف**.
+   العجز (أو الزيادة) اللي ليه نفس اتجاه الفرق بيتقسم: «منه X فرق سيستم — مش على حد» والباقي هو الحقيقي.
+   بيتحسب بس بعد ملف SQL م305 (قبله حركات الاستعادة المكررة بتطلّع الفرق غلط) · بيتثبّت لحظة ✓ العدّ وفي الاعتماد. */
+function invLedgerMap305(){
+  const m = new Map();
+  (DB.stockMoves || []).forEach(x=>{
+    if(!x || !x.partId) return;
+    const d = x.type === 'adjustment' ? ((typeof x.delta === 'number') ? x.delta : moveDelta(x)) : (MOVE_SIGN[x.type] || 0) * Number(x.qty || 0);
+    if(d) m.set(x.partId, (m.get(x.partId) || 0) + d);
+  });
+  return m;
+}
+function invGap305(p, led){
+  if(_invOps305 !== true || !p) return null;
+  const b = Math.round(((led ? led.get(p.id) : partMovementBalance(p.id).balance) || 0) * 100) / 100;   // نفس تقريب partMovementBalance
+  return Math.round((Number(p.qty || 0) - b) * 1000) / 1000;
+}
+function cntSysLine305(x){
+  return x && x.sys ? `🖥️ منه ${x.sys} فرق سيستم — الرصيد على السيستم كان ${x.d < 0 ? 'زايد' : 'ناقص'} ${x.sys} عن حركاته (مش على حد)` : '';
 }
 /* ============ م291: نتيجة الجرد (لوحة الشاشة + التقرير + الإكسل من نفس الحسبة) ============
    القيم بسعر الشراء اللي جنب كل صنف (وقت العدّ). الجرد المعتمد ⇐ الأرقام وقت الاعتماد (sum291). */
 function cntCtx291(ic){
   return { byId: new Map(DB.inventory.map(p=>[p.id, p])),
     /* جرد معتمد: الفرق اتطبّق بس على اللي ليه حركة تسوية — اللي اتستثنى (اتحرك/اتأرشف قبل م291) مايتحسبش فرق */
-    applied: ic && ic.status==='approved' ? new Set(DB.stockMoves.filter(m=>m.countId===ic.id).map(m=>m.partId)) : null };
+    applied: ic && ic.status==='approved' ? new Set(DB.stockMoves.filter(m=>m.countId===ic.id).map(m=>m.partId)) : null,
+    led: ic && ic.status!=='approved' && _invOps305 === true ? invLedgerMap305() : null };   /* م305 */
 }
 /* حالة سطر: left · match · short · sur · gone (اتأرشف/اتستثنى ⇐ مالوش تسوية).
    late = اتحرك بعد العدّ في نفس اتجاه الفرق (عجز واتصرف · زيادة واتورد/اترجع) ⇐ لو الحركة حصلت على الرف قبل العدّ يبقى الفرق اتحسب مرتين */
 function cntLine291(ic, l, cx){
   const appr = ic.status==='approved', c = Number(l.costPrice)||0, p = cx.byId.get(l.partId), base = Number(l.systemQty||0);
   const live = p ? Number(p.qty||0) : base, now = appr ? base : live;
-  const x = { st:'left', c, base, live, now, d:0, late:false };
+  const x = { st:'left', c, base, live, now, d:0, late:false, sys:0 };
   if(!cntDone290(l)) return x;
   x.d = Math.round((Number(l.physicalQty) - base)*1000)/1000;
   if(!x.d){ x.st = 'match'; return x; }
   if(appr ? !cx.applied.has(l.partId) : (!p || p.archived || p.merged)){ x.st = 'gone'; return x; }
   x.st = x.d < 0 ? 'short' : 'sur';
   x.late = !appr && (x.d < 0 ? live < base : live > base);
+  /* م305: الفرق اللي اتثبّت لحظة العدّ/الاعتماد — ولو مااتثبتش (اتعدّ قبل v325) ⇐ الحالي */
+  const g = typeof l.gap305 === 'number' ? l.gap305 : (appr ? null : invGap305(p, cx.led));
+  if(g !== null) x.sys = Math.round((x.d < 0 ? (g > 0 ? Math.min(-x.d, g) : 0) : (g < 0 ? Math.min(x.d, -g) : 0)) * 1000) / 1000;
   return x;
 }
 function cntSum291(ic){
   if(ic && ic.status==='approved' && ic.sum291) return ic.sum291;
-  const s = { n:0, done:0, left:0, match:0, short:0, shortVal:0, sur:0, surVal:0, valNow:0, valAfter:0, late:0, gone:0 };
+  const s = { n:0, done:0, left:0, match:0, short:0, shortVal:0, sur:0, surVal:0, valNow:0, valAfter:0, late:0, gone:0, sysShort:0, sysShortVal:0, sysSur:0, sysSurVal:0 };
   if(!ic) return Object.assign(s, { net:0 });
   const cx = cntCtx291(ic);
   (ic.lines || []).forEach(l=>{
@@ -17156,14 +17364,27 @@ function cntSum291(ic){
     s.valAfter += Math.max(0, x.now + x.d) * x.c;   // نفس التسوية: الفرق على الرصيد ومفيش سالب
     if(x.st === 'match'){ s.match++; return; }
     if(x.late) s.late++;
-    if(x.st === 'short'){ s.short++; s.shortVal += -x.d * x.c; } else { s.sur++; s.surVal += x.d * x.c; }
+    if(x.st === 'short'){ s.short++; s.shortVal += -x.d * x.c; if(x.sys){ s.sysShort++; s.sysShortVal += x.sys * x.c; } }
+    else { s.sur++; s.surVal += x.d * x.c; if(x.sys){ s.sysSur++; s.sysSurVal += x.sys * x.c; } }   /* م305 */
   });
   const r2 = v=>Math.round(v*100)/100;
   s.shortVal = r2(s.shortVal); s.surVal = r2(s.surVal); s.valNow = r2(s.valNow); s.valAfter = r2(s.valAfter);
+  s.sysShortVal = r2(s.sysShortVal); s.sysSurVal = r2(s.sysSurVal);
   s.net = r2(s.surVal - s.shortVal);
   return s;
 }
 function cntNetTxt291(net){ return net < 0 ? 'عجز ' + money(-net) : net > 0 ? 'زيادة ' + money(net) : 'مطابق'; }
+/* م305: سطر «فرق سيستم» (اللوحة + نافذة الاعتماد) — فاضي لو مفيش */
+function cntSysTxt305(s){
+  if(!s || !(s.sysShort || s.sysSur)) return '';
+  const r2 = v=>Math.round(v*100)/100;
+  return '🖥️ <b>فرق سيستم — مش على حد:</b> '
+    + (s.sysShort ? s.sysShort + ' صنف من العجز (' + money(s.sysShortVal) + ')' : '')
+    + (s.sysShort && s.sysSur ? ' · ' : '')
+    + (s.sysSur ? s.sysSur + ' صنف من الزيادة (' + money(s.sysSurVal) + ')' : '')
+    + ' — الرصيد على السيستم ماكانش مطابق لحركاته، يعني القطع دي ماخرجتش/مادخلتش الرف فعلاً.'
+    + (s.sysShort ? '<br>🔴 <b>العجز الحقيقي: ' + money(r2(s.shortVal - s.sysShortVal)) + '</b>' : '');
+}
 const CNT_LATE291 = 'فرقه ممكن يكون اتحسب مرتين: عجز واتصرف منه بعد ما اتعدّ، أو زيادة واتورد/اترجع عليه بعد ما اتعدّ — اتأكد إن الحركة دي ماحصلتش على الرف قبل العدّ';
 function cntPanel291(ic, s){
   const two = (a, b)=>a + `<div style="font-size:13px;font-weight:700">${b}</div>`;
@@ -17179,6 +17400,7 @@ function cntPanel291(ic, s){
       ${stat(money(s.valAfter), '📦 إجمالي البضاعة بعد تسوية الجرد')}
     </div>
     ${s.late && ic.status!=='approved' ? `<div style="font-size:12px;margin-top:8px;color:var(--accent-2)">⚠️ ${s.late} صنف ${CNT_LATE291}. التفاصيل في «📊 تقرير الجرد».</div>` : ''}
+    ${cntSysTxt305(s) ? `<div style="font-size:12.5px;margin-top:8px;line-height:1.9">${cntSysTxt305(s)} <span class="muted" style="font-size:11.5px">— التفاصيل في «📊 تقرير الجرد»</span></div>` : ''}
     ${s.gone ? `<div class="muted" style="font-size:12px;margin-top:6px">${s.gone} صنف فيه فرق بس ${ic.status==='approved' ? 'اتستثنى من التسوية' : 'اتأرشف أثناء الجرد'} — مش محسوب في الأرقام دي.</div>` : ''}
   </div>`;
 }
@@ -17194,7 +17416,7 @@ function cntReportHTML291(ic, forPrint){
   const nm = l=>{ const p = cx.byId.get(l.partId);
     return (!forPrint && p ? `<a onclick="openItemCard('${p.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${escNote(l.name)}</a>` : escNote(l.name)) + cntAddedTag301(l, forPrint); };
   const diffTbl = (rows, kind, tot)=>rows.length ? `<table><thead><tr><th>#</th><th>الكود</th><th>الصنف</th><th>رصيد النظام وقت العدّ</th><th>الفعلي</th><th>${kind}</th><th>سعر الشراء</th><th>القيمة</th></tr></thead>
-    <tbody>${rows.map((r, i)=>`<tr><td>${i + 1}</td><td>${escNote(r.l.sku||'—')}</td><td>${nm(r.l)}${r.x.late ? `<div style="font-size:10.5px;color:#c77700">⚠️ ${r.x.d < 0 ? 'اتصرف منه' : 'اتورد/اترجع عليه'} بعد العدّ (دلوقتي ${r.x.live}) — اتأكد إن الحركة ماحصلتش على الرف قبل العدّ</div>` : ''}</td>
+    <tbody>${rows.map((r, i)=>`<tr><td>${i + 1}</td><td>${escNote(r.l.sku||'—')}</td><td>${nm(r.l)}${r.x.sys ? `<div style="font-size:10.5px;color:#2b6cb0">${cntSysLine305(r.x)}</div>` : ''}${r.x.late ? `<div style="font-size:10.5px;color:#c77700">⚠️ ${r.x.d < 0 ? 'اتصرف منه' : 'اتورد/اترجع عليه'} بعد العدّ (دلوقتي ${r.x.live}) — اتأكد إن الحركة ماحصلتش على الرف قبل العدّ</div>` : ''}</td>
       <td>${r.x.base}</td><td>${escNote(r.l.physicalQty)}</td><td><b>${Math.abs(r.x.d)}</b></td><td>${money(r.x.c)}</td><td><b>${money(r.v)}</b></td></tr>`).join('')}
     <tr><td colspan="7" style="text-align:left"><b>الإجمالي</b></td><td><b>${money(tot)}</b></td></tr></tbody></table>` : '<div class="muted" style="margin:4px 0 10px">مفيش</div>';
   const h = t=>`<h4 style="margin:16px 0 6px">${t}</h4>`;
@@ -17206,7 +17428,10 @@ function cntReportHTML291(ic, forPrint){
       <tr><td>اتعدّ</td><td><b>${s.done}</b> · لسه ماتعدّش: <b>${s.left}</b></td></tr>
       <tr><td>✅ مطابق</td><td><b>${s.match}</b> صنف</td></tr>
       <tr><td>🔴 عجز</td><td><b>${s.short}</b> صنف — <b>${money(s.shortVal)}</b></td></tr>
+      ${s.sysShort ? `<tr><td>🖥️ منه فرق سيستم (مش على حد)</td><td><b>${s.sysShort}</b> صنف — <b>${money(s.sysShortVal)}</b></td></tr>
+      <tr><td>🔴 العجز الحقيقي</td><td><b>${money(Math.round((s.shortVal - s.sysShortVal)*100)/100)}</b></td></tr>` : ''}
       <tr><td>🟢 زيادة</td><td><b>${s.sur}</b> صنف — <b>${money(s.surVal)}</b></td></tr>
+      ${s.sysSur ? `<tr><td>🖥️ منها فرق سيستم</td><td><b>${s.sysSur}</b> صنف — <b>${money(s.sysSurVal)}</b></td></tr>` : ''}
       <tr><td>⚖️ الصافي</td><td><b>${cntNetTxt291(s.net)}</b></td></tr>
       <tr><td>📦 إجمالي البضاعة على السيستم</td><td><b>${money(s.valNow)}</b></td></tr>
       <tr><td>📦 إجمالي البضاعة بعد تسوية الجرد</td><td><b>${money(s.valAfter)}</b></td></tr>
