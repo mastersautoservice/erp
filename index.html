@@ -2536,7 +2536,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v325';
+const APP_VERSION = 'v327';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -13542,7 +13542,8 @@ function openEditPurchase(purchaseId){
       const qDis = (can('pur.edit')||can('pur.edit_qty')) ? '' : 'disabled style="opacity:.5;width:80px" title="مالكش صلاحية تعديل الكمية"';
       const pDis = (can('pur.edit')||can('pur.edit_price')) ? '' : 'disabled style="opacity:.5;width:100px" title="مالكش صلاحية تعديل السعر"';
       return `<tr>
-        <td style="font-size:12.5px">${it.name}${(part&&part.sku)?` <span class="muted" style="font-size:11px">${part.sku}</span>`:''}</td>
+        <td style="font-size:12.5px">${it.name}${(part&&part.sku)?` <span class="muted" style="font-size:11px">${part.sku}</span>`:''}${(()=>{ const rq = purLineReturns307(p, it).reduce((s,r)=>s+(+r.qty||0),0);
+          return rq ? `<div style="font-size:11px;color:var(--accent-2)">↩ اترجع منه ${rq} — لو غيّرت السعر المرتجع هيتعدّل معاه</div>` : ''; })()}</td>
         <td class="muted" style="font-size:11.5px" title="المخزن اتحدّد وقت إصدار الفاتورة ومش بيتعدّل — لو محتاج تنقله استخدم شاشة تحويل المخزون">🔒 ${whName(it.warehouseId || (part?partWhId(part):defaultWhId()))}</td>
         <td><input class="f" id="epQty_${i}" type="number" min="0" step="0.01" value="${it.qty}" ${qDis||'style="width:80px"'} oninput="epRecalc('${p.id}')"></td>
         <td><input class="f" id="epCost_${i}" type="number" min="0" step="0.01" value="${it.unitCost}" ${pDis||'style="width:100px"'} oninput="epRecalc('${p.id}')"></td>
@@ -13569,11 +13570,13 @@ function epRecalc(purchaseId){
   const lines = readPurchaseLines(p);
   lines.forEach(l=>{ const el=document.getElementById('epLineTot_'+l.idx); if(el) el.textContent = money(l.qty*l.unitCost); });
   const newTotal = lines.reduce((s,l)=>s+l.qty*l.unitCost,0);
-  const diff = newTotal - (p.total||0);
+  const retD = Math.round(lines.reduce((s,l)=>{ const it = p.items[l.idx]; return s + (it ? purRetDelta307(p, it, l.unitCost) : 0); }, 0)*100)/100;   /* م307 */
+  const diff = newTotal - (p.total||0) - retD;
   const box = document.getElementById('epTotals'); if(!box) return;
   box.innerHTML = `
     <div class="flex-between"><span class="muted">الإجمالي قبل التعديل</span><span>${money(p.total||0)}</span></div>
     <div class="flex-between total-row" style="margin-top:6px;font-weight:800"><span>الإجمالي بعد التعديل</span><span>${money(newTotal)}</span></div>
+    ${retD ? `<div class="flex-between" style="margin-top:4px"><span class="muted">↩ المرتجع بيتعدّل معاه</span><span>${retD>0?'− ':'+ '}${money(Math.abs(retD))}</span></div>` : ''}
     <div class="flex-between" style="margin-top:4px"><span class="muted">الفرق على حساب المورد</span>
       <span style="font-weight:800;color:${diff>0?'var(--danger)':(diff<0?'#1a7f37':'var(--muted)')}">${diff>0?'+ ':(diff<0?'− ':'')}${money(Math.abs(diff))}</span></div>`;
 }
@@ -13698,6 +13701,41 @@ async function runPurchaseMoveRepair(){
   toast('اتصلّحت '+list.length+' حركة — السجل بقى مطابق للفواتير');
   refreshContent();
 }
+/* ============ م307: سعر بند الفاتورة اتصحّح ⇒ المرتجع اللي اتعمل من نفس البند ياخد نفس السعر ============
+   حالة سيف (طنابير اكس تريل #11591 — تيربو الحرفيين): البند 2,500 اترجع بـ2,500، وبعدين سعره اتصحّح لـ3,500
+   من فاتورة المورد الرسمية ⇒ الفاتورة زادت 1,000 والمرتجع فضل 2,500 ⇒ حساب المورد زاد 1,000 من غير وجه حق.
+   المرتجع بياخد سعره من الفاتورة (م113) ⇒ لما سعر البند يتصحّح، المرتجع يتصحّح معاه (زي Odoo/SAP).
+   المطابقة: نفس الفاتورة + نفس الصنف + سعر المرتجع = سعر البند قبل التعديل. سعر 0 ⇒ مايتلمسش (م196).
+   نفس الصنف على سطرين ⇒ المرتجع بتاع **أول سطر** (شاشة المرتجع بتاخد سعره) ⇒ السطر التاني مالوش مرتجعات
+   — وكده المرتجع مايتعدّلش مرتين في نفس الحفظة (مراجعة م307). */
+function purLineReturns307(p, it, cost){
+  const c = cost == null ? it.unitCost : cost;
+  if((p.items||[]).find(x=>x.partId===it.partId) !== it) return [];
+  return (DB.supplierReturns||[]).filter(r=>r.invoiceId===p.id && r.partId===it.partId && Math.abs((+r.unitCost||0) - (+c||0)) < 0.005);
+}
+function purRetDelta307(p, it, newCost){
+  if(!(newCost > 0) || Math.abs((+it.unitCost||0) - newCost) <= 0.001) return 0;   // نفس حد الحفظ (> 0.001)
+  return purLineReturns307(p, it).reduce((s,r)=>s + Math.round((+r.qty||0)*newCost*100)/100 - (+r.total||0), 0);
+}
+function purRepriceReturns307(p, it, oldCost, newCost){
+  if(!(newCost > 0)) return [];
+  const out = [], at = new Date().toISOString();
+  purLineReturns307(p, it, oldCost).forEach(r=>{
+    const oldTot = +r.total || 0, newTot = Math.round((+r.qty||0)*newCost*100)/100, d = Math.round((newTot - oldTot)*100)/100;
+    if(!d) return;
+    /* نفس تصنيف المرتجع (classifySupplierReturn) بالإجمالي الجديد: خصم من المتبقي على الفاتورة (من غير المرتجع ده)
+       والباقي رصيد دائن — مراجعة م307: فاتورة متسددة ومرتجع جزئي كانت بتطلع «متبقي» وهمي */
+    const paid = (p.payments||[]).reduce((s,x)=>s+(+x.amount||0), 0);
+    const others = (DB.supplierReturns||[]).filter(x=>x.invoiceId===p.id && x.id!==r.id).reduce((s,x)=>s+(+x.payableReduction||0), 0);
+    const red = Math.min(newTot, Math.max(0, Math.round(((+p.total||0) - paid - others)*100)/100));
+    r.unitCost = newCost; r.total = newTot;
+    r.payableReduction = red; r.creditAmount = Math.round((newTot - red)*100)/100;
+    (r.priceLog = Array.isArray(r.priceLog) ? r.priceLog : []).push({ at, by:actorName(), from:oldCost, to:newCost, fromTotal:oldTot, toTotal:newTot, purchaseNo:p.purchaseNo });
+    DB.stockMoves.filter(m=>m.retId===r.id && m.type==='return').forEach(m=>{ m.unitCost = newCost; });
+    out.push({ r, oldTot, newTot, d });
+  });
+  return out;
+}
 async function saveEditPurchase(purchaseId){
   const p = DB.purchases.find(x=>x.id===purchaseId);
   const gate = canEditPurchase(p);
@@ -13775,7 +13813,13 @@ async function saveEditPurchase(purchaseId){
     autoPay179.amount = Math.max(0, Math.round((p.total - purManualPaid(p))*100)/100);
   }
   // تحديث حركات التوريد المرتبطة + آخر سعر شراء ومتوسط التكلفة للمخزون المتبقي
-  costTouched.forEach(({it, newCost})=>{
+  let retD307 = 0, retN307 = 0;
+  costTouched.forEach(({it, oldCost, newCost})=>{
+    /* م307: المرتجع من نفس البند بياخد السعر الجديد */
+    purRepriceReturns307(p, it, oldCost, newCost).forEach(x=>{
+      retD307 += x.d; retN307++;
+      changes.push({ field:'↩ مرتجع «'+it.name+'» ('+x.r.qty+') اتعدّل مع السعر', before:money(x.oldTot), after:money(x.newTot) });
+    });
     /* م196 (حرج): سعر 0 معناه «مش سعر شراء» — نفس قاعدة مسار الإنشاء بالظبط.
        لو اتكتب 0 على الحركة، lastPurchaseInfo بترجع 0 وكل صرف جاي بيتكلف
        بصفر للأبد والربحية بتطلع 100%. (المحاسب بيمسح الخانة عشان يعيد
@@ -13790,20 +13834,23 @@ async function saveEditPurchase(purchaseId){
       if(cost196 !== null && lastIn && lastIn.purchaseId===p.id) part.costPrice = cost196;   /* م196 */
     }
   });
+  retD307 = Math.round(retD307*100)/100;
+  const net307 = Math.round((p.total - oldTotal - retD307)*100)/100;   /* م307: الصافي على حساب المورد بعد المرتجع */
   purLog(p, wasApproved?'edited_approved':'edited', changes, reason);
-  await Promise.all([saveKey('purchases', DB.purchases), saveKey('inventory', DB.inventory), saveKey('stockMoves', DB.stockMoves)]);
+  await Promise.all([saveKey('purchases', DB.purchases), saveKey('inventory', DB.inventory), saveKey('stockMoves', DB.stockMoves),
+    ...(retN307 ? [saveKey('supplierReturns', DB.supplierReturns)] : [])]);   /* مراجعة م307: +100 و−100 ⇒ مجموعهم صفر بس اتغيّروا */
   const sup = DB.suppliers.find(s=>s.id===p.supplierId);
   await logAction('✏️ تعديل فاتورة شراء #'+p.purchaseNo+auditDetails([
     ['المورد', sup?sup.name:null],
     ...changes.map(c=>[c.field, c.before+' ← '+c.after]),
-    ['الفرق على حساب المورد', money(p.total-oldTotal)],
+    ['الفرق على حساب المورد', money(net307)],
     ['السبب', reason]
   ]));
   notify(closed?'purchase_closed_edit':(wasApproved?'purchase_approved_edit':'purchase_edit'),
     'تعديل فاتورة شراء #'+p.purchaseNo+(sup?' — '+sup.name:'')+(closed?' (مقفولة مالياً)':(wasApproved?' (معتمدة)':''))+
     ' — '+changes.slice(0,3).map(c=>c.field+': '+c.before+' ← '+c.after).join(' · ')+' — السبب: '+reason,
-    { category:'financial', refType:'purchase', refId:p.id, refNo:p.purchaseNo, amount:Math.abs(p.total-oldTotal) });
-  closeModal(); toast('تم حفظ تعديلات فاتورة الشراء'); refreshContent();
+    { category:'financial', refType:'purchase', refId:p.id, refNo:p.purchaseNo, amount:Math.abs(net307) });
+  closeModal(); toast('تم حفظ تعديلات فاتورة الشراء' + (retN307 ? ' — والمرتجع اتعدّل بنفس السعر' : '')); refreshContent();
 }
 /* ---------- اعتماد فاتورة الشراء ---------- */
 function approvePurchase(purchaseId){
@@ -16698,6 +16745,12 @@ function itemCardHTML(partId){
     ${stat(money(stats.avgCost),'متوسط سعر الشراء'+(stats.inCount?' (من '+stats.inCount+' توريد)':''))}
     ${stat(money(p.sellPrice),'سعر البيع الحالي')}
   </div>
+  ${(()=>{ /* م306: نفس الصنف (نفس الاسم والكود) في المخازن التانية — كل مخزن بيفتح كارته */
+    const fam = partFamily(p); if(!fam.some(x=>x.id!==p.id)) return '';
+    return `<div class="card" style="padding:8px 12px;margin:-6px 0 14px;border-right:3px solid var(--accent);font-size:12.5px;line-height:1.9">📦 نفس الصنف في: `
+      + fam.map(x=>x.id===p.id ? `<b>${escNote(whName(partWhId(x)))}: ${x.qty}</b> <span class="muted">(ده)</span>`
+        : `<a style="cursor:pointer;color:var(--accent);text-decoration:underline" onclick="openItemCard('${x.id}')">${escNote(whName(partWhId(x)))}: <b>${x.qty}</b></a>`).join(' · ') + `</div>`;
+  })()}
   ${stats.noPriceIns?`<div class="muted" style="font-size:12px;margin:-8px 0 14px;color:var(--accent-2)">
     ⚠️ فيه ${stats.noPriceIns} حركة توريد <b>من غير سعر شراء</b> — مش داخلة في المتوسط. راجعها في السجل تحت.</div>`:''}
   ${(()=>{
@@ -21319,7 +21372,7 @@ const SCAN219 = {
   iu:{ input:'iuSearch', search:v=>iuSearchParts(v), pick:id=>iuPickPart(id) },
   sc:{ input:'scSearch', search:v=>scSearchParts(v), pick:id=>scPickPart(id) },
   tr:{ input:'trPartSearch', search:v=>trSearchParts(v), pick:id=>trPickPart(id) },
-  inv:{ input:'invSearchBox', search:v=>filterInventoryLive(v), pick:id=>openItemCard(id), unknown:c=>scanUnknownPage(c, 'inv'), anyWh:true },
+  inv:{ input:'invSearchBox', search:v=>filterInventoryLive(v), pick:id=>openItemCard(id), unknown:c=>scanUnknownPage(c, 'inv'), anyWh:true, byStock:true },
 };
 function partScan(ctx, code){
   const c = normCode(code); if(!c) return false;
@@ -21331,7 +21384,12 @@ function partScan(ctx, code){
   if(!recs.length){ if(C.unknown) C.unknown(c); else scanUnknownToast(c); return false; }
   let rec = null;
   if(recs.length===1) rec = recs[0];
-  else if(C.anyWh) rec = recs.find(p=>partWhId(p)===defaultWhId()) || recs.slice().sort((a,b)=>(b.qty || 0) - (a.qty || 0))[0];
+  else if(C.anyWh){
+    const dw = p=>partWhId(p)===defaultWhId() ? 1 : 0;
+    /* م306: المخزون/📷 ⇒ السطر اللي فيه رصيد (الصنف المحوَّل من الخارجي كان بيفتح سطر الخارجي اللي فيه 0) — التعادل للمخزن الافتراضي */
+    rec = C.byStock ? recs.slice().sort((a,b)=>((+b.qty || 0) - (+a.qty || 0)) || (dw(b) - dw(a)))[0]
+      : (recs.find(dw) || recs.slice().sort((a,b)=>(b.qty || 0) - (a.qty || 0))[0]);
+  }
   else { const st = recs.filter(p=>(p.qty || 0) > 0); if(st.length===1) rec = st[0]; }
   if(rec){ scanBeep(); C.pick(rec.id); return true; }
   const inp = document.getElementById(C.input); if(inp) inp.value = c;   // الصنف في أكتر من مخزن فيه رصيد ⇒ اختار
