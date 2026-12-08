@@ -2536,7 +2536,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v327';
+const APP_VERSION = 'v328';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -15174,7 +15174,7 @@ function supInvXRows296(list, title, sub, withSup){
 function exportSupInvoicesXLSX(supplierId){
   const sup = DB.suppliers.find(x=>x.id === supplierId); if(!sup) return;
   const list = [...supInvRepRows(supplierId)].reverse();
-  const x = supInvXRows296(list, 'تقرير فواتير المورد', 'المورد: ' + sup.name + ' · الفترة: ' + supRepPeriodLabel() + ' · ' + list.length + ' فاتورة', false);
+  const x = supInvXRows296(list, 'تقرير فواتير المورد', 'المورد: ' + sup.name + ' · الفترة: ' + supRepPeriodLabel() + (supInvRepQ308 ? ' · بحث: ' + supInvRepQ308 : '') + ' · ' + list.length + ' فاتورة', false);
   _xlOk296 = downloadXLSXRows('فواتير ' + sup.name + ' — ' + supRepPeriodLabel(), x.rows, x.styles);
   _xlToast296();
 }
@@ -18502,28 +18502,35 @@ function purCreator(p){
   return (h && h.actor) || p.createdBy || '—';
 }
 /* ---------- ١) تقرير فواتير المورد ---------- */
+let supInvRepQ308 = '';   /* م308: البحث الذكي في «تقرير الفواتير» بتاع المورد — الطباعة والإكسل بنفس البحث */
 function supInvRepRows(supplierId){
-  return DB.purchases.filter(p=>p.supplierId===supplierId && supRepIn(p.date))
+  return DB.purchases.filter(p=>p.supplierId===supplierId && supRepIn(p.date) && purInvMatch308(p, supInvRepQ308))
     .sort((a,b)=>new Date(b.date)-new Date(a.date));
 }
-function supInvItemsTable(p){
+function supInvItemsTable(p, q){
   return `<table class="tcompact"><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th><th>المخزن</th></tr></thead>
     <tbody>${(p.items||[]).map(it=>{
       const part = it.partId ? DB.inventory.find(x=>x.id===it.partId) : null;
-      return `<tr><td>${it.name||(part&&part.name)||'—'}</td><td class="muted">${(part&&part.sku)||'—'}</td>
+      return `<tr${purItemHit308(it, q) ? ' style="background:rgba(242,212,16,.14)"' : ''}><td>${it.name||(part&&part.name)||'—'}</td><td class="muted">${(part&&part.sku)||'—'}</td>
         <td>${it.qty}</td><td>${money(it.unitCost)}</td><td style="font-weight:700">${money(it.qty*it.unitCost)}</td>
         <td class="muted" style="font-size:11px">${it.warehouseId?whName(it.warehouseId):'—'}</td></tr>`;
     }).join('') || `<tr><td colspan="6" class="empty">مفيش بنود</td></tr>`}</tbody></table>`;
 }
 function openSupInvoicesReport(supplierId, keep){
   const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
-  if(!keep){ supRepFilter = { preset:'all', from:'', to:'' }; }
+  if(!keep){ supRepFilter = { preset:'all', from:'', to:'' }; supInvRepQ308 = ''; }
   _supRepCtx = { kind:'invoices', supplierId };
-  const list = supInvRepRows(supplierId);
-  const totalSum = list.reduce((s,p)=>s+(p.total||0),0);
   openModal(`
   ${supRepHeaderHTML('🧾 تقرير فواتير المورد', sup, 'printSupInvoicesReport')}
-  <div class="muted" style="font-size:12px;margin-bottom:8px">الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة · الإجمالي: <b>${money(totalSum)}</b> — اضغط على الفاتورة لفتح/قفل بنودها</div>
+  <input class="f" style="max-width:420px;margin-bottom:8px" value="${escAttr(supInvRepQ308)}" placeholder="🔎 بحث ذكي: قطعة غيار · كودها · باركود · رقم فاتورة" oninput="supInvRepQSet308('${sup.id}', this.value)" autocomplete="off">
+  <div id="supInvRepList308">${supInvRepListHTML308(supplierId)}</div>
+  `, 'xwide');
+}
+function supInvRepQSet308(supplierId, v){ supInvRepQ308 = v; const b = document.getElementById('supInvRepList308'); if(b) b.innerHTML = supInvRepListHTML308(supplierId); }
+function supInvRepListHTML308(supplierId){
+  const list = supInvRepRows(supplierId), q = supInvRepQ308;
+  const totalSum = list.reduce((s,p)=>s+(p.total||0),0);
+  return `<div class="muted" style="font-size:12px;margin-bottom:8px">الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} · الإجمالي: <b>${money(totalSum)}</b> — اضغط على الفاتورة لفتح/قفل بنودها</div>
   ${list.length? list.map(p=>{
     const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
     return `
@@ -18532,13 +18539,12 @@ function openSupInvoicesReport(supplierId, keep){
         <div style="font-weight:800;font-size:13px">#${p.purchaseNo} <span class="muted" style="font-weight:400">| ${fmtDate(p.date)} |</span> ${money(p.total)} <span class="muted" style="font-weight:400">| ${p.paymentMethod||'—'}</span></div>
         <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${purStatusTag(p)}<span class="muted" style="font-size:11.5px">أدخلها: ${purCreator(p)}</span></div>
       </div>
-      <div id="supinv_${p.id}" style="display:none;padding:0 12px 10px;border-top:1px solid var(--surface-2)">
-        ${supInvItemsTable(p)}
+      <div id="supinv_${p.id}" style="display:${purInvHit308(p, q) ? 'block' : 'none'};padding:0 12px 10px;border-top:1px solid var(--surface-2)">
+        ${supInvItemsTable(p, q)}
         <div class="muted" style="font-size:11.5px;margin-top:6px">المدفوع: ${money(paid)} · المتبقي: ${money(Math.max(p.total-paid,0))}</div>
       </div>
     </div>`;
-  }).join('') : `<div class="empty">مفيش فواتير في الفترة دي</div>`}
-  `, 'xwide');
+  }).join('') : `<div class="empty">${q ? 'مفيش فاتورة فيها «' + escNote(q) + '» في الفترة دي' : 'مفيش فواتير في الفترة دي'}</div>`}`;
 }
 function printSupInvoicesReport(supplierId){
   const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
@@ -18547,7 +18553,7 @@ function printSupInvoicesReport(supplierId){
   const html = `
   <div style="direction:rtl;text-align:right;font-size:13px">
     <h2 style="text-align:center;margin:4px 0">${DB.settings.centerName||''} — تقرير فواتير المورد</h2>
-    <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة · الإجمالي: <b>${money(totalSum)}</b></div>
+    <div style="text-align:center;margin-bottom:10px">المورد: <b>${escNote(sup.name)}</b> · الفترة: <b>${supRepPeriodLabel()}</b>${supInvRepQ308 ? ' · بحث: <b>' + escNote(supInvRepQ308) + '</b>' : ''} · ${list.length} فاتورة · الإجمالي: <b>${money(totalSum)}</b></div>
     ${list.map(p=>`
       <div style="border:1px solid #999;border-radius:8px;padding:8px 10px;margin-bottom:8px;page-break-inside:avoid">
         <div style="font-weight:800">فاتورة #${p.purchaseNo} | ${fmtDate(p.date)} | ${money(p.total)} | ${p.paymentMethod||'—'} | أدخلها: ${purCreator(p)}</div>
@@ -18591,15 +18597,35 @@ function supItemCard288(partId, puId){
   openItemCard(partId);
   try{
     const ov = document.getElementById('modalOverlay'), box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
-    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="supBackFromItem288()">${_supBack288.kind === 'page' ? '↩️ رجوع لصفحة المورد' : '↩️ رجوع لكشف الحساب'}</button></div>`;
+    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="supBackFromItem288()">${_supBack288.kind === 'page' ? '↩️ رجوع لصفحة المورد' : (_supBack288.kind === 'supinv' ? '↩️ رجوع لتقرير فواتير الموردين' : '↩️ رجوع لكشف الحساب')}</button></div>`;
     if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
   }catch(e){ /* شريط الرجوع تحسيني — الكارت نفسه مفتوح عادي */ }
 }
 function supBackFromItem288(){
   const c = _supBack288;
-  if(!c || !c.supplierId){ closeModal(); return; }
-  if(c.kind === 'statement') openSupStatementReport(c.supplierId, true); else openSupplierDetail(c.supplierId);
-  if(c.puId) setTimeout(()=>{ try{ const el = document.getElementById(c.puId) || document.getElementById('ssr_' + c.puId) || document.getElementById('pu_' + c.puId); if(el && el.scrollIntoView) el.scrollIntoView({ block:'center' }); }catch(e){} }, 60);
+  if(c && c.kind === 'supinv') openSupInvReport(true);   /* م308 */
+  else if(!c || !c.supplierId){ closeModal(); return; }
+  else if(c.kind === 'statement') openSupStatementReport(c.supplierId, true); else openSupplierDetail(c.supplierId);
+  if(c.puId) setTimeout(()=>{ try{ const el = document.getElementById(c.puId) || document.getElementById('ssr_' + c.puId) || document.getElementById('pu_' + c.puId) || document.getElementById('sir308_' + c.puId); if(el && el.scrollIntoView) el.scrollIntoView({ block:'center' }); }catch(e){} }, 60);
+}
+/* م308: البحث الذكي في فواتير الموردين (التقرير العام · تاب «الفواتير» في صفحة المورد · «تقرير الفواتير» بتاع المورد)
+   — رقم الفاتورة · رقم فاتورة المورد · اسم القطعة · كودها · باركودها. الفاتورة اللي فيها القطعة بتتفتح والسطر بيتعلّم. */
+function purItemHay308(it){ const pt = it && it.partId ? DB.inventory.find(x=>x.id===it.partId) : null; return [it && it.name, pt ? pt.sku : '', ...(pt ? partBarcodes(pt) : [])]; }
+function purItemHit308(it, q){ return !!q && smartMatch(q, purItemHay308(it)); }
+function purInvHit308(p, q){ return !!q && (p.items||[]).some(it=>purItemHit308(it, q)); }
+function purInvMatch308(p, q){ return !q || smartMatch(q, ['#' + p.purchaseNo, p.purchaseNo, p.supInvNo]) || purInvHit308(p, q); }
+/* م308: أزرار الفاتورة تحت بنودها (صورة · مراجعة · سداد · كميات/أسعار · إعادة فتح · سجل) — كل زرار بصلاحيته.
+   صفحة المورد وتقرير فواتير الموردين من نفس الحتة دي. go: اسم دالة بتلف الفتح (التقرير ⇐ «↩️ رجوع للتقرير») */
+function purActsHTML308(p, back, go){
+  const on = c => go ? go + '(()=>' + c + ')' : c;
+  return `${!p.extKind && (purPhotoList(p).length || purCanAddPhoto(p)) ? `<div style="margin-top:6px">${purPhotosViewHTML(p, back)}</div>` : ''}
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
+          ${purStatus(p)==='pending' && !p.extKind && (can('pur.review')||can('pur.approve')||canEditPurchaseAny())?`<button class="btn btn-sm btn-accent" onclick="${on(`openPurReview('${p.id}')`)}">🧾 مراجعة / اعتماد</button>`:''}
+          ${!purIsClosed(p) && !p.extKind && can('pur.fin_approve')?`<button class="btn btn-sm" style="border-color:var(--accent)" onclick="${on(`openPurApprove('${p.id}')`)}">${purFinBtnLbl269(p)}</button>`:''}
+          ${canEditPurchase(p).ok?`<button class="btn btn-sm" onclick="${on(`openEditPurchase('${p.id}')`)}">✏️ الكميات/الأسعار</button>`:''}
+          ${purStatus(p)==='approved' && can('pur.reopen')?`<button class="btn btn-sm" onclick="${on(`reopenPurchase('${p.id}')`)}">🔄 إعادة فتح</button>`:''}
+          <button class="btn btn-sm" onclick="${on(`openPurchaseHistory('${p.id}')`)}">🕘 السجل</button>
+        </div>`;
 }
 /* تاب «الفواتير»: الفاتورة اللي اتفتحت بتفضل مفتوحة لما ترجع من كارت الصنف */
 let supInvOpen288 = new Set();
@@ -18622,7 +18648,7 @@ function supRetToggle288(rid){
   const c = on ? document.getElementById('src288_' + rid) : null;
   if(c && !String(c.innerHTML || '').trim()){ const r = DB.supplierReturns.find(x=>x.id === rid); if(r) c.innerHTML = supRetInvHTML288(r); }
 }
-function supStmtItemsHTML(pu, forPrint, ctx, link, markRet){
+function supStmtItemsHTML(pu, forPrint, ctx, link, markRet, opt){   /* opt (تقرير فواتير الموردين — م308): { whId, q } ⇐ صنف في مخزن تاني باهت · الصنف اللي بتدوّر عليه متعلّم */
   ctx = ctx || supCtx281(pu.supplierId);
   link = link === undefined ? !forPrint : !!link;   /* م288: اسم الصنف ⇐ كارت الصنف (مش في الطباعة) */
   const retLines288 = markRet ? ((pu && pu.items) || []).filter(it=>(markRet.partId && it.partId === markRet.partId) || (!markRet.partId && markRet.name && normPartKey(it.name || '') === normPartKey(markRet.name))).length : 0;   // نفس الصنف على سطرين ⇐ من غير «×الكمية»
@@ -18631,7 +18657,8 @@ function supStmtItemsHTML(pu, forPrint, ctx, link, markRet){
     const ret = it.partId ? supRetReturnedQty(pu.id, it.partId) : 0;
     const wid = it.warehouseId || null;
     const mk = markRet && ((markRet.partId && it.partId === markRet.partId) || (!markRet.partId && markRet.name && normPartKey(it.name || '') === normPartKey(markRet.name)));
-    return `<tr${mk ? ' class="ret288"' : ''}><td>${link ? itemLnk288(it.partId, it.name, markRet ? 'srr288_' + markRet.id : pu.id) : escNote(it.name||'—')}${ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : ''}${mk ? ` <b style="color:var(--accent);font-size:11.5px">⬅ ده اللي رجع${retLines288 === 1 ? ' ×' + escNote(markRet.qty) : ''}</b>` : ''}</td>
+    const st = opt ? (opt.whId && wid !== opt.whId ? 'opacity:.4;' : '') + (purItemHit308(it, opt.q) ? 'background:rgba(242,212,16,.14);' : '') : '';
+    return `<tr${mk ? ' class="ret288"' : ''}${st ? ` style="${st}"` : ''}><td>${link ? itemLnk288(it.partId, it.name, markRet ? 'srr288_' + markRet.id : pu.id) : escNote(it.name||'—')}${link && it.forJobNo ? ` <span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${escNote(it.forJobNo)}</span>` : ''}${ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : ''}${mk ? ` <b style="color:var(--accent);font-size:11.5px">⬅ ده اللي رجع${retLines288 === 1 ? ' ×' + escNote(markRet.qty) : ''}</b>` : ''}</td>
       <td>${it.qty}</td><td>${money(Number(it.unitCost)||0)}</td><td>${money((Number(it.qty)||0)*(Number(it.unitCost)||0))}</td>
       <td class="muted">${wid ? escNote(whName(wid)) : '—'}</td></tr>`;
   }).join('') : `<tr><td colspan="5" class="muted">مفيش بنود على الفاتورة</td></tr>`;
@@ -19264,7 +19291,7 @@ function supInvGRepRows(){
   if(f.search) rows = rows.filter(p=>{
     const sup = DB.suppliers.find(s=>s.id===p.supplierId);
     const hay = ['#'+p.purchaseNo, p.purchaseNo, p.supInvNo, sup?sup.name:'', p.paymentMethod, supInvWhTxt(p),
-      ...(p.items||[]).flatMap(it=>{ const pt = it.partId?DB.inventory.find(x=>x.id===it.partId):null; return [it.name, pt?pt.sku:'']; })];
+      ...(p.items||[]).flatMap(purItemHay308)];   /* م308: + الباركود */
     return smartMatch(f.search, hay);
   });
   return rows.sort((a,b)=>new Date(b.date)-new Date(a.date));
@@ -19276,50 +19303,49 @@ function supInvRepSet(k, v){
 }
 /* البحث بيحدّث الجدول والملخص بس — عشان مؤشر الكتابة مايتشالش */
 function supInvRepSearch(v){
+  const chg = v !== supInvRepF.search;
   supInvRepF.search = v;
   const rows = supInvGRepRows();
+  if(chg) supInvOpen308 = new Set(v ? rows.filter(p=>purInvHit308(p, v)).map(p=>p.id) : []);   /* م308: الفواتير اللي فيها الصنف تتفتح */
   const b = document.getElementById('supInvBody'); if(b) b.innerHTML = supInvRowsHTML(rows);
   const t = document.getElementById('supInvTotals'); if(t) t.innerHTML = supInvTotalsHTML(rows);
 }
-/* ============ م212: أصناف كل فاتورة تحتها في التقرير ============
-   طلب سيف: مراجعة سريعة من برّه — كل صنف بكميته وسعره والمخزن اللي دخل فيه
-   (الفاتورة ممكن تتوزع على الرئيسي والخارجي والفرعي). الدوسة على الفاتورة أو أي
-   صنف تحتها بتفتح نفس شاشة Level 3 زي ما هي. عرض بس — مفيش أي حساب اتغير. */
-var supInvShowItems = true;
-function supInvToggleItems(){ supInvShowItems = !supInvShowItems; openSupInvReport(true); }
-function supInvItemsHTML(p){
-  const f = supInvRepF;
-  const items = p.items || [];
-  if(!items.length) return `<div class="muted" style="font-size:11.5px">مفيش بنود على الفاتورة</div>`;
-  const extJob = p.jobId ? DB.jobs.find(j=>j.id===p.jobId) : null;
-  return `<table style="margin:0;font-size:12px;width:100%;background:transparent">
-    <thead><tr style="font-size:11px"><th style="padding:4px 8px">الصنف</th><th style="padding:4px 8px">الكمية</th><th style="padding:4px 8px">سعر الشراء</th><th style="padding:4px 8px">الإجمالي</th><th style="padding:4px 8px">المخزن</th></tr></thead>
-    <tbody>${items.map(it=>{
-      const pt = it.partId ? DB.inventory.find(x=>x.id===it.partId) : null;
-      const wid = it.warehouseId || (pt ? partWhId(pt) : null);
-      const ret = it.partId ? supRetReturnedQty(p.id, it.partId) : 0;
-      const dim = !!(f.warehouseId && wid !== f.warehouseId);
-      const hit = !!(f.search && smartMatch(f.search, [it.name, pt ? pt.sku : '']));
-      const tags = [
-        it.forJobNo ? `<span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${it.forJobNo}</span>` : '',
-        ret > 0 ? `<span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : '',
-        (!it.partId && p.extKind) ? `<span class="tag tag-inspect" style="font-size:9.5px">قطعة خارجية${extJob ? ' — أمر #'+extJob.jobNo : ''}</span>` : ''
-      ].filter(Boolean).join(' ');
-      return `<tr style="${dim ? 'opacity:.4;' : ''}${hit ? 'background:rgba(242,212,16,.14);' : ''}">
-        <td style="padding:4px 8px">${pt && pt.sku ? `<span class="muted" style="font-size:10.5px">${_joEsc(pt.sku)}</span> · ` : ''}${_joEsc(it.name||'—')} ${tags}</td>
-        <td style="padding:4px 8px">${it.qty}</td>
-        <td style="padding:4px 8px">${money(Number(it.unitCost)||0)}</td>
-        <td style="padding:4px 8px">${money((Number(it.qty)||0)*(Number(it.unitCost)||0))}</td>
-        <td style="padding:4px 8px;white-space:nowrap">${wid ? '📦 '+_joEsc(whName(wid)) : (p.extKind ? 'خارجي (مش مخزن)' : '—')}</td>
-      </tr>`;
-    }).join('')}</tbody></table>`;
+/* ============ م212 → م308: تقرير فواتير الموردين زي تاب «الفواتير» في صفحة المورد ============
+   طلب سيف: دوسة على الفاتورة ⇐ بنودها تحتها (نفس عرض صفحة المورد) · اسم الصنف ⇐ كارت حركته (+ رجوع للتقرير)
+   · تحتها نفس الأزرار بالصلاحيات (purActsHTML308). مقفولة من الأول + «افتح/اقفل الكل» · البحث باسم صنف ⇐ فواتيره تتفتح. */
+let supInvOpen308 = new Set();
+function supInvDetail308(p){ return supStmtItemsHTML(p, true, null, true, null, { whId:supInvRepF.warehouseId, q:supInvRepF.search }) + purActsHTML308(p, 'supinv', 'supInvGo308'); }
+function supInvTog308(pid){
+  if(supInvOpen308.has(pid)) supInvOpen308.delete(pid); else supInvOpen308.add(pid);
+  const on = supInvOpen308.has(pid);
+  const d = document.getElementById('sid308_' + pid); if(d) d.style.display = on ? '' : 'none';
+  const c = on ? document.getElementById('sic308_' + pid) : null;
+  if(c && !String(c.innerHTML || '').trim()){ const pu = DB.purchases.find(x=>x.id === pid); if(pu) c.innerHTML = supInvDetail308(pu); }
+  const a = document.getElementById('sia308_' + pid); if(a) a.textContent = on ? '▾' : '▸';
+}
+function supInvToggleAll308(){
+  const ids = supInvGRepRows().map(p=>p.id), all = ids.length > 0 && ids.every(id=>supInvOpen308.has(id));
+  ids.forEach(id=>{ if(all) supInvOpen308.delete(id); else supInvOpen308.add(id); });
+  openSupInvReport(true);
+}
+/* زرار من تحت الفاتورة ⇐ شاشته + «↩️ رجوع لتقرير فواتير الموردين» (من غير إعادة بناء النافذة — م282) */
+function supInvGo308(f){ f(); supInvBackBar308(); }
+function supInvBackBar308(){
+  try{
+    if(document.getElementById('supInvBody')) return;   // الشاشة مااتفتحتش (رفض صلاحية مثلاً) ⇐ التقرير لسه قدامك
+    const ov = document.getElementById('modalOverlay');
+    const box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
+    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupInvReport(true)">↩️ رجوع لتقرير فواتير الموردين</button></div>`;
+    if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
+  }catch(e){ /* شريط الرجوع تحسيني */ }
 }
 function supInvRowsHTML(rows){
-  const k229 = pgKey('supInv', [supInvRepF, supInvShowItems]);   /* م229 */
+  const k229 = pgKey('supInv', [supInvRepF]);   /* م229 */
   return rows.length ? pgSlice(k229, rows).map(p=>{
     const sup = DB.suppliers.find(s=>s.id===p.supplierId);
-    return `<tr onclick="supInvRepOpen('${p.id}')" style="cursor:pointer" title="دوس لفتح الفاتورة — الإجراءات حسب صلاحياتك">
-      <td style="font-weight:800">#${p.purchaseNo}${p.supInvNo && String(p.supInvNo)!==String(p.purchaseNo)?`<div class="muted" style="font-size:10.5px">مورد: ${p.supInvNo}</div>`:''}${p.extKind?'':`<div style="margin-top:3px">${purPhotoTag(p)}</div>`}</td>
+    const on = supInvOpen308.has(p.id);
+    return `<tr id="sir308_${p.id}" onclick="supInvTog308('${p.id}')" style="cursor:pointer" title="دوس تفتح بنود الفاتورة والأزرار">
+      <td style="font-weight:800"><span id="sia308_${p.id}" class="muted">${on ? '▾' : '▸'}</span> #${p.purchaseNo}${p.supInvNo && String(p.supInvNo)!==String(p.purchaseNo)?`<div class="muted" style="font-size:10.5px">مورد: ${p.supInvNo}</div>`:''}${p.extKind?'':`<div style="margin-top:3px">${purPhotoTag(p)}</div>`}</td>
       <td>${sup?sup.name:'—'}</td>
       <td style="white-space:nowrap;font-size:12px">${fmtDate(p.date)}</td>
       <td class="muted" style="font-size:11.5px">${supInvWhTxt(p)}</td>
@@ -19329,10 +19355,10 @@ function supInvRowsHTML(rows){
       <td class="muted" style="font-size:11.5px">${p.createdBy||'—'}</td>
       <td class="muted" style="font-size:11.5px">${p.approvedBy||'—'}</td>
       <td class="muted" style="font-size:11.5px">${p.finApprovedBy||'—'}</td>
-    </tr>${supInvShowItems ? `
-    <tr onclick="supInvRepOpen('${p.id}')" style="cursor:pointer;background:var(--surface-2)" title="دوس لفتح الفاتورة">
-      <td colspan="10" style="padding:4px 18px 12px">${supInvItemsHTML(p)}</td>
-    </tr>` : ''}`;
+    </tr>
+    <tr id="sid308_${p.id}" style="display:${on ? '' : 'none'};background:var(--surface-2)">
+      <td colspan="10" id="sic308_${p.id}" style="padding:4px 18px 12px">${on ? supInvDetail308(p) : ''}</td>
+    </tr>`;
   }).join('') + pgRowHTML(k229, rows.length, 10, 'supInvRepSearch(supInvRepF.search)') : `<tr><td colspan="10" class="empty">مفيش فواتير مطابقة للفلاتر دي</td></tr>`;
 }
 function supInvTotalsHTML(rows){
@@ -19347,27 +19373,16 @@ function supInvTotalsHTML(rows){
     <div class="stat-card"><div class="stat-value">${(c.l2+c.closed).toLocaleString(NUM_LOCALE)}</div><div class="stat-label">🔵 معتمدة (${c.l2}) · 🟢 مغلقة مالياً (${c.closed})</div></div>
   </div>`;
 }
-/* الفتح = نفس شاشات الفاتورة الموجودة بالظبط — اللي معاه صلاحية شغل بيفتح
-   شاشة المراجعة/الاعتماد بأزراره، واللي معهوش بيفتح عرض القراءة بس */
-function supInvRepOpen(purchaseId){
-  const canWork = can('pur.review') || can('pur.fin_approve') || can('pur.approve') || can('pur.pay_method');
-  if(canWork) openPurApprove(purchaseId); else openPurchaseView(purchaseId);
-  try{
-    const ov = document.getElementById('modalOverlay');
-    const box = ov && ov.querySelector ? ov.querySelector('.modal') : null;
-    const bar = `<div style="margin-bottom:8px"><button class="btn btn-sm" onclick="openSupInvReport(true)">↩️ رجوع لتقرير فواتير الموردين</button></div>`;
-    /* م282: من غير ما نعيد بناء النافذة — إعادة البناء كانت بتموّت البحث الذكي اللي جواها */
-    if(box){ if(box.insertAdjacentHTML) box.insertAdjacentHTML('afterbegin', bar); else box.innerHTML = bar + box.innerHTML; }
-  }catch(e){ /* شريط الرجوع تحسيني */ }
-}
 function openSupInvReport(keep){
-  if(!keep) supInvRepF = { preset:'7d', from:'', to:'', supplierId:'', warehouseId:'', status:'', search:'' };
+  if(!keep){ supInvRepF = { preset:'7d', from:'', to:'', supplierId:'', warehouseId:'', status:'', search:'' }; supInvOpen308 = new Set(); }
+  _supRepCtx = { kind:'supinv', supplierId:'' };   /* م308: كارت الصنف يرجّع للتقرير */
   const f = supInvRepF;
   const rows = supInvGRepRows();
+  const allOpen = rows.length > 0 && rows.every(p=>supInvOpen308.has(p.id));
   openModal(`
   <div class="flex-between" style="gap:10px;flex-wrap:wrap;margin-bottom:8px">
     <h3 style="margin:0">🧾 تقرير فواتير الموردين — كل الموردين في شاشة واحدة</h3>
-    <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="supInvToggleItems()">${supInvShowItems ? '🔼 إخفاء الأصناف' : '🔽 إظهار الأصناف'}</button><button class="btn btn-sm" onclick="exportSupInvGXLSX()" title="نفس الفترة والفلاتر — كل فاتورة وبنودها تحتها">⬇ Excel</button></div>
+    <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="supInvToggleAll308()">${allOpen ? '🔼 اقفل الكل' : '🔽 افتح الكل'}</button><button class="btn btn-sm" onclick="exportSupInvGXLSX()" title="نفس الفترة والفلاتر — كل فاتورة وبنودها تحتها">⬇ Excel</button></div>
   </div>
   <div class="card" style="padding:8px 10px;margin-bottom:10px">
     <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -19398,7 +19413,7 @@ function openSupInvReport(keep){
       <div class="form-row" style="margin:0"><label class="f-label">بحث ذكي</label>
         <input class="f" value="${escAttr(f.search)}" placeholder="رقم فاتورة، مورد، صنف، كود، مخزن..." oninput="supInvRepSearch(this.value)"></div>
     </div>
-    <div class="muted" style="font-size:11.5px;margin-top:6px">💡 دوس على أي فاتورة تفتحها — <b>بنفس شاشتها وworkflow الاعتماد الحالي</b>: أزرار المراجعة والاعتماد والاعتماد المالي وتعديل الكميات والأسعار بتظهر حسب صلاحياتك. من غير صلاحيات = عرض فقط.</div>
+    <div class="muted" style="font-size:11.5px;margin-top:6px">💡 دوس على أي فاتورة تنزل بنودها تحتها — واسم الصنف يفتح <b>كارت حركته</b>. وتحت البنود أزرار <b>المراجعة والاعتماد والسداد وتعديل الكميات والأسعار وصورة الفاتورة والسجل</b> — كل زرار بيظهر للي معاه صلاحيته بس.</div>
   </div>
   <div class="card" style="padding:0;overflow-x:auto;margin-bottom:10px">
     <table><thead><tr><th>الفاتورة</th><th>المورد</th><th>التاريخ</th><th>المخزن</th><th>الإجمالي</th><th>الدفع</th><th>الحالة</th><th>أدخلها</th><th>اعتماد المراجعة (L2)</th><th>الاعتماد المالي (L3)</th></tr></thead>
@@ -19537,7 +19552,7 @@ async function saveEditSupplier(supplierId){
 }
 function openSupplierDetail(supplierId){
   // الملاحظة 72: نافذة عريضة جداً — كل التفاصيل في شاشة واحدة بدون لف يمين وشمال
-  if(_supLast281 !== supplierId){ supTab281 = 'stmt'; supInvFilter281 = 'all'; supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; supInvOpen288 = new Set(); supRetOpen288 = new Set(); }   /* م281 · م288 */
+  if(_supLast281 !== supplierId){ supTab281 = 'stmt'; supInvFilter281 = 'all'; supRepFilter = { preset:'all', from:'', to:'' }; supStmtOpen = new Set(); supStmtType281 = 'all'; supInvOpen288 = new Set(); supRetOpen288 = new Set(); supInvQ308 = ''; }   /* م281 · م288 · م308 */
   _supLast281 = supplierId;
   _supRepCtx = { kind:'page', supplierId };
   openModal(supplierDetailHTML(supplierId), 'xwide');
@@ -19635,13 +19650,26 @@ function supStmtTabHTML281(sup){
     <div class="muted" style="font-size:11.5px;margin-bottom:6px">💡 دوس على أي «فاتورة شراء» تشوف أصنافها تحت بعض + المرتجع منها + اتدفع عليها كام ومنين + الباقي</div>
     ${supStmtTableHTML(sup.id, false, rr)}`;
 }
+let supInvQ308 = '';   /* م308: البحث الذكي في تاب «الفواتير» */
 function supInvTabHTML281(sup, purchases, od){
-  const f = supInvFilter281, ctx = supCtx281(sup.id);
-  const leftOf = p=>purCountsInDebt(p) ? Math.min(purchaseOutstanding(p), ctx.fifoOf(p.id)) : purchaseOutstanding(p);   /* بعد السداد العام على الحساب */
-  const invList = purchases.filter(p=>f === 'open' ? (purCountsInDebt(p) && leftOf(p) > 0.005) : f === 'late' ? !!(od && od.byNo['#' + p.purchaseNo]) : true);
+  const f = supInvFilter281;
   return `<div class="sv-chips">
       ${[['all','الكل'],['open','💰 اللي لسه عليها فلوس'],['late','⏰ المتأخرة']].map(([k,l])=>`<button class="btn btn-sm ${f===k?'btn-accent':''}" onclick="setSupInvFilter281('${sup.id}','${k}')">${l}</button>`).join('')}
-      <span class="muted" style="font-size:11.5px">${invList.length} فاتورة — اضغط الفاتورة لبنودها</span></div>
+      <input class="f" style="max-width:340px;margin:0" value="${escAttr(supInvQ308)}" placeholder="🔎 بحث ذكي: قطعة غيار · كودها · باركود · رقم فاتورة" oninput="supInvQSet308('${sup.id}', this.value)" autocomplete="off"></div>
+  <div id="supInvList308">${supInvListHTML308(sup, purchases, od)}</div>`;
+}
+/* البحث بيحدّث القايمة بس (الخانة مابتتبنيش تاني ⇐ الكيبورد مايقفلش) · الفواتير اللي فيها القطعة بتتفتح */
+function supInvQSet308(supplierId, v){
+  const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
+  if(v !== supInvQ308){ supInvQ308 = v; supInvOpen288 = new Set(v ? DB.purchases.filter(p=>p.supplierId===supplierId && purInvHit308(p, v)).map(p=>p.id) : []); }
+  const purchases = [...DB.purchases.filter(p=>p.supplierId===supplierId)].sort((a,b)=>new Date(b.date)-new Date(a.date));
+  const box = document.getElementById('supInvList308'); if(box) box.innerHTML = supInvListHTML308(sup, purchases, supOverdue281(supplierId));
+}
+function supInvListHTML308(sup, purchases, od){
+  const f = supInvFilter281, q = supInvQ308, ctx = supCtx281(sup.id);
+  const leftOf = p=>purCountsInDebt(p) ? Math.min(purchaseOutstanding(p), ctx.fifoOf(p.id)) : purchaseOutstanding(p);   /* بعد السداد العام على الحساب */
+  const invList = purchases.filter(p=>(f === 'open' ? (purCountsInDebt(p) && leftOf(p) > 0.005) : f === 'late' ? !!(od && od.byNo['#' + p.purchaseNo]) : true) && purInvMatch308(p, q));
+  return `<div class="muted" style="font-size:11.5px;margin:0 0 6px">${invList.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} — اضغط الفاتورة لبنودها</div>
   <div class="card" style="margin:0;padding:6px">
   ${invList.length? invList.map(p=>{
     const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
@@ -19666,18 +19694,11 @@ function supInvTabHTML281(sup, purchases, od){
         </div>
       </div>
       <div id="pu_${p.id}" style="display:${supInvOpen288.has(p.id) ? 'block' : 'none'};margin-top:6px;border-top:1px dashed var(--border);padding-top:6px">
-        ${supStmtItemsHTML(p, true, ctx, true)}
-        ${!p.extKind && (purPhotoList(p).length || purCanAddPhoto(p)) ? `<div style="margin-top:6px">${purPhotosViewHTML(p, 'sup')}</div>` : ''}
-        <div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:6px">
-          ${purStatus(p)==='pending' && !p.extKind && (can('pur.review')||can('pur.approve')||canEditPurchaseAny())?`<button class="btn btn-sm btn-accent" onclick="openPurReview('${p.id}')">🧾 مراجعة / اعتماد</button>`:''}
-          ${!purIsClosed(p) && !p.extKind && can('pur.fin_approve')?`<button class="btn btn-sm" style="border-color:var(--accent)" onclick="openPurApprove('${p.id}')">${purFinBtnLbl269(p)}</button>`:''}
-          ${canEditPurchase(p).ok?`<button class="btn btn-sm" onclick="openEditPurchase('${p.id}')">✏️ الكميات/الأسعار</button>`:''}
-          ${purStatus(p)==='approved' && can('pur.reopen')?`<button class="btn btn-sm" onclick="reopenPurchase('${p.id}')">🔄 إعادة فتح</button>`:''}
-          <button class="btn btn-sm" onclick="openPurchaseHistory('${p.id}')">🕘 السجل</button>
-        </div>
+        ${supStmtItemsHTML(p, true, ctx, true, null, q ? { q } : undefined)}
+        ${purActsHTML308(p, 'sup')}
       </div>
     </div>`;
-  }).join('') : `<div class="empty">${purchases.length ? 'مفيش فواتير بالفلتر ده' : 'لسه مفيش فواتير شراء من المورد ده'}</div>`}
+  }).join('') : `<div class="empty">${!purchases.length ? 'لسه مفيش فواتير شراء من المورد ده' : (q ? 'مفيش فاتورة فيها «' + escNote(q) + '»' : 'مفيش فواتير بالفلتر ده')}</div>`}
   </div>`;
 }
 function supPayTabHTML281(sup){
@@ -20963,7 +20984,7 @@ async function purUploadAll(arr, folder, supId, btn, label){
   return out;
 }
 /* جوه الفاتورة: الصور (تدوس تكبر) + «📷 ضيف صورة» — أو «📷 مفيش صورة لسه» */
-function purPhotosViewHTML(p, back){   /* back: الشاشة اللي نرجع لها بعد الحفظ — view · review · pay · sup */
+function purPhotosViewHTML(p, back){   /* back: الشاشة اللي نرجع لها بعد الحفظ — view · review · pay · sup · supinv */
   if(!p || p.extKind) return '';
   const list = purPhotoList(p);
   const add = purCanAddPhoto(p) ? `<button class="btn btn-sm" onclick="openPurPhotoModal('${p.id}','${back || ''}')">📷 ${list.length ? 'ضيف صورة تانية' : 'ضيف صورة الفاتورة'}</button>` : '';
@@ -21022,6 +21043,7 @@ async function savePurPhotos(){
   else if(back === 'review') openPurReview(pid);
   else if(back === 'pay') openPurApprove(pid);
   else if(back === 'sup' && canScreen('suppliers')) openSupplierDetail(pu.supplierId);
+  else if(back === 'supinv' && canScreen('suppliers')) openSupInvReport(true);   /* م308 */
 }
 
 /* ======================= NEW PURCHASE INVOICE (فاتورة شراء مورد) ======================= */
@@ -37680,7 +37702,8 @@ window.addEventListener('unhandledrejection', function(e){
     ['supGRepRowsHTML', ()=>supGRepFilter.search], ['supInvRowsHTML', ()=>supInvRepF.search], ['estListHTML', ()=>estSearch],
     ['openJobsRowsHTML', ()=>openJobsSearch], ['custInvTableHTML', ()=>custHistQ], ['scrapRepRowsHTML', ()=>scrapRepFilters.q],
     ['advRepAreaHTML', ()=>advRep.q], ['empListAreaHTML', ()=>hrEmpSearch], ['cntRowsHTML290', ()=>cntQ290],
-    ['trRepTableHTML', ()=>trRepFilter.q], ['renderToolsList', ()=>toolsSearch], ['renderCustService', ()=>csSearch]];
+    ['trRepTableHTML', ()=>trRepFilter.q], ['renderToolsList', ()=>toolsSearch], ['renderCustService', ()=>csSearch],
+    ['supInvListHTML308', ()=>supInvQ308], ['supInvRepListHTML308', ()=>supInvRepQ308]];   /* م308 */
   builders.forEach(([n, q])=>{
     const f = window[n]; if(typeof f !== 'function') return;
     window[n] = function(...a){ const h = f.apply(this, a); try{ return hlHtml295(h, q()); }catch(e){ return h; } };
