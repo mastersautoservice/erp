@@ -2537,7 +2537,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v332';
+const APP_VERSION = 'v333';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2685,6 +2685,7 @@ const ACTION_GROUPS = [
     ['exp.advance','سلفة الموظفين من شاشة المصروفات (تسجيل + تقارير)'],   /* م166 */
     ['fin.exp_delete','حذف مصروف (الفلوس بترجع لمصدرها)'],   /* م250 */
     ['fin.manage','إدارة الخزنة والحسابات والتحويلات'],
+    ['fin.partners','حسابات الشركاء (تمويل يترد · رد فلوس لشريك · إلغاء)'],   /* م333 */
     ['fin.adjust','تسوية رصيد حساب مالي'],
     ['fin.archive','أرشفة/استرجاع حساب مالي'],
     ['sup.pay','سداد الموردين'],
@@ -2796,6 +2797,7 @@ const PERM_INFO = {
   'fin.expenses':'تسجيل مصروفات المركز. بتتخصم من الحساب المختار. وبتسمح كمان بإضافة صور (📷 صورة) على أي سطر في سجل المصروفات — مكافأة · سلفة · سداد مورد … — ما عدا المرتبات.',
   'exp.advance':'تسجيل سلف الموظفين من شاشة المصروفات (للمكودين وغير المكودين) وعرض تقارير السلفة. صلاحية مستقلة تماماً عن «الرواتب» — وworkflow السلف في الموارد البشرية زي ما هو مش بيتأثر.',   /* م166 */
   'fin.exp_delete':'حذف مصروف اتسجل بالغلط من شاشة «المصروفات» (لازم معاها الشاشة) — بسبب إلزامي. الفلوس بترجع للحساب اللي اتصرفت منه بسطر رجوع بتاريخ يوم الحذف، والسلفة بتتشال من ملف الموظف. المرتبات وسداد الموردين والاستهلاك الداخلي مابيتحذفوش من هنا. كل حذف بيتسجل وبيوصل إشعار لصاحب المركز.',   /* م250 */
+  'fin.partners':'شاشة «👥 حسابات الشركاء» جوه الخزنة: إضافة شريك، تسجيل تمويل منه (فلوس هترجع له)، رد فلوسه من أي خزنة، وإلغاء حركة غلط بحركة عكسية. <b>حساسة — فلوس طالعة.</b>',
   'fin.manage':'إنشاء الحسابات والخزن والتحويلات والإيداعات بينها. <b>مابتديش</b> حق تسوية الأرصدة ولا أرشفة الحسابات — دول صلاحيتين منفصلتين.',
   'fin.adjust':'تسوية رصيد حساب مالي: تكتب الرصيد الصحيح بعد الجرد والسيستم يسجّل حركة موثقة بالفرق. بتشمل كمان تعديل الرصيد الافتتاحي. <b>بتغيّر أرقام مالية مباشرة — إدّيها لمين تثق فيه بس.</b>',
   'fin.archive':'أرشفة حساب مالي مش هيتستخدم تاني (بيختفي من كل قوائم الاختيار وحركاته القديمة تفضل زي ما هي)، واسترجاعه من الأرشيف.',
@@ -5245,7 +5247,7 @@ function goTab(id){
   camClose();
   if(id !== currentTab){ _navStack234.push(currentTab); if(_navStack234.length > 30) _navStack234.shift(); }   /* م234: للرجوع */
   if(id==='reports') repCmp = '';   /* م256: فتح التقارير من جديد ⇒ «قارن بـ» تلقائي */
-  if(id==='finance') finMvF = { dir:'', acc:'', kind:'', q:'' };   /* م278: فلاتر «حركات الفترة» بتبدأ من الأول (م284: والبحث) */
+  if(id==='finance'){ finMvF = { dir:'', acc:'', kind:'', q:'' }; partnersView333 = false; partnerSel333 = ''; }   /* م278: فلاتر «حركات الفترة» بتبدأ من الأول (م284: والبحث) */
   if(id==='hr') hrView = 'today';   /* م254: فتح الموارد البشرية من أي مكان (القايمة · الإشعارات · كروت الرئيسية) بيبدأ من 🏠 النهارده */
   currentTab = id; render(); mScrollTop();
 }
@@ -24920,6 +24922,7 @@ function accountForMethod(methodName){
 let finPeriod = { preset:'today', from:'', to:'' };
 function setFinPreset(p){ finPeriod.preset = p; refreshContent(); }
 function renderFinance(){
+  if(partnersView333 && can('fin.partners')) return renderPartners333();   /* م333 */
   const range = periodRange(finPeriod);
   const pm = DB.finMoves.filter(m=>inPeriod(m.date, range));
   const collections = pm.filter(m=>m.kind==='collection').reduce((s,m)=>s+(m.type==='out' ? -1 : 1)*m.amount,0);   /* م283: عكس تحصيل فاتورة ملغاة بيتخصم */
@@ -24929,7 +24932,7 @@ function renderFinance(){
   const expBy277 = EXP_KINDS277.map(([k, l])=>[l, Math.round(pm.filter(m=>m.kind===k).reduce((s,m)=>s+(m.type==='in' ? -1 : 1)*(Number(m.amount)||0),0)*100)/100]);
   const expensesOut = Math.round(expBy277.reduce((s,x)=>s+x[1],0)*100)/100;
   const supplierOut = pm.filter(m=>m.kind==='supplier'||m.kind==='purchase').reduce((s,m)=>s+m.amount,0);
-  const extDeposits = pm.filter(m=>m.kind==='deposit').reduce((s,m)=>s+m.amount,0);
+  const extDeposits = pm.filter(m=>m.kind==='deposit').reduce((s,m)=>s+m.amount,0) - pm.filter(m=>m.kind==='reversal' && m.partnerId && m.type==='out').reduce((s,m)=>s+m.amount,0);   /* م333: التمويل الملغي مش إيداع */
   /* م127: عرابين العملاء — واردة في سجل الحركات وبسطر واضح في التقرير */
   const custDeps = pm.filter(m=>m.kind==='cust_deposit').reduce((s,m)=>s+m.amount,0);
   const custDepRefunds = pm.filter(m=>m.kind==='cust_deposit_refund').reduce((s,m)=>s+m.amount,0);
@@ -24941,6 +24944,7 @@ function renderFinance(){
       ${can('fin.manage')?`<button class="btn" onclick="openAddAccountModal()">${ICONS.plus} حساب / عهدة جديدة</button>
       <button class="btn" onclick="openExternalDepositModal()">💰 إيداع من شريك/مالك</button>
       <button class="btn btn-accent" onclick="openTransferFundsModal()">⇄ إيداع / تحويل بين الحسابات</button>`:''}
+      ${can('fin.partners')?`<button class="btn" onclick="openPartners333()">👥 حسابات الشركاء</button>`:''}
     </div>
   </div>
   <div class="grid g4" style="margin-bottom:8px">
@@ -25039,6 +25043,7 @@ function finMvAllPeriods284(){ finPeriod.preset = 'all'; finPeriod.from = ''; fi
 var finMvF = { dir:'', acc:'', kind:'', q:'' };
 function finMvInternal278(m){ return m.kind === 'transfer' || m.kind === 'correction' || m.kind === 'custody_settle'; }
 function finMvKindLbl278(m){
+  if(m.partnerId) return m.kind === 'partner_repay' ? 'رد فلوس لشريك' : m.kind === 'reversal' ? 'إلغاء حركة شريك' : 'تمويل من شريك';   /* م333 */
   if(m.kind === 'transfer') return 'تحويل بين الحسابات';
   if(m.kind === 'correction') return 'تصحيح وسيلة دفع';
   if(m.kind === 'custody_settle') return 'تسوية عهدة';
@@ -25151,7 +25156,7 @@ function openAccountDetail(accId){
     <table style="margin-top:6px"><tbody>${moves.length? moves.map(m=>`<tr>
       <td style="white-space:nowrap;font-size:12px">${fmtDateTime(m.date)}</td>
       <td>${m.type==='in'?'<span class="tag tag-paid">+</span>':'<span class="tag tag-unpaid">−</span>'} ${money(m.amount)}</td>
-      <td class="muted" style="font-size:11.5px">${m.note||'—'}</td></tr>`).join('') : '<tr><td class="empty">لا توجد حركات</td></tr>'}</tbody></table>
+      <td class="muted" style="font-size:11.5px">${escNote(m.note||'—')}</td></tr>`).join('') : '<tr><td class="empty">لا توجد حركات</td></tr>'}</tbody></table>
   `);
 }
 /* م266: تغيير اسم خزنة / حساب مالي (طلب سيف: «في خزن المحاسب دخلها عايز اغير اسمها»).
@@ -25352,10 +25357,22 @@ async function saveFinTransfer(){
   await logAction('تحويل '+money(amount)+' من '+from.name+' إلى '+to.name+(note?' — '+note:''));
   closeModal(); toast('تم التحويل'); refreshContent();
 }
-function openExternalDepositModal(){
+function openExternalDepositModal(preType, prePid){
+  if(!can('fin.manage')){ toast('مالكش صلاحية إدارة الحسابات المالية', true); return; }
+  /* م333: النوع بيتحدد وقت التسجيل ⇐ الحسابات بتتصنّف صح من الأول (التمويل بيترد للشريك · رأس المال لأ) */
+  const types = DEP_TYPES333, ps = partners333(), canP = can('fin.partners');
   openModal(`
     <h3>💰 إيداع خارجي (شريك / مالك / رأس مال)</h3>
-    <div class="form-row"><label class="f-label">اسم الشريك / المصدر</label><input class="f" id="edName" placeholder="مثال: م. سيف — رأس مال إضافي"></div>
+    <div class="form-row"><label class="f-label">نوع الإيداع</label>
+      <select class="f" id="edType" onchange="edType333()"><option value="">— اختار النوع —</option>${types.map(([k, l])=>{ const dis = k === 'partner' && !canP; return `<option value="${k}" ${dis ? 'disabled' : preType === k ? 'selected' : ''}>${l}${dis ? ' — محتاج صلاحية «حسابات الشركاء»' : ''}</option>`; }).join('')}</select></div>
+    <div id="edPartnerBox" style="display:none">
+      <div class="form-row"><label class="f-label">الشريك</label>
+        <select class="f" id="edPartner" data-ss data-ss-blank data-ss-ph="🔎 اسم الشريك…" data-ss-empty="مفيش شريك بالاسم ده — ضيفه من «👥 حسابات الشركاء»"><option value="">— اختار الشريك —</option>${ps.map(p=>`<option value="${escAttr(p.id)}" ${prePid === p.id ? 'selected' : ''}>${escNote(p.name)}</option>`).join('')}</select>
+        ${ps.length ? '' : `<div class="muted" style="font-size:12px">لسه مفيش شركاء — ضيف من «👥 حسابات الشركاء» الأول</div>`}</div>
+      <div class="form-row"><label class="f-label">الفلوس دي لأمر شغل؟ (اختياري — عشان تعرف اتصرفت على إيه)</label>
+        <select class="f" id="edJob" data-ss data-ss-blank data-ss-ph="🔎 رقم الأمر أو اللوحة أو العميل…" data-ss-empty="مفيش أمر كده"><option value="">— من غير أمر —</option>${depJobOpts333()}</select></div>
+    </div>
+    <div class="form-row" id="edNameBox"><label class="f-label">اسم الشريك / المصدر</label><input class="f" id="edName" placeholder="مثال: م. سيف — رأس مال إضافي"></div>
     <div class="grid g2">
       <div class="form-row"><label class="f-label">الحساب المستلم</label>
         <select class="f" id="edAcc">${liveAccounts().map(a=>`<option value="${a.id}">${a.name}</option>`).join('')}</select></div>
@@ -25364,19 +25381,290 @@ function openExternalDepositModal(){
     <div class="form-row"><label class="f-label">السبب / الملاحظات</label><input class="f" id="edNote"></div>
     <button class="btn btn-accent" style="width:100%" onclick="saveExternalDeposit()">تأكيد الإيداع</button>
   `);
+  edType333();
 }
 async function saveExternalDeposit(){
   if(!(can('fin.manage'))){ toast('مالكش صلاحية إدارة الحسابات المالية', true); return; }   /* حارس م65 */
-  const name = document.getElementById('edName').value.trim();
-  const accId = document.getElementById('edAcc').value;
-  const amount = parseFloat(document.getElementById('edAmount').value)||0;
-  const note = document.getElementById('edNote').value.trim();
-  if(!name || amount<=0){ toast('اكتب اسم المصدر ومبلغ صحيح', true); return; }
-  const acc = DB.finAccounts.find(a=>a.id===accId);
-  addFinMove(accId, 'in', amount, 'deposit', 'إيداع خارجي من: '+name+(note?' — '+note:''));
+  const v = k=>{ const el = document.getElementById(k); return el ? String(el.value || '').trim() : ''; };
+  const type = v('edType'), accId = v('edAcc'), amount = _r2_207(parseFloat(v('edAmount')) || 0), note = v('edNote');
+  if(!DEP_TYPES333.some(x=>x[0] === type)){ toast('اختار نوع الإيداع', true); return; }   /* م333 */
+  const acc = DB.finAccounts.find(a=>a.id===accId && !a.archived);
+  if(!acc){ toast('اختار الحساب المستلم', true); return; }
+  if(!(amount > 0)){ toast('اكتب مبلغ صحيح', true); return; }
+  if(type === 'partner'){   /* م333: تمويل من شريك ⇐ ليه عندنا لحد ما يترد له */
+    if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+    const pr = partnerOf333(v('edPartner'));
+    if(!pr || pr.archived){ toast('اختار الشريك', true); return; }
+    const jid = v('edJob'), job = jid ? (DB.jobs || []).find(j=>j.id === jid) : null;
+    if(jid && !job){ toast('الأمر ده مش موجود — اعمل تحديث للبيانات', true); return; }
+    addFinMove(acc.id, 'in', amount, 'deposit', 'تمويل من شريك: ' + pr.name + (job ? ' — أمر #' + (job.jobNo || '') : '') + (note ? ' — ' + note : ''), Object.assign({ partnerId:pr.id, depType:'partner' }, job ? { jobId:job.id, jobNo:job.jobNo || '' } : {}));
+    await saveKey('finMoves', DB.finMoves);
+    const bal = partnerBal333(pr.id).bal;
+    await logAction('💼 تمويل من الشريك ' + pr.name + ' ' + money(amount) + ' في ' + acc.name + (job ? ' — لأمر #' + (job.jobNo || '') : '') + ' — ليه عندنا ' + money(bal));
+    closeModal(); toast('اتسجل التمويل — ' + pr.name + ' ليه عندنا ' + money(bal)); refreshContent(); return;
+  }
+  const name = v('edName');
+  if(!name){ toast('اكتب اسم المصدر', true); return; }
+  addFinMove(accId, 'in', amount, 'deposit', 'إيداع خارجي من: '+name+(note?' — '+note:''), { depType:type, coa:DEP_COA333[type] });
   await saveKey('finMoves', DB.finMoves);
-  await logAction('إيداع خارجي '+money(amount)+' من '+name+' في '+acc.name);
+  await logAction('إيداع خارجي ('+((DEP_TYPES333.find(x=>x[0]===type)||[])[1]||'')+') '+money(amount)+' من '+name+' في '+acc.name);
   closeModal(); toast('تم تسجيل الإيداع'); refreshContent();
+}
+/* ============ م333 (سيف 11/12): 👥 حسابات الشركاء — تمويل يترد ============
+   الشريك بيحط فلوس في خزنة («تمويل من شريك») ⇐ ليه عندنا · بنردها له من أي خزنة/بنك («رد فلوس لشريك») ⇐ رصيده بيقل لحد صفر.
+   مش رأس مال ومش مصروف: في الحسابات «جاري الشركاء (تمويل)» 2105 تحت الخصوم. الرصيد محسوب من حركات الخزنة نفسها (partnerId) ⇐ مايختلفش عنها.
+   الشركاء صفوف في acc_items (kind:'partner') — صف لكل شريك (مش الإعدادات: جهازين في نفس الوقت مايمسحوش بعض).
+   قرارات سيف: الرد مايعديش رصيد الشريك (الزيادة = «مسحوبات الشركاء» أو «عمولة») · فلوس الشريك لازم تدخل خزنة الأول (مفيش «من جيبه للمورد») · القديم مالوش دعوة. */
+const DEP_TYPES333 = [['partner','💼 تمويل من شريك (هيترد له)'], ['capital','🏦 رأس مال (مش هيترد)'], ['revenue','♻️ إيراد تاني (زي بيع خردة)'], ['vat','🧾 ضريبة دفعها عميل']];
+const DEP_COA333 = { capital:'3101', revenue:'4180', vat:'2103' };
+function partners333(all){ return (DB.accItems || []).filter(x=>x && x.kind === 'partner' && (all || !x.archived)).sort((a, b)=>cmpAr(a.name || '', b.name || '')); }
+function partnerOf333(id){ return (DB.accItems || []).find(x=>x && x.kind === 'partner' && x.id === id) || null; }
+function partnerName333(id){ const p = partnerOf333(id); return p ? (p.name || '—') : 'شريك مش موجود'; }
+function partnerMoves333(pid){ return (DB.finMoves || []).filter(m=>m && m.partnerId === pid).sort((a, b)=>(new Date(a.date) - new Date(b.date)) || String(a.id).localeCompare(String(b.id))); }
+/* حط · اترد له · فاضل له — الإلغاء بيتخصم من نفس الخانة (إلغاء تمويل = فلوس طالعة · إلغاء رد = فلوس راجعة) */
+function partnerBal333(pid){
+  let put = 0, ret = 0;
+  partnerMoves333(pid).forEach(m=>{
+    const a = Number(m.amount) || 0;
+    if(m.kind === 'deposit') put += a;
+    else if(m.kind === 'partner_repay') ret += a;
+    else if(m.kind === 'reversal'){ if(m.type === 'out') put -= a; else ret -= a; }
+  });
+  put = _r2_207(put); ret = _r2_207(ret);
+  return { put, ret, bal:_r2_207(put - ret) };
+}
+/* أوامر الشغل للربط الاختياري: المفتوح الأول ثم الأحدث (لحد 400) */
+function depJobOpts333(){
+  const carById = new Map((DB.cars || []).map(c=>[c.id, c])), cusById = new Map((DB.customers || []).map(c=>[c.id, c]));
+  const invoiced = new Set((DB.invoices || []).filter(i=>i && !i.cancelled && i.jobId).map(i=>i.jobId));
+  return (DB.jobs || []).filter(j=>j && j.id && j.status !== 'ملغاة')
+    .sort((a, b)=>((invoiced.has(a.id) ? 1 : 0) - (invoiced.has(b.id) ? 1 : 0)) || (new Date(b.receivedAt || 0) - new Date(a.receivedAt || 0))).slice(0, 400)
+    .map(j=>{ const car = carById.get(j.carId), cu = cusById.get(j.customerId);
+      return `<option value="${escAttr(j.id)}">${escNote('أمر #' + (j.jobNo || '') + ' — ' + [car && car.plate, carLabel(car), cu && cu.name].filter(Boolean).join(' · '))}</option>`; }).join('');
+}
+function edType333(){
+  const t = (document.getElementById('edType') || {}).value || '', pb = document.getElementById('edPartnerBox'), nb = document.getElementById('edNameBox');
+  if(pb && pb.style) pb.style.display = t === 'partner' ? '' : 'none';
+  if(nb && nb.style) nb.style.display = t === 'partner' ? 'none' : '';
+}
+/* ---- 👥 صفحة حسابات الشركاء (جوه شاشة الخزنة) ---- */
+let partnersView333 = false, partnerSel333 = '', partnersArch333 = false;
+function setPartnersArch333(v){ partnersArch333 = !!v; refreshContent(); }
+function openPartners333(pid){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  partnersView333 = true; partnerSel333 = pid || ''; refreshContent();
+}
+function closePartners333(){ partnersView333 = false; partnerSel333 = ''; refreshContent(); }
+function partnerStmtRows333(pid){
+  let bal = 0;
+  return partnerMoves333(pid).map(m=>{
+    const a = _r2_207(Number(m.amount) || 0), rev = m.kind === 'reversal';
+    const put = m.kind === 'deposit' ? a : (rev && m.type === 'out') ? -a : 0, ret = m.kind === 'partner_repay' ? a : (rev && m.type === 'in') ? -a : 0;
+    bal = _r2_207(bal + put - ret);
+    const acc = (DB.finAccounts || []).find(x=>x.id === m.accountId);
+    const what = m.kind === 'deposit' ? 'تمويل' : m.kind === 'partner_repay' ? 'رد فلوس' : 'إلغاء ' + (m.type === 'out' ? 'تمويل' : 'رد');
+    return { m, put, ret, bal, acc:acc ? acc.name : '—', what, note:String(m.note || '').replace(/^(تمويل من شريك|رد فلوس لشريك): [^—]*(— )?/, '') };
+  });
+}
+function renderPartners333(){
+  const man = can('fin.partners'), rows = partners333(true).map(p=>Object.assign({ p }, partnerBal333(p.id)));
+  const shown = rows.filter(r=>!r.p.archived || partnersArch333 || Math.abs(r.bal) >= 0.005 || r.p.id === partnerSel333);
+  const tot = _r2_207(rows.reduce((t, r)=>t + r.bal, 0)), nArch = rows.length - shown.length;
+  const card = r=>`<div class="card" style="padding:10px 12px;${partnerSel333 === r.p.id ? 'border:2px solid var(--accent)' : ''}">
+      <div class="flex-between" style="gap:6px;flex-wrap:wrap"><b style="font-size:15px">${escNote(r.p.name)}${r.p.archived ? ' <span class="muted" style="font-size:11px">(مؤرشف)</span>' : ''}</b>${r.p.phone ? `<span class="muted" style="font-size:12px">${escNote(r.p.phone)}</span>` : ''}</div>
+      <div style="display:flex;gap:14px;flex-wrap:wrap;margin:6px 0;font-size:13px"><span>حط: <b>${money(r.put)}</b></span><span>اترد له: <b>${money(r.ret)}</b></span><span>فاضل له: <b style="color:${Math.abs(r.bal) > 0.005 ? 'var(--danger)' : 'var(--success)'}">${money(r.bal)}</b></span></div>
+      ${r.bal < -0.005 ? `<div style="color:var(--danger);font-weight:700;font-size:12.5px;margin-bottom:6px">⚠️ اترد له زيادة ${money(-r.bal)} (غالباً جهازين سجّلوا رد في نفس الوقت) — ألغي الرد الزيادة من الكشف</div>` : ''}
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="btn btn-sm" onclick="openPartners333(${accJs309(r.p.id)})">📄 كشف حساب</button>
+        ${man && can('fin.manage') && !r.p.archived ? `<button class="btn btn-sm" onclick="openExternalDepositModal('partner', ${accJs309(r.p.id)})">💰 تمويل</button>` : ''}
+        ${man && r.bal > 0.005 ? `<button class="btn btn-sm btn-accent" onclick="openPartnerRepay333(${accJs309(r.p.id)})">↩ رد فلوس</button>` : ''}
+        ${man ? `<button class="btn btn-sm" onclick="openPartnerEdit333(${accJs309(r.p.id)})">✏️</button>` : ''}
+        ${man && !r.p.archived && Math.abs(r.bal) < 0.005 ? `<button class="btn btn-sm" onclick="askArchivePartner333(${accJs309(r.p.id)})">🗄 أرشفة</button>` : ''}
+        ${man && r.p.archived ? `<button class="btn btn-sm" onclick="restorePartner333(${accJs309(r.p.id)})">♻️ استرجاع</button>` : ''}
+      </div></div>`;
+  const sel = partnerSel333 ? partnerOf333(partnerSel333) : null;
+  return `<div class="section-head"><h3>👥 حسابات الشركاء (تمويل يترد)</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        ${man ? `<button class="btn" onclick="openPartnerEdit333()">➕ شريك جديد</button>` : ''}
+        ${man && can('fin.manage') ? `<button class="btn" onclick="openExternalDepositModal('partner')">💰 تمويل من شريك</button>` : ''}
+        ${man ? `<button class="btn btn-accent" onclick="openPartnerRepay333()">↩ رد فلوس لشريك</button>` : ''}
+        <button class="btn" onclick="closePartners333()">↩️ رجوع للخزنة</button></div></div>
+    <div class="card" style="margin-bottom:10px"><div class="muted" style="font-size:12.5px">فلوس الشريك بتدخل خزنة وبتتصرف على شغل المركز، وبتترد له من أي خزنة أو بنك. مش رأس مال ومش مصروف — الرد مايعديش اللي ليه (الزيادة تتسجل «مسحوبات الشركاء» أو «عمولة»).</div>
+      <div style="margin-top:6px;font-size:15px">إجمالي اللي للشركاء عندنا: <b>${money(tot)}</b></div></div>
+    ${shown.length ? `<div class="grid g3" style="margin-bottom:12px">${shown.map(card).join('')}</div>` : `<div class="card"><p class="empty">لسه مفيش شركاء — ${man ? 'دوس «➕ شريك جديد»' : 'محتاج صلاحية «حسابات الشركاء»'}</p></div>`}
+    ${nArch || partnersArch333 ? `<label class="muted" style="font-size:12px;display:block;margin-bottom:10px"><input type="checkbox" ${partnersArch333 ? 'checked' : ''} onchange="setPartnersArch333(this.checked)"> عرض المؤرشف${nArch ? ' (' + nArch + ')' : ''}</label>` : ''}
+    ${sel ? partnerStmtHTML333(sel) : ''}`;
+}
+function partnerStmtHTML333(p){
+  const rows = partnerStmtRows333(p.id), b = partnerBal333(p.id), man = can('fin.partners');
+  const jobCell = m=>m.jobId ? (canScreen('jobs') && (DB.jobs || []).some(j=>j && j.id === m.jobId) ? `<button type="button" class="lnk288" onclick="openJobDetail(${accJs309(m.jobId)})">#${escNote(m.jobNo || '')}</button>` : '#' + escNote(m.jobNo || '')) : '';
+  return `<div class="card"><div class="flex-between" style="gap:8px;flex-wrap:wrap"><h4 style="margin:0">📄 كشف حساب: ${escNote(p.name)}</h4>
+      <div style="display:flex;gap:6px"><button class="btn btn-sm" onclick="exportPartner333(${accJs309(p.id)})">⬇ Excel</button><button class="btn btn-sm" onclick="printPartner333(${accJs309(p.id)})">🖨 طباعة</button></div></div>
+    <div style="margin:6px 0;font-size:13px">حط ${money(b.put)} · اترد له ${money(b.ret)} · <b>فاضل له ${money(b.bal)}</b></div>
+    <table class="tcompact"><thead><tr><th>التاريخ</th><th>البيان</th><th>الحساب</th><th>الأمر</th><th>حط</th><th>اترد له</th><th>فاضل له</th><th>بواسطة</th><th></th></tr></thead><tbody>
+    ${rows.map(r=>`<tr style="${r.m.pCancel ? 'opacity:.55' : ''}"><td style="white-space:nowrap">${fmtDate(r.m.date)}</td><td>${r.what}${r.m.pCancel ? ' <span class="tag" style="font-size:9.5px">اتلغى</span>' : ''}${r.note ? ` <span class="muted" style="font-size:11.5px">— ${escNote(r.note)}</span>` : ''}</td>
+      <td>${escNote(r.acc)}</td><td>${jobCell(r.m)}</td><td>${r.put ? money(r.put) : ''}</td><td>${r.ret ? money(r.ret) : ''}</td><td style="font-weight:700">${money(r.bal)}</td><td class="muted" style="font-size:11.5px">${escNote(r.m.actor || '')}</td>
+      <td>${man && r.m.kind !== 'reversal' && !r.m.pCancel ? `<button class="btn btn-sm" onclick="askCancelPartnerMove333(${accJs309(r.m.id)})">إلغاء</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="9" class="empty">لسه مفيش حركات</td></tr>'}</tbody></table></div>`;
+}
+function partnerCSV333(pid){
+  const rows = [['التاريخ','البيان','الحساب','الأمر','حط','اترد له','فاضل له','بواسطة']].concat(partnerStmtRows333(pid).map(r=>[fmtDate(r.m.date), r.what + (r.m.pCancel ? ' (اتلغى)' : '') + (r.note ? ' — ' + r.note : ''), r.acc, r.m.jobNo ? '#' + r.m.jobNo : '', r.put || '', r.ret || '', r.bal, r.m.actor || '']));
+  return '﻿' + rows.map(r=>r.map(v=>'"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+}
+function exportPartner333(pid){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const csv = partnerCSV333(pid);
+  downloadXLSXFromCSV(('كشف حساب الشريك ' + partnerName333(pid) + ' — ' + fmtDate(new Date().toISOString())).replace(/[\\/:*?"<>|]/g, '-'), csv);
+  logAction('⬇ Excel كشف حساب الشريك ' + partnerName333(pid));
+  return csv;
+}
+function printPartner333(pid){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const p = partnerOf333(pid);
+  if(!p) return;
+  const body = partnerStmtHTML333(p).replace(/<button type="button" class="lnk288"[^>]*>([\s\S]*?)<\/button>/g, '$1').replace(/<button[\s\S]*?<\/button>/g, '');
+  printHTML(`<div style="direction:rtl;text-align:right;font-size:12.5px"><h2 style="text-align:center;margin:4px 0">${escNote((DB.settings && DB.settings.centerName) || '')} — 👥 كشف حساب شريك</h2>${body}</div>`);
+  logAction('🖨 طباعة كشف حساب الشريك ' + p.name);
+}
+/* ---- ➕ شريك جديد / ✏️ تعديل · 🗄 أرشفة (لو رصيده صفر) ---- */
+function openPartnerEdit333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const p = id ? partnerOf333(id) : null;
+  if(id && !p){ toast('الشريك ده مش موجود — اعمل تحديث للبيانات', true); return; }
+  openModal(`<h3>${p ? '✏️ تعديل شريك' : '➕ شريك جديد'}</h3>
+    <div class="form-row"><label class="f-label">الاسم</label><input class="f" id="ptName" value="${escAttr(p ? p.name || '' : '')}" placeholder="مثال: م/ بهاء"></div>
+    <div class="form-row"><label class="f-label">الموبايل (اختياري)</label><input class="f" id="ptPhone" value="${escAttr(p ? p.phone || '' : '')}"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="savePartner333(${p ? accJs309(p.id) : ''})">حفظ</button>`);
+}
+async function savePartner333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  if(!accTablesOk309()){ toast('محتاجة تحديث لقاعدة البيانات الأول — ملف db/تحديث-م309-الحسابات.sql', true); return; }
+  const v = k=>{ const el = document.getElementById(k); return el ? String(el.value || '').trim() : ''; };
+  const name = v('ptName'), phone = v('ptPhone');
+  if(!name){ toast('اكتب اسم الشريك', true); return; }
+  const dup = partners333(true).find(x=>x.id !== id && accNormName309(x.name || '') === accNormName309(name));
+  if(dup){ toast('فيه شريك بنفس الاسم' + (dup.archived ? ' (مؤرشف — رجّعه بـ «عرض المؤرشف» ← ♻️ استرجاع)' : ''), true); return; }
+  DB.accItems = DB.accItems || [];
+  const at = new Date().toISOString(), by = actorName();
+  let p;
+  if(id){
+    p = partnerOf333(id);
+    if(!p){ toast('الشريك ده مش موجود — اعمل تحديث للبيانات', true); return; }
+    if(p.name === name && (p.phone || '') === phone){ closeModal(); return; }
+    p.history = (p.history || []).concat([{ at, by, name:p.name || '', phone:p.phone || '' }]);
+    p.name = name; p.phone = phone; p.updatedAt = at;
+  } else { p = { id:uid('prt'), kind:'partner', name, phone, createdAt:at, by }; DB.accItems.push(p); }
+  await saveKey('accItems');
+  await logAction((id ? '✏️ تعديل الشريك ' : '➕ شريك جديد في حسابات الشركاء: ') + name);
+  closeModal(); toast(id ? 'اتعدّل' : 'اتضاف الشريك'); refreshContent();
+}
+function askArchivePartner333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const p = partnerOf333(id);
+  if(!p) return;
+  if(Math.abs(partnerBal333(id).bal) >= 0.005){ toast('مينفعش — لسه ليه فلوس عندنا', true); return; }
+  askConfirm('أرشفة الشريك «' + escNote(p.name || '') + '»؟<br><span class="muted" style="font-size:12px">رصيده صفر · كشف حسابه بيفضل محفوظ.</span>', ()=>archivePartner333(id));
+}
+async function restorePartner333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const p = partnerOf333(id);
+  if(!p || !p.archived) return;
+  p.archived = false; p.restoredAt = new Date().toISOString(); p.restoredBy = actorName();
+  await saveKey('accItems');
+  await logAction('♻️ استرجاع الشريك ' + p.name + ' من الأرشيف');
+  toast('رجع للقايمة'); refreshContent();
+}
+async function archivePartner333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const p = partnerOf333(id);
+  if(!p || p.archived) return;
+  if(Math.abs(partnerBal333(id).bal) >= 0.005){ toast('مينفعش — لسه ليه فلوس عندنا', true); return; }
+  p.archived = true; p.archivedAt = new Date().toISOString(); p.archivedBy = actorName();
+  await saveKey('accItems');
+  await logAction('🗄 أرشفة الشريك ' + p.name);
+  toast('اتأرشف'); refreshContent();
+}
+/* ---- ↩ رد فلوس لشريك ---- */
+function openPartnerRepay333(pid){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const ps = partners333(true).filter(p=>partnerBal333(p.id).bal > 0.005);
+  if(!ps.length){ toast('مفيش شريك ليه فلوس عندنا دلوقتي', true); return; }
+  _overOk275 = '';
+  openModal(`<h3>↩ رد فلوس لشريك</h3>
+    <div class="form-row"><label class="f-label">الشريك</label>
+      <select class="f" id="prPartner" onchange="prHint333()" data-ss data-ss-blank data-ss-ph="🔎 اسم الشريك…" data-ss-empty="مفيش شريك بالاسم ده"><option value="">— اختار الشريك —</option>${ps.map(p=>`<option value="${escAttr(p.id)}" ${p.id === pid ? 'selected' : ''}>${escNote(p.name)}</option>`).join('')}</select>
+      <div id="prHint" class="muted" style="font-size:12.5px;margin-top:4px"></div></div>
+    <div class="grid g2">
+      <div class="form-row"><label class="f-label">من حساب</label><select class="f" id="prAcc" onchange="_overOk275=''">${accOptsHTML275()}</select></div>
+      <div class="form-row"><label class="f-label">المبلغ</label><input class="f" id="prAmount" type="number" min="0" oninput="_overOk275=''"></div>
+    </div>
+    <div class="form-row"><label class="f-label">ملاحظات</label><input class="f" id="prNote"></div>
+    <div id="prOverWarn"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="savePartnerRepay333()">↩ تأكيد الرد</button>`);
+  prHint333();
+}
+function prHint333(){
+  const el = document.getElementById('prHint'), pid = (document.getElementById('prPartner') || {}).value;
+  if(el) el.innerHTML = pid ? 'فاضل له عندنا: <b>' + money(partnerBal333(pid).bal) + '</b> — الرد مايعديش المبلغ ده' : '';
+}
+async function savePartnerRepay333(){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const v = k=>{ const el = document.getElementById(k); return el ? String(el.value || '').trim() : ''; };
+  const p = partnerOf333(v('prPartner'));
+  if(!p){ toast('اختار الشريك', true); return; }
+  const acc = (DB.finAccounts || []).find(a=>a.id === v('prAcc') && !a.archived);
+  if(!acc){ toast('اختار الحساب اللي الفلوس هتطلع منه', true); return; }
+  const amount = _r2_207(parseFloat(v('prAmount')) || 0), note = v('prNote');
+  if(!(amount > 0)){ toast('اكتب مبلغ صحيح', true); return; }
+  const bal = partnerBal333(p.id).bal;
+  if(amount > bal + 0.005){ toast('المبلغ أكبر من اللي ليه عندنا (' + money(bal) + ') — الزيادة تتسجل مصروف «مسحوبات الشركاء» لو شريك، أو «عمولة» لو مش شريك', true); return; }
+  if(!overdrawOk275(acc, amount, 'prOverWarn')) return;
+  addFinMove(acc.id, 'out', amount, 'partner_repay', 'رد فلوس لشريك: ' + p.name + (note ? ' — ' + note : ''), { partnerId:p.id });
+  await saveKey('finMoves', DB.finMoves);
+  const left = partnerBal333(p.id).bal;
+  await logAction('↩ رد فلوس للشريك ' + p.name + ' ' + money(amount) + ' من ' + acc.name + ' — فاضل له ' + money(left));
+  closeModal(); toast('اترد ' + money(amount) + ' — فاضل لـ ' + p.name + ' ' + money(left)); refreshContent();
+}
+/* ---- إلغاء حركة شريك: حركة عكسية في نفس الحساب بتاريخ النهارده (الأصلية بتفضل في السجل) ---- */
+function askCancelPartnerMove333(id){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const m = (DB.finMoves || []).find(x=>x && x.id === id && x.partnerId);
+  if(!m || m.kind === 'reversal' || m.pCancel || (DB.finMoves || []).some(x=>x && x.refPartnerMove === id)){ toast('الحركة دي مش هينفع تتلغي', true); return; }
+  askConfirmReason('إلغاء ' + (m.kind === 'deposit' ? 'تمويل' : 'رد فلوس') + ' ' + money(m.amount) + ' — الشريك «' + escNote(partnerName333(m.partnerId)) + '» (' + fmtDate(m.date) + ')؟<br><span class="muted" style="font-size:12px">هتتعمل حركة عكسية في نفس الحساب بتاريخ النهارده — الحركة الأصلية بتفضل في السجل.</span>', r=>cancelPartnerMove333(id, r));
+}
+async function cancelPartnerMove333(id, reason){
+  if(!can('fin.partners')){ toast('مالكش صلاحية «حسابات الشركاء»', true); return; }
+  const m = (DB.finMoves || []).find(x=>x && x.id === id && x.partnerId);
+  if(!m || m.kind === 'reversal' || m.pCancel || (DB.finMoves || []).some(x=>x && x.refPartnerMove === id)){ toast('الحركة دي مش هينفع تتلغي', true); return; }   /* العكسية ممكن توصل من جهاز تاني قبل علامة الإلغاء */
+  reason = String(reason || '').trim();
+  if(!reason){ toast('اكتب سبب الإلغاء', true); return; }
+  const acc = (DB.finAccounts || []).find(a=>a.id === m.accountId);
+  if(!acc){ toast('الحساب بتاع الحركة مش موجود', true); return; }
+  if(acc.archived){ toast('الحساب «' + acc.name + '» مؤرشف — رجّعه الأول', true); return; }
+  const a = _r2_207(Number(m.amount) || 0);
+  if(m.kind === 'deposit' && partnerBal333(m.partnerId).bal - a < -0.005){ toast('مينفعش تلغي التمويل ده — اترد للشريك أكتر من الباقي. ألغي الرد الأول', true); return; }
+  const what = m.kind === 'deposit' ? 'تمويل من' : 'رد فلوس لـ';
+  const rev = addFinMove(acc.id, m.type === 'in' ? 'out' : 'in', a, 'reversal', 'إلغاء ' + what + ' الشريك ' + partnerName333(m.partnerId) + ' — ' + reason, { partnerId:m.partnerId, refPartnerMove:m.id });
+  m.pCancel = { at:rev.date, by:actorName(), reason, revId:rev.id };
+  await saveKey('finMoves', DB.finMoves);
+  const pr = partnerOf333(m.partnerId);
+  if(pr && pr.archived && Math.abs(partnerBal333(pr.id).bal) >= 0.005){ pr.archived = false; pr.restoredAt = rev.date; pr.restoredBy = actorName(); await saveKey('accItems'); }   /* بقى ليه فلوس ⇐ يرجع من الأرشيف */
+  await logAction('↩️ إلغاء ' + what + ' الشريك ' + partnerName333(m.partnerId) + ' ' + money(a) + ' (' + fmtDate(m.date) + ') — السبب: ' + reason + ' — فاضل له ' + money(partnerBal333(m.partnerId).bal));
+  toast('اتلغت — فاضل له ' + money(partnerBal333(m.partnerId).bal)); refreshContent();
+}
+/* ---- التقارير: رد فلوس الشركاء في الفترة (مش مصروف) ---- */
+function partnerRepaidIn333(range){
+  let t = 0;
+  (DB.finMoves || []).forEach(m=>{
+    if(!m || !m.partnerId || !inPeriod(m.date, range)) return;
+    if(m.kind === 'partner_repay') t += Number(m.amount) || 0;
+    else if(m.kind === 'reversal' && m.type === 'in') t -= Number(m.amount) || 0;
+  });
+  return _r2_207(t);
+}
+function repPartnerRows333(f, cur, prev, up){
+  const get = s=>(s && s.cash && s.cash.partnerRepaid) || 0;
+  if(Math.abs(_repNum(get(cur))) < 0.005 && !(prev && Math.abs(_repNum(get(prev))) >= 0.005)) return [];
+  return [up === undefined ? f('رد فلوس لشركاء (تمويل)', get) : f('رد فلوس لشركاء (تمويل)', up, get)];
 }
 function openCustodySettleModal(custodyId){
   if(!(can('fin.manage') || can('fin.custody_settle'))){ toast('مالكش صلاحية تسوية العهد', true); return; }   /* م179ب */
@@ -25553,7 +25841,7 @@ const ACC_BASE309 = [
   ['128','حسابات وسيطة (المفروض صفر)','1'], ['1281','تحصيلات تحت التسوية','128'], ['1282','تحصيلات من غير حركة خزنة','128'],
   ['1283','تكاليف خارجية على الأوامر تحت التسوية','128'], ['1289','تحويلات بين الحسابات','128'],
   ['2','الخصوم',null], ['21','خصوم متداولة','2'], ['2101','الموردين','21'], ['2102','عرابين العملاء','21'], ['2103','ضريبة القيمة المضافة','21'],
-  ['2104','أرصدة دائنة للعملاء','21'], ['2190','خصوم متداولة أخرى','21'],
+  ['2104','أرصدة دائنة للعملاء','21'], ['2105','جاري الشركاء (تمويل يترد)','21'], ['2190','خصوم متداولة أخرى','21'],
   ['218','حسابات وسيطة (المفروض صفر)','2'], ['2181','سداد موردين تحت التسوية','218'], ['2182','مصروفات ومرتبات تحت التسوية','218'],
   ['2185','مدفوعات موردين من غير حركة خزنة','218'], ['2186','بضاعة مستلمة تحت الفوترة','218'], ['22','قروض','2'],
   ['3','حقوق الملكية',null], ['3101','رأس المال / حساب المالك','3'], ['3102','(−) مسحوبات الشركاء','3'], ['3103','أرباح (خسائر) مرحّلة','3'],
@@ -25605,6 +25893,7 @@ function accNodes309(){
   const groups = new Set(allExpenseGroups());
   groups.forEach(g=>add('52:' + g, g));
   (DB.expenseCategories || []).forEach(c=>{ if(c && c.id) add(catCoa309(c) + '|cat:' + c.id, c.name || '—', { cat:c.id }); });
+  (DB.accItems || []).forEach(it=>{ if(it && it.id && it.kind === 'partner') add('2105:' + it.id, (it.name || '—') + (it.archived ? ' (مؤرشف)' : '')); });   /* م333 */
   (DB.accItems || []).forEach(it=>{
     if(!it || !it.id || it.archived) return;
     const par = ({ fixed_asset:'11', current_asset:'1290', liability:'2190', loan:'22', capital:'3101', vat_paid:'2103' })[it.kind];
@@ -25626,7 +25915,7 @@ function accDisplayCode309(node, nodes){
    accJournal309() ⇐ { lines:[{d, code, dr, cr, src:{t,id,no,label}, memo, party}], unbalanced, uncovered, goLive }
    كل مستند ⇐ سطوره من قاعدة واحدة (ACC_RULES309) · مستند مش متوازن (> 0.01) بيتسجل في unbalanced وسطوره بتفضل (مفيش تصليح سري) ·
    نوع حركة مالوش قاعدة ⇐ uncovered (مفيش سطور) · تاريخ ناقص/قديم أوي ⇐ تاريخ بداية التشغيل + «تاريخ ناقص». */
-const ACC_FM_KINDS309 = ['adjustment','advance','collection','correction','cust_deposit','cust_deposit_refund','cust_refund','custody','custody_return','custody_settle','deposit','expense','purchase','reversal','reward','salary','supplier','supplier_refund','transfer'];
+const ACC_FM_KINDS309 = ['partner_repay','adjustment','advance','collection','correction','cust_deposit','cust_deposit_refund','cust_refund','custody','custody_return','custody_settle','deposit','expense','purchase','reversal','reward','salary','supplier','supplier_refund','transfer'];
 const ACC_SM_TYPES309 = ['in','out','out_dup','transfer_in','transfer_out','adjustment','scrap','internal_use','return','customer_return','paint_out','ext_part','ext_work'];
 function accCoverage309(){ return { fm:ACC_FM_KINDS309.slice(), sm:ACC_SM_TYPES309.slice(), exp:Object.keys(EXP_TXN_TYPES) }; }
 function accR2_309(x){ return Math.round((Number(x) || 0) * 100) / 100; }
@@ -25654,6 +25943,7 @@ function accCustodyByNote309(note){
 }
 /* الطرف التاني لحركة الخزنة حسب نوعها (المواصفات §7 A) — null = مالهاش قاعدة */
 function accFmOther309(m){
+  if(m.partnerId) return '2105:' + m.partnerId;   /* م333: تمويل الشريك / رده / إلغاؤهم ⇐ جاري الشريك */
   switch(m.kind){
     case 'collection': case 'correction': return '1281';
     case 'cust_deposit': case 'cust_deposit_refund': return '2102';
@@ -26090,6 +26380,10 @@ function accRecon309(){
     const gl = B('2101:' + sp.id), src = supplierBalance(sp.id).balance;
     if(Math.abs(gl) >= 0.005 || Math.abs(src) >= 0.005) add('sup:' + sp.id, 'المورد — ' + (sp.name || ''), gl, src, '2101:' + sp.id);
   });
+  partners333(true).forEach(pr=>{   /* م333 */
+    const gl = B('2105:' + pr.id), src = partnerBal333(pr.id).bal;
+    if(Math.abs(gl) >= 0.005 || Math.abs(src) >= 0.005) add('prt:' + pr.id, 'الشريك — ' + (pr.name || ''), gl, src, '2105:' + pr.id);
+  });
   add('inv', 'المخزون', B('1203'), accInvValue309(), '1203');
   (DB.custodies || []).forEach(c=>{
     if(!c || !c.id) return;
@@ -26119,7 +26413,7 @@ function accAddMonths309(iso, k){ const d = new Date(iso); const day = d.getDate
 function accItemsPost309(post, goLive){
   const glDay = accDay309(goLive), now = Date.now();
   (DB.accItems || []).forEach(it=>{
-    if(!it || !it.id || it.archived) return;
+    if(!it || !it.id || it.archived || it.kind === 'partner') return;   /* م333: الشريك مش إضافة */
     const a = accR2_309(it.amount);
     if(!(a > 0)) return;
     const d0 = accValidDate309(it.date) !== null ? new Date(it.date).toISOString() : goLive, glT = new Date(goLive).getTime();
@@ -26222,7 +26516,7 @@ async function saveFinMoveCoa309(moveId, code){
   if(!can('acc.manage')){ toast('مالكش صلاحية «إدارة الحسابات»', true); return; }
   if(!accCanWrite309()) return;
   const m = (DB.finMoves || []).find(x=>x && x.id === moveId);
-  if(!m || (m.kind !== 'deposit' && m.kind !== 'adjustment')){ toast('التصنيف للإيداعات وتسويات الأرصدة بس', true); return; }
+  if(!m || m.partnerId || (m.kind !== 'deposit' && m.kind !== 'adjustment')){ toast('التصنيف للإيداعات وتسويات الأرصدة بس (تمويل الشركاء متصنّف لوحده)', true); return; }
   if(!accFmCoaChoices309().some(x=>x[0] === code)){ toast('اختار تصنيف من القايمة', true); return; }
   const before = m.coa || (m.kind === 'deposit' ? '3101' : '3196');
   if(before === code) return;
@@ -26480,7 +26774,7 @@ function accBSHTML309(){
   let supCr = 0, supDr = 0;
   vals.forEach((v, c)=>{ if(c.indexOf('2101:') === 0){ if(v > 0) supCr += v; else supDr += -v; } });
   const A = [['1201','النقدية'], ['1202','العهد'], ['1203','المخزون'], ['1204','أعمال تحت التنفيذ'], ['1205','العملاء'], ['1206x','أرصدة مدينة لدى الموردين'], ['1290','أصول متداولة أخرى'], ['11','أصول ثابتة (بعد الإهلاك)'], ['128','حسابات وسيطة']];
-  const Lb = [['2101x','الموردين'], ['2102','عرابين العملاء'], ['2103','ضريبة القيمة المضافة'], ['2104','أرصدة دائنة للعملاء'], ['2190','خصوم متداولة أخرى'], ['22','قروض'], ['218','حسابات وسيطة']];
+  const Lb = [['2101x','الموردين'], ['2102','عرابين العملاء'], ['2103','ضريبة القيمة المضافة'], ['2104','أرصدة دائنة للعملاء'], ['2105','جاري الشركاء (تمويل)'], ['2190','خصوم متداولة أخرى'], ['22','قروض'], ['218','حسابات وسيطة']];
   const E = [['3101','رأس المال / حساب المالك'], ['3102','(−) مسحوبات الشركاء'], ['3103','أرباح (خسائر) مرحّلة'], ['3190','القيد الافتتاحي'], ['3191','أرصدة افتتاحية لاحقة'], ['3196','تسويات أرصدة الحسابات']];
   const val = c=>c === '1206x' ? accR2_309(supDr) : c === '2101x' ? accR2_309(supCr) : V(c);
   const assets = accR2_309(V('1') + supDr), liab = accR2_309(V('2') + supDr), equity = accR2_309(assets - liab);
@@ -26577,9 +26871,9 @@ function accCatChoices309(){
 }
 let accShowArch309 = false;
 function accItemsHTML309(){
-  const man = can('acc.manage'), items = (DB.accItems || []).filter(x=>x && (accShowArch309 || !x.archived));
+  const man = can('acc.manage'), items = (DB.accItems || []).filter(x=>x && x.kind !== 'partner' && (accShowArch309 || !x.archived));
   const kindL = k=>((ACC_ITEM_KINDS309.find(x=>x[0] === k) || [])[1] || k);
-  const fm = (DB.finMoves || []).filter(m=>m && (m.kind === 'deposit' || m.kind === 'adjustment')).sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 200), ch = accFmCoaChoices309();
+  const fm = (DB.finMoves || []).filter(m=>m && !m.partnerId && (m.kind === 'deposit' || m.kind === 'adjustment')).sort((a, b)=>new Date(b.date) - new Date(a.date)).slice(0, 200), ch = accFmCoaChoices309();
   return `<div class="card" style="margin-bottom:12px"><div class="flex-between" style="gap:8px;flex-wrap:wrap"><h4 style="margin:0">➕ إضافات صاحب المركز</h4>
       <div>${man ? `<button class="btn btn-sm btn-accent" onclick="openAccItem309()">➕ إضافة</button>` : ''} <label class="muted" style="font-size:12px"><input type="checkbox" ${accShowArch309 ? 'checked' : ''} onchange="accShowArch309=this.checked;refreshContent()"> المؤرشف</label></div></div>
     <div class="muted" style="font-size:12px;margin:4px 0 8px">عربيات · معدات · قروض · رأس مال · ضريبة اتوردت من برّه — أرقام للعرض بس، مابتعملش حركة خزنة.</div>
@@ -26887,10 +27181,10 @@ function expCatCompareHTML276(){
     </tbody></table></div>`;
 }
 /* 📅 النهارده: دخل كام · طلع كام · الصافي (التحويلات بين الحسابات وتصحيح وسيلة الدفع مش فلوس جديدة — برا الحسبة) */
-const FLOW_LBL276 = { collection:'تحصيل فواتير', cust_deposit:'عرابين', deposit:'إيداع شريك/مالك', supplier_refund:'استرداد من موردين',
+const FLOW_LBL276 = { collection:'تحصيل فواتير', cust_deposit:'عرابين', deposit:'إيداع شريك/مالك', partner_repay:'رد فلوس لشركاء', supplier_refund:'استرداد من موردين',
   custody_return:'رجوع عهد', reversal:'رجوع مصروفات اتحذفت', expense:'مصروفات', supplier:'موردين', purchase:'موردين', advance:'سلف',
   salary:'مرتبات', reward:'مكافآت', custody:'عهد', cust_refund:'رد فلوس لعملاء', cust_deposit_refund:'رد عرابين', adjustment:'تسوية رصيد', custody_settle:'تسوية عهد' };
-const FLOW_OUT276 = ['expense', 'supplier', 'purchase', 'advance', 'salary', 'reward', 'custody', 'cust_refund', 'cust_deposit_refund'];
+const FLOW_OUT276 = ['expense', 'supplier', 'purchase', 'advance', 'salary', 'reward', 'custody', 'cust_refund', 'cust_deposit_refund', 'partner_repay'];
 function todayFlow276(){
   const r = periodRange({ preset:'today' });
   const o = { in:0, out:0, inBy:{}, outBy:{} };
@@ -28886,7 +29180,7 @@ function repPLCash(cur, prev){
     f('الفلوس اللي دخلت فعلاً (بالضريبة)',         true,  s=>s.cash.collected),
     f('اللي لسه برة من فواتير الفترة (بالضريبة)', false, s=>s.cash.debt),
     f('دفعت للموردين',                              null,  s=>s.cash.supplierPaid)
-  ].concat(repJobPaidRow329(f, cur, prev, null)).concat(repOutsideRows309(f, cur, prev, null));
+  ].concat(repJobPaidRow329(f, cur, prev, null)).concat(repOutsideRows309(f, cur, prev, null)).concat(repPartnerRows333(f, cur, prev, null));
 }
 /* م309: الأصول والمسحوبات والضريبة (برّه الربح) — كل سطر بيظهر بس لو فيه حاجة في الفترة دي أو اللي قبلها */
 function repOutsideRows309(f, cur, prev, up){
@@ -29133,7 +29427,7 @@ function repExpOutflows(cur, prev){
     f('سداد موردين',      s=>s.cash.supplierPaid),
     f('استرداد عرابين',   s=>s.cash.depositRefunds),
     f('رد فلوس لعملاء',   s=>s.cash.custRefunds)
-  ].concat(repJobPaidRow329(f, cur, prev)).concat(repOutsideRows309(f, cur, prev));
+  ].concat(repJobPaidRow329(f, cur, prev)).concat(repOutsideRows309(f, cur, prev)).concat(repPartnerRows333(f, cur, prev));
 }
 
 /* رسم المجموعات: أعمدة متقسمة لآخر 12 شهر (ctx.months) + دليل HTML (الدوس على مجموعة بيعرضها لوحدها · «الكل» بيرجّعها).
@@ -29689,7 +29983,7 @@ function repStats(range){
     cars:ps.count, avgTicket: ps.count>0 ? ps.netSales/ps.count : 0,
     partsMargin: sales.part>0 ? (sales.part - ps.inParts)/sales.part*100 : null,
     exp:{ total:expTotal, groups },
-    cash:{ collected, debt:ps.debt, supplierPaid, depositRefunds, custRefunds, jobPaid: Math.round(jobPaid329*100)/100 },
+    cash:{ collected, debt:ps.debt, supplierPaid, depositRefunds, custRefunds, jobPaid: Math.round(jobPaid329*100)/100, partnerRepaid:partnerRepaidIn333(range) },
     outsidePL:{ assets:Math.round(out309.assets*100)/100, withdrawals:Math.round(out309.withdrawals*100)/100, vat:Math.round(out309.vat*100)/100 }
   };
 }
@@ -39388,7 +39682,7 @@ function setBusy(on){
 }
 (function wrapExecutiveOps(){
   const opNames = ['saveNewCustomer','saveNewCar','saveNewJob','saveServiceRow','saveEditJobItem','saveExtItem',
-    'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','toggleCatJobLink329','saveAccItem309','archiveAccItem309','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
+    'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','toggleCatJobLink329','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
     'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupplierReturn','savePurchaseInvoice',
     'saveCustomerReturn','saveStockAdjustment','saveScrap','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
     'saveCannedService','saveCountProgress','submitCountForApproval','confirmCancelJob','saveInvoiceInfo','saveTaxWa','savePins','saveCenterName','saveNewStaff','toggleStaff','saveStaffPass','savePerms','saveFinAccount','renameFinAccount','saveOpeningBalance','saveFinTransfer','saveExternalDeposit','saveCustodySettle','saveExpenseCat',
