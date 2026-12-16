@@ -115,7 +115,8 @@ input,select,textarea{font-family:'Tajawal',sans-serif;}
 .role-icon{width:30px;height:30px;margin:0 auto 8px;display:block;}
 .role-name{font-weight:700;font-size:14px;}
 .pin-row{display:flex;gap:10px;}
-.pin-row input{flex:1;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;color:var(--text);font-size:20px;letter-spacing:6px;text-align:center;}
+.pin-row input{flex:1;min-width:0;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:14px;color:var(--text);font-size:20px;letter-spacing:6px;text-align:center;}
+@media (max-width:480px){.pin-row{flex-wrap:wrap}.pin-row input{flex:1 1 160px;letter-spacing:2px;padding:14px 8px}.pin-row .login-go{width:100%;padding:13px}}   /* م334: الخانة تكفي 12 حرف والـ👁 جنبها */
 .login-go{background:var(--accent);color:#241704;font-weight:800;border-radius:10px;padding:0 26px;font-size:15px;}
 .login-hint{margin-top:14px;color:var(--muted);font-size:12px;}
 .login-err{color:var(--danger);font-size:13px;margin-top:10px;min-height:16px;}
@@ -328,6 +329,15 @@ tr:hover td{background:var(--surface-2);}
 .est-det-btn{font-size:11.5px;font-weight:800;color:var(--accent);border:1px solid var(--accent);border-radius:14px;padding:1px 10px;white-space:nowrap}
 .est-det[open] .est-det-btn{background:var(--accent);color:#111}
 .est-det .est-mini{background:var(--surface);margin:0 0 6px}
+.pmsec{border:1px solid var(--border);border-radius:10px;background:var(--surface-2);margin-bottom:8px;padding:0 12px}
+.pmsec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;padding:10px 0;font-size:13.5px}
+.pmsec>summary::-webkit-details-marker{display:none}
+.pmsec>summary .muted{font-size:11.5px;margin-inline-start:auto}
+.pmsec>summary::after{content:'▾';color:var(--muted);font-size:12px}
+.pmsec[open]>summary::after{content:'▴'}
+.pmsec-b{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(330px,100%),1fr));column-gap:18px;border-top:1px solid var(--border);padding:6px 0 8px}
+.pmsec-note{font-size:12px;color:var(--danger);font-weight:700;padding:0 0 8px}
+.pm-save{position:sticky;bottom:-20px;background:var(--surface);padding:10px 0 4px;z-index:2}
 .est-none{font-size:12.5px;color:var(--muted);padding:6px 2px}
 .est-rp input[type=checkbox]{width:20px;height:20px;accent-color:var(--success)}
 .est-pend{background:rgba(242,212,16,.09)}
@@ -733,6 +743,7 @@ body.busy button{pointer-events:none;opacity:.55;}
   .overlay{padding:0;align-items:stretch}
   .modal,.modal.modal-wide,.modal.modal-xwide{width:100%;max-width:100%;max-height:none;height:100%;border-radius:0;border:0;padding:52px 14px 40px}
   .modal-close{position:fixed;top:8px;left:8px;z-index:120}
+  .pm-save{bottom:-40px;padding-bottom:14px}
   .m-bottomnav{display:flex;position:fixed;bottom:0;left:0;right:0;z-index:45;background:var(--surface);border-top:1px solid var(--border);padding:6px 4px calc(6px + env(safe-area-inset-bottom,0px));justify-content:space-around;align-items:flex-end}
   .m-bottomnav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;color:var(--muted);background:none;border:0;padding:4px 2px;font-weight:700;min-width:0}
   .m-bottomnav button.active{color:var(--accent)}
@@ -1145,20 +1156,24 @@ function devPendingWatch(){
 function openDevOwnerApprove(){
   openModal(`<h3>✅ أنا صاحب المركز — وافق على الجهاز ده</h3>
     <div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:8px">اكتب الرقم السري بتاع «صاحب المركز» (اللي بتدخل بيه من «🔑 دخول الأقسام»).</div>
-    <div class="form-row"><input class="f" id="devOwnPin" ${noSaveAttrs304(true)} inputmode="numeric" dir="ltr" onkeydown="if(event.key==='Enter')devOwnerApprove()"></div>
+    <div class="form-row" style="display:flex;gap:8px"><input class="f" id="devOwnPin" ${noSaveAttrs304(true)} dir="ltr" onkeydown="if(event.key==='Enter')devOwnerApprove()">${pinEyeBtn334('devOwnPin')}</div>
     <div id="devOwnErr" style="color:var(--danger);font-size:12.5px;min-height:18px;margin-bottom:6px"></div>
     <button class="btn btn-accent" style="width:100%" onclick="devOwnerApprove()">✅ وافق على الجهاز ده</button>`);
 }
 async function devOwnerApprove(){
   const err = document.getElementById('devOwnErr');
-  const el = document.getElementById('devOwnPin'), pin = String((el && el.value) || '').trim();
+  const el = document.getElementById('devOwnPin'), raw = String((el && el.value) || '').trim(), pin = pinLatin334(raw);
   if(el) el.value = '';
   if(!pin){ if(err) err.textContent = 'اكتب الرقم السري'; return; }
   /* م304 (مراجعة أمان): الرقم بيتشيّك على السيرفر (device_self_approve) — للجهاز ده بس، و5 مرات غلط ⇐ قفل ربع ساعة على السيرفر */
-  let r = null;
-  try{ r = await sb.rpc('device_self_approve', { p_id:devId(), p_pin:pin }); }catch(e){ r = { error:e }; }
-  if(!r || r.error){ if(err) err.textContent = 'مش قادر أتأكد دلوقتي — راجع النت وجرّب تاني'; return; }
-  const d = r.data || {};
+  let d = {};
+  for(const p of new Set([pin, raw])){   /* م334: أرقام عربي ⇐ بالإنجليزي الأول، وبعدين زي ما اتكتبت (رقم متخزن بيها من زمان) */
+    let r = null;
+    try{ r = await sb.rpc('device_self_approve', { p_id:devId(), p_pin:p }); }catch(e){ r = { error:e }; }
+    if(!r || r.error){ if(err) err.textContent = 'مش قادر أتأكد دلوقتي — راجع النت وجرّب تاني'; return; }
+    d = r.data || {};
+    if(d.ok || d.locked || d.legacy) break;
+  }
   if(d.ok){ try{ location.reload(); }catch(e){} return; }
   if(err) err.textContent = d.locked ? 'محاولات غلط كتير — الموافقة من الجهاز ده اتقفلت ربع ساعة'
     : d.legacy ? 'الرقم السري بتاعك متسجل بطريقة قديمة — ادخل مرة بحساب صاحب المركز من أي جهاز تاني وبعدين جرّب'
@@ -1753,7 +1768,7 @@ const MERGE_SUBARRAYS = {
   purchases:  ['items','payments','history','photos'],   /* م270: «📷 صورة الفاتورة» من جهازين على نفس الفاتورة */
   customers:  ['attachments'],
   employees:  ['salaryPays','advances','bonuses','penalties','absences','docs'],   /* م257: «📎 المستندات» — مستند اترفع من جهاز مايضيعش بحفظة من جهاز تاني، والمستند اللي صاحب المركز مسحه مايرجعش */
-  suppliers:  ['recons'],   /* م241: مطابقات كشف المورد من جهازين مايمسحوش بعض */   /* م239: الصرف والسلف والجزاءات من أجهزة مختلفة مايمسحوش بعض */
+  suppliers:  ['recons','ledger'],   /* م337: «دفعة على الحساب» أو تسوية من جهازين لنفس المورد ماكانتش بتتدمج (واحدة بتضيع) · م241: مطابقات كشف المورد من جهازين مايمسحوش بعض */   /* م239: الصرف والسلف والجزاءات من أجهزة مختلفة مايمسحوش بعض */
   expenses:   ['photos'],   /* م249: «📷 صورة» (ضيف صورة) لنفس المصروف من جهازين في نفس الوقت */
   custodies:  ['uses'],     /* م263: سداد مورد من عهدة — استخدام اتسجل من جهاز مايضيعش بحفظة جهاز تاني (والمتاح بيتحسب من الاتنين) */
 };
@@ -1934,6 +1949,70 @@ function _protFlush260(ups){
     }catch(x){} }, 0);
   });
 }
+/* ============ م335 (سيف 16/12): طلب الصرف اللي خلص مقفول — حتى بين جهازين ============
+   طلب 0671: أمين المخزن داس «تم التجهيز» وفي نفس الثانية حد تاني لغى القطعة ⇐ الطلب اتكتب «اتلغى» والقطعة مصروفة فعلاً.
+   وكمان الحالة ماكانتش بتتدمج: أي حفظة من نسخة قديمة («اتفتحت») كانت بترجّع الطلب من «خلص» لـ«بيتجهز».
+   القاعدة: «خلص» مابيرجعش، واللي لغى من غير ما يشوف إنه خلص ⇐ إلغاؤه مابيتحسبش ويتقاله.
+   (إلغاء المخزن شافه قبل ما يخلّص = إلغاء سليم — القطعة عنده متلغية أصلاً). بيرجّع أسماء القطع اللي إلغاؤها ماتحسبش. */
+function estClosed335(e){ return !!e && e.kind === 'request' && (e.status === 'done' || e.status === 'ready'); }
+function _closeReq335(loc, rem){
+  const lc = estClosed335(loc), rc = estClosed335(rem);
+  if(lc && rc){   /* الاتنين خلصوا ⇐ «اتشاف» من أي جهاز مابيضيعش */
+    ['cxlLate', 'cxlLast'].forEach(k=>{ const a = loc[k], b = rem[k]; if(a && b && a.at === b.at && b.ackAt && !a.ackAt){ a.ackAt = b.ackAt; a.ackBy = b.ackBy; } });
+    loc.rev = Math.max(+loc.rev || 0, +rem.rev || 0); return { mine:false, names:[] };
+  }
+  if(lc === rc || loc.kind !== 'request') return null;
+  const cp = v=>JSON.parse(JSON.stringify(v)), shut = lc ? loc : rem, open = lc ? rem : loc;
+  const byId = new Map((shut.parts || []).filter(x=>x && x.id).map(x=>[x.id, x])), late = [];
+  /* القطع من النسخة اللي خلصت كاملة (ورقة قديمة مفتوحة كانت بتمسح «اتجهزت») — وبيتضاف اللي ناقصها بس: ربط صرف وملاحظة تجهيز */
+  open.parts = (open.parts || []).map(x=>{
+    const k = x && byId.get(x.id);
+    if(!k) return x;
+    if(x.cxl && !k.cxl) late.push(x);
+    (x.issued || []).forEach(q=>{ if(q && !(k.issued || []).some(z=>z && z.moveId === q.moveId)) (k.issued = k.issued || []).push(cp(q)); });
+    if(x.wnote && !k.wnote) k.wnote = x.wnote;
+    return cp(k);
+  });
+  const at = new Set(late.map(x=>x.cxl.at)), seq = Math.max(+loc.stageSeq || 0, +rem.stageSeq || 0), rev = Math.max(+loc.rev || 0, +rem.rev || 0) + 1;
+  (open.events || []).forEach(v=>{ if(v && v.type === 'part_cancel' && at.has(v.at)){ v.type = 'cxl_late'; v.text = String(v.text || '').replace('🚫 ', ''); } });
+  if(shut.cxlLast && at.has(shut.cxlLast.at)) delete shut.cxlLast;   /* مايتقالش للمخزن «رجّعها الرف» وللاستقبال «ماتلغتش» على نفس القطعة */
+  /* الحالة ومين وإمتى والتبليغ ⇐ من النسخة اللي خلصت. الأحداث بتتدمج بالدمج العادي بعد كده */
+  const skip = new Set(['parts', 'labor', 'events', '_rm']);
+  Object.keys(open).forEach(k=>{ if(!skip.has(k) && !(k in shut)) delete open[k]; });
+  Object.keys(shut).forEach(k=>{ if(!skip.has(k)) open[k] = cp(shut[k]); });
+  loc.rev = rev;
+  const out = { mine:!lc, names:[] };
+  if(late.length){
+    const c = late.map(x=>x.cxl).sort((a, b)=>String(b.at).localeCompare(String(a.at)))[0], ids = new Set((loc.events || []).map(v=>v && v.id));
+    (open.events || []).forEach(v=>{ if(v && !ids.has(v.id)) (loc.events = loc.events || []).push(cp(v)); });
+    if(!loc.cxlLate || loc.cxlLate.at !== c.at){   /* أول مرة بس ⇐ رسالة للي لغى هو نفسه لحد ما يفتح الطلب (أو يشوفها دلوقتي على جهازه) */
+      loc.stageSeq = seq + 1;
+      loc.cxlLate = { at:c.at, by:c.by, toId:c.byId, names:late.map(x=>x.name).join('، '), reason:c.reason || '' };
+      out.names = late.map(x=>x.name);
+      if(out.mine && session && estMyId() === c.byId){ out.tell = true; loc.cxlLate.ackAt = new Date().toISOString(); loc.cxlLate.ackBy = c.by; }
+    }
+  }
+  return out;
+}
+function estLateTxt335(e){ return '🔒 طلب الصرف #' + (e.estNo || '') + ' (أمر #' + (e.jobNo || '') + ') خلص قبل ما إلغاء «' + ((e.cxlLate || {}).names || '') + '» يوصل — الإلغاء ماتحسبش. لو القطعة اتصرفت ومش محتاجها: مرتجع من المخزن'; }
+function _lateNote335(e, z){
+  if(!z || !z.names.length) return;
+  setTimeout(()=>{ try{
+    if(z.tell) toast(estLateTxt335(e), true);
+    logAction('🔒 ' + estTitle(e) + ' — أمر #' + e.jobNo + ': إلغاء «' + z.names.join('، ') + '» ماتحسبش — الطلب خلص قبله');
+  }catch(err){ console.error('late335', err); } }, 0);
+}
+/* سطر وصل من السيرفر (لحظي أو «اللي اتغيّر») فوق طلب خلص عندنا. true = ماناخدهوش:
+   • نسخة أقدم من اللي عندنا (صدى حفظة قديمة) · • نسخة مفتوحة اتكتبت فوق «خلص» في نفس اللحظة ⇐ جهاز اللي خلّصه بس بيقفلها ويرفعها تاني */
+function _keepClosed335(key, o, d){
+  if(key !== 'repairEstimates' || !estClosed335(o) || !d) return false;
+  if(estClosed335(d)){ if((+d.rev || 0) >= (+o.rev || 0)) return false; _closeReq335(o, d); return true; }
+  if(!session || o.stageById !== estMyId()) return false;
+  _lateNote335(o, _closeReq335(o, JSON.parse(JSON.stringify(d))));
+  if(_shadow[key]) _shadow[key].delete(o.id);   // من غير «أساس» ⇐ أحداث النسخة التانية بتتضم مش بتتحسب «إحنا مسحناها»
+  saveKey(key).catch(()=>{});
+  return true;
+}
 async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
   const fields = MERGE_SUBARRAYS[key];
   if(!fields || !ups.length) return;
@@ -1947,6 +2026,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
     fields.forEach(f=>{
       if(!Array.isArray(u.data[f]) || !base || !Array.isArray(base[f])) return;
       const localIds = _mergeIdsOf(u.data[f]);
+      if(key === 'repairEstimates' && f === 'events') return;   /* م335: الخط الزمني بيتضاف له بس — ناقص عندنا مش معناه «اتشال عن قصد» */
       const gone = [...(_mergeIdsOf(base[f]))].filter(id=>!localIds.has(id));
       if(!gone.length) return;
       const rm = (u.data._rm && typeof u.data._rm === 'object') ? u.data._rm : (u.data._rm = {});
@@ -2013,6 +2093,10 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
       invKept283.push({ x:u.data, revived:true });
       changed = true;
     }
+    if(key === 'repairEstimates'){   /* م335 — قبل دمج القوايم */
+      const z = _closeReq335(u.data, rem);
+      if(z){ changed = true; _lateNote335(u.data, z); }
+    }
     const invJ = invByJob && invByJob.get(u.id);
     const pre260 = invJ ? JSON.parse(JSON.stringify(u.data)) : null;   /* م260: نسخة الجهاز قبل الدمج العادي — عشان نعرف الموظف عدّل ولا النسخة بس قديمة */
     fields.forEach(f=>{
@@ -2020,7 +2104,8 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
       const remArr   = Array.isArray(rem[f]) ? rem[f] : null;
       /* (2) ضم علامات القاعدة لعلاماتنا */
       const myRm = (u.data._rm && Array.isArray(u.data._rm[f])) ? u.data._rm[f] : [];
-      const tomb = new Set([...myRm, ...(Array.isArray(remRm[f]) ? remRm[f] : [])]);
+      const ev335 = key === 'repairEstimates' && f === 'events';
+      const tomb = new Set(ev335 ? [] : [...myRm, ...(Array.isArray(remRm[f]) ? remRm[f] : [])]);
       if(tomb.size && tomb.size !== myRm.length){
         (u.data._rm = (u.data._rm && typeof u.data._rm === 'object') ? u.data._rm : {})[f] = [...tomb];
         changed = true;
@@ -2031,7 +2116,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
         if(keep.length){
           u.data[f] = JSON.parse(JSON.stringify(keep));
           changed = true;
-          keep.forEach(it=>rescued.push({ key, rowId:u.id, field:f, name:(it.name||it.id), action:(it && it.action) }));
+          keep.forEach(it=>rescued.push({ key, rowId:u.id, field:f, name:(it.name||it.reason||it.id), action:(it && it.action) }));
         }
         return;
       }
@@ -2051,7 +2136,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
               const fq = Math.round(fresh.reduce((s, x)=>s + (+x.qty || 0), 0) * 1000) / 1000;
               localArr.push(Object.assign({}, it, { id:uid('it'), qty:fq, issues:fresh, addedAt:fresh[0].at, addedByName:fresh[0].by || it.addedByName,
                 unitPrice:Math.max(...fresh.map(x=>+x.price || 0)), costPrice:Math.max(...fresh.map(x=>+x.cost || 0)) }));
-              rescued.push({ key, rowId:u.id, field:f, name:(it.name||it.id), action:(it && it.action) });
+              rescued.push({ key, rowId:u.id, field:f, name:(it.name||it.reason||it.id), action:(it && it.action) });
             } else blocked.push({ key, rowId:u.id, field:f, name:(it.name||it.id) });
             changed = true;
           }
@@ -2095,7 +2180,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
           }
           return;
         }
-        if(baseById.has(it.id)) return;             // إحنا حذفناه عن قصد ⇒ يفضل محذوف
+        if(baseById.has(it.id) && !ev335) return;   // إحنا حذفناه عن قصد ⇒ يفضل محذوف
         localArr.push(it);                          // جهاز تاني ضافه بعد آخر مزامنة ⇒ نحافظ عليه
         changed = true;
         rescued.push({ key, rowId:u.id, field:f, name:(it.name||it.id), action:(it && it.action) });
@@ -2183,7 +2268,7 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow){
   /* م230: «وصلت/اتفتحت» في خط المقايسة الزمني بتتكتب من جهاز المستلم والتاني بيحفظ بعدها بثواني —
      ضمّها عادي ومتوقع، فمابنزعجش حد بيه (ولا إشعار لصاحب المركز) */
   window._mergeRescues += rescued.length;
-  const loud230 = rescued.filter(r=>!(r.key==='repairEstimates' && r.field==='events') && !(r.key==='inventoryCounts' && r.field==='lines') && r.key !== 'employees' && r.key !== 'custodies' && !(r.key==='expenses' && r.field==='photos') && !(r.key==='purchases' && (r.field==='photos' || (r.field==='history' && r.action==='photo'))));   /* م262: صورة مصروف من جهاز تاني = متوقع، من غير شريط أحمر ولا إشعار · م270: وصورة فاتورة المورد كمان */ /* م263: استخدامات العهدة بتتدمج بهدوء — الإشعار المفيد بتاعها (سداد بعد الإقفال/سحب زيادة) من custodyCheckAlerts263 */   /* م239: صرف من الحسابات + جزاء من الـHR على نفس الموظف = متوقع */
+  const loud230 = rescued.filter(r=>!(r.key==='repairEstimates' && r.field==='events') && !(r.key==='inventoryCounts' && r.field==='lines') && r.key !== 'employees' && r.key !== 'custodies' && !(r.key==='suppliers' && r.field==='ledger') && !(r.key==='expenses' && r.field==='photos') && !(r.key==='purchases' && (r.field==='photos' || (r.field==='history' && r.action==='photo'))));   /* م262: صورة مصروف من جهاز تاني = متوقع، من غير شريط أحمر ولا إشعار · م270: وصورة فاتورة المورد كمان */ /* م263: استخدامات العهدة بتتدمج بهدوء — الإشعار المفيد بتاعها (سداد بعد الإقفال/سحب زيادة) من custodyCheckAlerts263 */   /* م239: صرف من الحسابات + جزاء من الـHR على نفس الموظف = متوقع */
   if(loud230.length){
     const names = [...new Set(loud230.map(r=>r.name))].slice(0,4).join(' · ');
     console.warn('م100: اتنقذ ' + loud230.length + ' بند من المسح', loud230);
@@ -2537,7 +2622,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v333';
+const APP_VERSION = 'v337';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2570,7 +2655,7 @@ const DEPT_SCREENS = {
 const ACTION_GROUPS = [
   ['أوامر الشغل', [
     ['jobs.create','إنشاء أمر شغل'],
-    ['jobs.edit','تعديل الأمر وإضافة خدمات وقطع'],
+    ['jobs.edit','تعديل الأمر وإضافة خدمات وقطع وأعمال خارجية'],
     ['jobs.status','تغيير حالة أمر الشغل'],
     ['jobs.item_delete','حذف بنود من أمر الشغل'],
     /* م246: استلام السيارة — التعديل والحذف بصلاحية (سيف بيديها لمدير المركز/مشرف الورشة) */
@@ -2630,6 +2715,7 @@ const ACTION_GROUPS = [
   ]],
   ['المخزن', [
     ['inv.issue','صرف قطع لأمر شغل'],
+    ['inv.ext_issue','صرف قطع غيار خارجية وخامات دهان'],   /* م336: كانت جزء من jobs.edit */
     ['inv.receive','توريد ومشتريات'],
     ['inv.return','مرتجعات العملاء'],
     ['inv.item_create','إضافة صنف جديد'],
@@ -2678,6 +2764,7 @@ const ACTION_GROUPS = [
     ['pur.fin_approve','الاعتماد المالي وإغلاق فاتورة المورد (= سدادها)'],
     ['sup.pay_specific','تسديد فاتورة/فواتير مورد محددة'],
     ['sup.refund','تسجيل استرداد رصيد من المورد'],
+    ['sup.pay_fix','تصحيح سداد مورد (خزنة غلط · مورد غلط · الفلوس رجعت)'],   /* م337 */
     ['sup.return','مرتجع بضاعة لمورد'],
   ]],
   ['المالية', [
@@ -2721,6 +2808,35 @@ const ACTION_GROUPS = [
   ]],
 ];
 const ALL_ACTIONS = ACTION_GROUPS.reduce((a,g)=>a.concat(g[1].map(x=>x[0])), []);
+/* م336 (طلب سيف: «الصلاحيات تكون مربوطة بالشاشات»): كل شاشة والزراير اللي جواها بصلاحية. محرر الصلاحيات بيترسم منها.
+   «النوافذ» (أمر الشغل · فاتورة المورد · كارت الصنف …) بتتكتب تحت شاشتها بس مهما اتفتحت منين.
+   زرار جديد ⇐ لازم يتكتب هنا؛ tests/test-perm-screens.js بيقارنها بالكود وبيفشل لو ناقصة. */
+const SCREEN_ACTIONS336 = {
+  dashboard:['jobs.create','customers.create','est.write','est.request','rep.profit'],
+  notifications:['notif.review','cs.complaint','cs.followup','cs.resolve','hr.approve','wip.create','wip.view','wip.export','wip.delete'],
+  customers:['customers.create','customers.edit','cars.edit','jobs.create','customers.archive','cars.archive','customers.delete','cars.delete'],
+  custservice:['cs.history','cs.report','cs.satisfy','cs.complaint','cs.followup','cs.resolve'],
+  jobs:['jobs.create','jobs.edit','jobs.status','jobs.item_delete','jobs.print','jobs.cancel','jobs.deposit','jobs.deposit_refund','jobs.ci_edit','jobs.ci_delete',
+    'tc.view','tc.write','tc.send','est.write','est.request','inv.job_pin','inv.issue','bill.create','bill.discount','bill.collect','bill.print','bill.refund','customers.create','rep.profit'],
+  estimates:['est.write','est.approve','est.price','est.prepare','est.request','inv.issue','jobs.print'],
+  openjobs:['wip.create','wip.view','wip.export','wip.delete'],
+  empcustody:['empc.manage','empc.settle','empc.edit','empc.delete','empc.transfer'],
+  appointments:[],
+  inventory:['inv.receive','inv.item_create','inv.item_edit','inv.transfer','inv.adjust','inv.cost_reval','inv.count_approve'],
+  invanalysis:[],
+  stockmoves:['inv.issue','inv.ext_issue','inv.return','sup.return','inv.adjust','inv.scrap','inv.internal_use','inv.res_release','inv.rtv_keep'],
+  tools:['tools.issue','tools.manage'],
+  suppliers:['inv.receive','pur.review','pur.edit','pur.edit_qty','pur.edit_price','pur.approve','pur.fin_approve','pur.reopen','pur.pay_method','sup.pay','sup.pay_specific','sup.refund','sup.pay_fix','sup.return'],
+  invoices:['bill.collect','bill.discount','bill.print','bill.edit','bill.history','bill.refund','bill.cancel','jobs.reopen','rep.profit'],
+  receivables:['bill.collect','rep.profit'],
+  finance:['fin.manage','fin.partners','fin.adjust','fin.archive','fin.custody_settle','rep.profit'],
+  expenses:['fin.expenses','exp.advance','fin.exp_delete','sup.pay_fix','fin.custody_create','fin.custody_settle','rep.profit'],
+  accounts:['acc.manage','rep.profit'],
+  hr:['hr.emp_view','hr.employees','hr.advance','hr.reward','hr.approve','hr.payroll','hr.penalties','hr.attendance','hr.att_edit','hr.att_close','hr.att_approve'],
+  reports:['rep.financial','rep.profit'],
+  services:[], activitylog:[],
+  settings:['settings.users','settings.return_reasons'],
+};
 const EST_ACTIONS = ['est.write','est.approve','est.price','est.prepare','est.request'];   /* م230 + م231 */
 function actionLabel(key){
   for(const g of ACTION_GROUPS){ const f = g[1].find(a=>a[0]===key); if(f) return f[1]; }
@@ -2729,7 +2845,7 @@ function actionLabel(key){
 /* الملاحظة 41: شرح كل صلاحية (يظهر في أيقونة ⓘ جنب الصلاحية في المحرر) */
 const PERM_INFO = {
   'jobs.create':'إنشاء أوامر شغل جديدة للسيارات. مايسمحش بتعديل أو إلغاء أوامر موجودة.',
-  'jobs.edit':'إضافة خدمات/مصنعيات وقطع خارجية وتعديل بنود أمر الشغل وبياناته. مايسمحش بحذف البنود ولا تغيير الحالة (ليهم صلاحيات مستقلة).',
+  'jobs.edit':'من جوه أمر الشغل بس: إضافة خدمات/مصنعيات وقطع وأعمال خارجية وتعديل البنود وبيانات الأمر. مايسمحش بحذف البنود ولا تغيير الحالة، ومابيفتحش حاجة في حركة المخزن (كل واحدة ليها صلاحية لوحدها).',
   'jobs.status':'تغيير حالة أمر الشغل (مستلمة/جاري الفحص/جاري الشغل/جاهزة/تم التسليم). الإلغاء ليه صلاحية منفصلة.',
   'jobs.item_delete':'حذف بنود (خدمات أو قطع) من أمر الشغل. مايسمحش بإضافة أو تعديل بنود.',
   'jobs.print':'طباعة أمر الشغل وتحميله كملف. عرض فقط — مفيش أي تعديل.',
@@ -2765,6 +2881,7 @@ const PERM_INFO = {
   'cs.complaint':'فتح تفاصيل الشكاوى وسجل متابعاتها. مايسمحش بالحل — الحل صلاحية منفصلة.',
   'cs.followup':'إضافة متابعات على الشكاوى المفتوحة (بملاحظة إجبارية وتحديث الحالة). مفيش متابعة بتتمسح أبداً.',
   'cs.resolve':'حل الشكوى نهائياً بسبب حل إلزامي — بيحوّل العميل لـ«راضي بعد حل المشكلة» وبينزّل عدّاد «عملاء غير راضيين» الحي. حساسة — مش كل موظف خدمة عملاء ياخدها.',
+  'inv.ext_issue':'من شاشة حركة المخزن: فورم «🔩 صرف قطع غيار خارجية» (شراء مباشر للعميل من غير تكويد) وفورم «🎨 صرف خامات دهان» على أمر شغل. مابتفتحش تعديل أمر الشغل نفسه.',
   'inv.issue':'صرف قطع من المخزون على أوامر الشغل. بيخصم من الرصيد فوراً.',
   'inv.receive':'تسجيل توريدات ومشتريات وفواتير شراء الموردين. بيزوّد الرصيد. <b>الفاتورة بتتسجل آجل دايماً</b> — أمين المخزن مالوش دعوة بطريقة الدفع، والمحاسب هو اللي بيسدد.',
   'inv.return':'تسجيل مرتجعات العملاء للمخزون.',
@@ -2811,6 +2928,7 @@ const PERM_INFO = {
   'pur.pay_method':'للفواتير القديمة بس (قبل v289) اللي اتسجلت كاش ولسه ماتقفلتش: تحويلها آجل لو ماتدفعتش فعلاً. الفواتير الجديدة كلها آجل من الأول ومحتاجتش الصلاحية دي.',
   'pur.fin_approve':'سداد فاتورة المورد من الفاتورة نفسها — كلها أو جزء منها، من حساب أو عهدة — والسداد ده هو الاعتماد المالي وإغلاق الفاتورة. <b>أي سداد (كلي أو جزئي) بيقفل الفاتورة</b>، والباقي بيفضل آجل على حساب المورد. الفاتورة اللي ماتدفعش عليها حاجة بتفضل «آجل» مفتوحة.',
   'sup.pay_specific':'تسديد فاتورة مورد محددة أو أكتر من فاتورة مع بعض (مش لازم تسدّد كل حساب المورد). <b>الفاتورة اللي يتدفع عليها أي مبلغ بتتقفل لوحدها</b> (اعتماد مالي)، والباقي آجل على حساب المورد.',
+  'sup.pay_fix':'زرار «↩️ تصحيح السداد» على سداد المورد: ينقل السداد لخزنة تانية، أو للمورد/الفاتورة الصح، أو يعكسه لو الفلوس رجعت. السداد القديم بيفضل ظاهر والتصحيح بيتسجل سطر جديد بتاريخ يومه — بسبب إلزامي. <b>حساسة: بتغيّر أرصدة الخزن والموردين.</b>',
   'sup.refund':'تسجيل استرداد رصيد دائن من المورد (كاش/تحويل) وتخفيض الرصيد الدائن.',
   'sup.return':'تسجيل مرتجع بضاعة لمورد: بينقّص المخزون ويخصم من مديونية المورد. (كانت جوه «توريد ومشتريات» — م179)',
   'fin.custody_create':'إصدار عهد مالية للموظفين. بتتخصم من المصدر فوراً.',
@@ -2850,7 +2968,7 @@ function expandLegacyActions(list){
 function allTemplates(){
   const merged = {};
   Object.entries(ROLE_TEMPLATES).forEach(([k,t])=>{ merged[k]=t; });
-  Object.entries((DB.settings&&DB.settings.customTemplates)||{}).forEach(([k,t])=>{ merged[k]={...t, custom:true}; });
+  Object.entries((DB.settings&&DB.settings.customTemplates)||{}).forEach(([k,t])=>{ merged[k]={...t, actions:[...extImplied336(t, new Set(t && Array.isArray(t.actions) ? t.actions : []))], custom:true}; });
   return merged;
 }
 const ROLE_TEMPLATES = {
@@ -2868,7 +2986,7 @@ const ROLE_TEMPLATES = {
     actions:['inv.issue','inv.receive','sup.return','inv.return','inv.item_create','inv.item_edit','inv.transfer','inv.adjust','inv.scrap','inv.internal_use','inv.count_approve','tools.issue','tools.manage','jobs.print','inv.job_pin','est.price','est.prepare'] },
   workshop_manager: { label:'مدير ورشة', dept:'warehouse',
     screens:['dashboard','jobs','inventory','stockmoves','tools'],
-    actions:['jobs.edit','jobs.status','jobs.item_delete','jobs.print','inv.issue','tools.issue','inv.job_pin','est.write','est.request','tc.view','tc.write'] },   /* م242: مهندس الورشة بيكتب التعليقات الفنية · م230: مهندس الصيانة بيكتب المقايسة · م231: وبيطلب قطع غيار */
+    actions:['jobs.edit','jobs.status','jobs.item_delete','jobs.print','inv.issue','inv.ext_issue','tools.issue','inv.job_pin','est.write','est.request','tc.view','tc.write'] },   /* م242: مهندس الورشة بيكتب التعليقات الفنية · م230: مهندس الصيانة بيكتب المقايسة · م231: وبيطلب قطع غيار */
   junior_accountant: { label:'محاسب', dept:'accounts',
     screens:['dashboard','jobs','invoices','receivables'],
     actions:['bill.create','bill.collect','bill.print','jobs.print','tc.view'] },
@@ -2900,7 +3018,24 @@ function isOwnerSession(){ return !!session && session.role==='owner'; }
    تشتغل من أول يوم من غير ما سيف يعدّل كل حساب: الاستقبال (إنشاء/تعديل الأوامر) ⇐ كتابة واعتماد،
    والمخزن (الصرف) ⇐ تسعير وتجهيز. أول ما صاحب المركز يحفظ صلاحيات الحساب من المحرر (estV=1)
    اللي في المحرر هو اللي بيمشي بالظبط. */
+/* م336: «تعديل الأمر» كانت بتفتح الصرف الخارجي في حركة المخزن ⇐ الحساب (أو القالب المخصص) اللي كان بيعمله لسه بيعمله
+   لحد ما صاحب المركز يحفظ صلاحياته من المحرر الجديد. محدش بياخد حاجة زيادة: لازم الاتنين (الصلاحية + الشاشة).
+   بعد الحفظ القرار بيتكتب في extV (1 = معاه · 2 = مش معاه) مش في القايمة بس: جهاز لسه على v335 مايعرفش الصلاحية
+   وبيشيلها من القايمة وهو بيحفظ، ومابيلمسش extV. */
+const extFlag336 = acts => acts.includes('inv.ext_issue') ? 1 : 2;
+function extImplied336(o, set){
+  if(!o) return set;
+  if(o.extV) set[o.extV === 1 ? 'add' : 'delete']('inv.ext_issue');
+  else if(set.has('jobs.edit') && (Array.isArray(o.screens) ? o.screens : fullDeptPerms(o.dept || o.role).screens).includes('stockmoves')) set.add('inv.ext_issue');
+  return set;
+}
+/* صلاحيات الحساب الفعلية (المحفوظ + التوافق) — هي اللي بتشتغل وهي اللي بتتعرض في المحرر */
+function staffActs336(st){
+  const raw = Array.isArray(st.actions) ? st.actions : fullDeptPerms(st.dept || st.role).actions;
+  return estImplied(st, new Set(st.permsV>=2 ? raw : expandLegacyActions(raw)));
+}
 function estImplied(st, set){
+  extImplied336(st, set);
   /* م242: الحسابات القديمة بتاخد صلاحيات التعليقات الفنية من شغلها لحد ما صاحب المركز يحفظ صلاحياتها (tcV=1):
      أي صلاحية أوامر شغل ⇐ يشوف · تعديل/إنشاء الأمر ⇐ يكتب · إنشاء الأمر (الاستقبال) ⇐ يبعت للعميل */
   if(st && st.tcV !== 1){
@@ -2930,7 +3065,7 @@ function sessionActions(){
   const st = _liveStaff();
   if(st){
     if(st.active === false){ _forceLogout('الحساب ده اتوقف — اتفصلت من السيستم'); return new Set(); }
-    if(Array.isArray(st.actions)) return estImplied(st, new Set(st.permsV>=2 ? st.actions : expandLegacyActions(st.actions)));
+    if(Array.isArray(st.actions)) return staffActs336(st);
   }
   if(session.actions instanceof Set) return session.actions;
   return new Set(fullDeptPerms(session.role).actions);
@@ -3614,11 +3749,13 @@ function _applyDiff(key, rows, deletedIds){
     if(sh.get(d.id) === str) return;   // نفس اللي عندنا بالظبط
     if(key === 'inventory' && _invOlder305(d, sh.get(d.id))) return;   /* م305 */
     const i = arr.findIndex(r=>r && r.id===d.id);
+    if(i >= 0 && _keepClosed335(key, arr[i], d)) return;   /* م335 */
     /* التحديث في نفس الكائن مش استبداله — عملية واقفة على await وماسكة مرجع
        للسجل ماتكملش على «نسخة ميتة» (نفس درس م179) */
     if(i>=0){ const o = arr[i]; if(o !== d){
       const keep = key === 'inventory' ? _invKeep305(o, sh.get(d.id), d) : 0;   /* م305 */
-      const src = Object.assign({}, d); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src);
+      const subs = _unsavedSubs337(key, o, sh.get(d.id), d);   /* م337 */
+      const src = Object.assign({}, d); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src); _putSubs337(o, subs);
       if(keep && _n305(o.qty) !== null) o.qty = _r305(o.qty + keep); } }
     else arr.push(d);
     sh.set(d.id, str);
@@ -4147,6 +4284,21 @@ function startRealtime(){
     });
   }catch(e){ console.error('realtime init failed', e); _setRtConnected(false); }
 }
+/* م337 (مراجعة): تحديث من جهاز تاني وصل للسجل وفيه بند اتضاف هنا ولسه ماوصلش القاعدة (دفعة · سلفة · بند على أمر …) ⇐ البند يفضل.
+   كان بيتمسح من الذاكرة قبل ما يتحفظ ⇒ الخزنة تنقص والمورد مايتحسبلوش. «بتاعنا» = مش في آخر نسخة شفناها ولا في الجديدة ولا متعلّم «اتشال». */
+function _unsavedSubs337(key, o, baseStr, rem){
+  const fields = MERGE_SUBARRAYS[key];
+  if(!fields || !baseStr || !rem || JSON.stringify(o) === baseStr) return [];
+  let base = null;
+  try{ base = JSON.parse(baseStr); }catch(e){ return []; }
+  return fields.map(f=>{
+    if(!Array.isArray(o[f])) return null;
+    const known = new Set([..._mergeIdsOf(base[f]), ..._mergeIdsOf(rem[f]), ...((rem._rm && Array.isArray(rem._rm[f])) ? rem._rm[f] : [])]);
+    const mine = o[f].filter(x=>x && x.id && !known.has(x.id));
+    return mine.length ? [f, mine] : null;
+  }).filter(Boolean);
+}
+const _putSubs337 = (o, subs)=>subs.forEach(([f, l])=>{ o[f] = (Array.isArray(o[f]) ? o[f] : []).concat(l); });
 function _applyRemote(key, p){
   try{
     const arr = DB[key];
@@ -4164,12 +4316,14 @@ function _applyRemote(key, p){
       if(_shadow[key] && _shadow[key].get(row.id) === s) return; // تغيير صادر من نفس الجهاز
       if(key === 'inventory' && _shadow[key] && _invOlder305(row.data, _shadow[key].get(row.id))) return;   /* م305: نسخة أقدم من اللي عندنا */
       const i = arr.findIndex(r=>r.id===row.id);
+      if(i >= 0 && _keepClosed335(key, arr[i], row.data)) return;   /* م335 */
       /* م179: التحديث في نفس الكائن مش استبداله — عملية واقفة على await وماسكة
          مرجع للسجل كانت بتكمّل تعديلها على «نسخة ميتة» فيضيع بصمت */
       if(i>=0){ const o = arr[i]; if(o !== row.data){
         /* م305: صرف على الجهاز ده لسه ماوصلش القاعدة ⇐ بيتحط فوق رقم القاعدة الجديد (كان بيتمسح فالخصم يضيع) */
         const keep = key === 'inventory' ? _invKeep305(o, _shadow[key] && _shadow[key].get(row.id), row.data) : 0;
-        const src = Object.assign({}, row.data); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src);
+        const subs = _unsavedSubs337(key, o, _shadow[key] && _shadow[key].get(row.id), row.data);   /* م337 */
+        const src = Object.assign({}, row.data); Object.keys(o).forEach(k=>{ delete o[k]; }); Object.assign(o, src); _putSubs337(o, subs);
         if(keep && _n305(o.qty) !== null) o.qty = _r305(o.qty + keep); } }
       else arr.push(row.data);
       if(_shadow[key]) _shadow[key].set(row.id, s);
@@ -4676,14 +4830,27 @@ function loginHTML(){
           </button>`).join('')}
       </div>
       <div class="pin-row">
-        <input id="pinInput" type="password" inputmode="numeric" maxlength="12" placeholder="••••" onkeydown="if(event.key==='Enter') doLogin()">
+        <input id="pinInput" type="password" dir="ltr" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" maxlength="12" placeholder="••••" onkeydown="if(event.key==='Enter') doLogin()">
+        ${pinEyeBtn334('pinInput')}
         <button class="login-go" onclick="doLogin()">دخول</button>
       </div>
       <p class="login-err" id="loginErr"></p>
-      <p class="login-hint">الأرقام السرية الافتراضية: استقبال 1111 · حسابات 2222 · مخزن 3333 · المالك 9999 (تقدر تغيرها من إعدادات المالك)</p>
       `}
     </div>
   </div>`;
+}
+/* ============ م334 (سيف 16/12): الرقم السري ممكن يبقى فيه حروف ============
+   خانة الدخول كانت inputmode="numeric" ⇐ الآيفون بيطلّع أرقام بس، واللي رقمه فيه حروف مايعرفش يدخل. دلوقتي كيبورد كامل + 👁،
+   والأرقام العربي (٧٧٨٨) = الإنجليزي: الكيبورد الكامل بيفتح عربي على موبايلات كتير. */
+function pinLatin334(v){ return String(v == null ? '' : v).trim().replace(/[٠-٩]/g, d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)); }
+function pinEyeBtn334(id){ return `<button type="button" class="btn btn-sm" title="إظهار / إخفاء المكتوب" aria-label="إظهار أو إخفاء المكتوب" onclick="pinEye334('${id}')">👁</button>`; }
+function pinEye334(id, keepFocus){
+  const el = document.getElementById(id);
+  if(!el) return;
+  const dots = el.style && el.style.webkitTextSecurity;   /* خانات noSaveAttrs304: نص بنقط مش type=password */
+  if(dots) el.style.webkitTextSecurity = dots === 'none' ? 'disc' : 'none';
+  else el.type = el.type === 'password' ? 'text' : 'password';
+  if(!keepFocus) try{ el.focus(); }catch(e){}
 }
 function pickRole(r){ pickedRole=r; render(); setTimeout(()=>{const el=document.getElementById('pinInput'); if(el) el.focus();},0); }
 /* ============ الملاحظة 67: تشفير كلمات سر الموظفين ============
@@ -4804,9 +4971,12 @@ async function doLogin(){
   if(!pickedRole){ err.textContent='اختار الدور الأول'; return; }
   const pin = document.getElementById('pinInput').value.trim();
   if(!DB.users){ err.textContent='بيانات الدخول مش محمّلة من القاعدة — راجع الإنترنت وجرّب تحديث الصفحة'; return; }
-  if(!(await verifySecret(pin, DB.users[pickedRole]))){ err.textContent='الرقم السري غلط'; return; }
+  /* م334: زي ما اتكتب، أو بعد تحويل الأرقام العربي */
+  if(!(await verifySecret(pin, DB.users[pickedRole])) && !(await verifySecret(pinLatin334(pin), DB.users[pickedRole]))){
+    err.textContent = /[\u0621-\u064A]/.test(pin) ? 'الرقم السري غلط — الكيبورد عربي، حوّله إنجليزي وجرّب تاني' : 'الرقم السري غلط'; return; }
   // ترحيل الرقم السري للتشفير الحالي
-  if(needsSecretUpgrade(DB.users[pickedRole])){ DB.users[pickedRole] = await hashSecret(pin); saveKey('users', DB.users).catch(()=>{}); }
+  if(needsSecretUpgrade(DB.users[pickedRole])){ DB.users[pickedRole] = await hashSecret(pinLatin334(pin));   /* م334: بالأرقام الإنجليزي — لو اتشفّر ٧٧٨٨ زي ما هو، 7788 كان هيبطل */
+    saveKey('users', DB.users).catch(()=>{}); }
   session = buildSession(pickedRole, null);   // دخول الأقسام = صلاحيات القسم كاملة (زي النظام القديم)
   currentTab = firstVisibleTab();
   render();
@@ -8617,7 +8787,7 @@ const EST_EV230 = {
   delivered:'📬 وصلت لجهاز', opened:'👀 اتفتحت', priced:'🏷️ اتسعرت', printed:'🖨 اتطبعت للعميل',
   resent:'📤 بنود جديدة اتبعتت للتسعير', pulled:'↩ اتسحبت من التسعير للتعديل', approved:'✅ اتعتمدت',
   rejected:'❌ العميل رفضها كلها', ready:'🟢 القطع اتجهزت', ack:'👌 اتبلّغ إن القطع جاهزة',
-  cancelled:'🚫 اتلغت', part_cancel:'🚫 اتلغت قطعة', edit:'✏️ تعديل', noprep:'✅ خلصت — مفيش قطع غيار للتجهيز',
+  cancelled:'🚫 اتلغت', part_cancel:'🚫 اتلغت قطعة', cxl_late:'🔒 إلغاء ماتحسبش — الطلب كان خلص', edit:'✏️ تعديل', noprep:'✅ خلصت — مفيش قطع غيار للتجهيز',
   reqsent:'📦 اتبعت للتجهيز علطول (العميل موافق)',   /* م231 */
   convert:'🔁 اتحولت لطلب صرف قطع غيار', fromest:'📦 اتعمل من مقايسة اعتمدها العميل — راح للتجهيز',   /* م237 */
   issue:'📦 اتصرف على الأمر'   /* م330 */
@@ -8687,6 +8857,12 @@ function estEdDirty(){
   if(ed.isNew) return (ed.work.parts || []).some(p=>String(p.name || '').trim()) || (ed.work.labor || []).some(l=>String(l.name || '').trim()) || !!String(ed.work.note || '').trim();
   return !!ed.base && _estSig(ed.work) !== _estSig(ed.base);
 }
+/* م335: الورقة المفتوحة بقت قديمة؟ رقم المراجعة لوحده مش كفاية — جهازين حفظوا مع بعض بيطلعوا بنفس الرقم ومحتوى مختلف.
+   الحالة (خلص/اتلغى) والقطع الملغية لازم يبقوا زي ما الورقة شايفاهم، وإلا تقدر تلغي من طلب خلص أو تجهّز قطعة اتلغت */
+function estStale335(real, ed){
+  const sig = x=>x.status + '|' + (x.parts || []).filter(p=>p && p.cxl).map(p=>p.id).sort().join();
+  return (real.rev || 0) !== ed.rev || (estIsReq(real) && !!ed.base && sig(real) !== sig(ed.base));
+}
 /* الورقة المفتوحة بتتحدّث لوحدها لو اتغيرت من جهاز تاني — ولو فيها كتابة لسه ماتحفظتش: تنبيه بزرار */
 function estEdLiveSync(){
   const ed = _estEd;
@@ -8694,7 +8870,7 @@ function estEdLiveSync(){
   const real = estById(ed.id);
   if(!real) return;
   const box = document.getElementById('estStale');
-  if((real.rev || 0) === ed.rev){ if(box && box.innerHTML) box.innerHTML = ''; return; }
+  if(!estStale335(real, ed)){ if(box && box.innerHTML) box.innerHTML = ''; return; }
   const cxIn = document.getElementById('estCxlReason');   /* م284: سبب إلغاء قطعة بيتكتب ⇐ مانمسحوش */
   if(!estEdDirty() && !(cxIn && String(cxIn.value || '').trim())){
     estCxlAck284(real);   /* م284: الطرف التاني شايف الطلب مفتوح قدامه ⇐ اتبلّغ */
@@ -8790,7 +8966,7 @@ function partsRequestHTML(job, r){
       <div>جهّز <small>(أمين المخزن)</small></div>
       <div>استلم <small>(الفني)</small></div>
     </div>
-    <div class="es-foot"><span>📍 ${_joEsc(s.address || '')}</span><span>قطعة غلط ⇐ «🚫 إلغاء القطعة» في السيستم · اللي اتصرف بيرجع بمرتجع</span></div>
+    <div class="es-foot"><span>📍 ${_joEsc(s.address || '')}</span><span>${estClosed335(r) ? 'الطلب خلص · قطعة غلط ⇐ مرتجع من المخزن · قطعة تانية ⇐ طلب جديد' : 'قطعة غلط ⇐ «🚫 إلغاء القطعة» في السيستم قبل ما الطلب يخلص · اللي اتصرف بيرجع بمرتجع'}</span></div>
   </div>`;
 }
 const EST_SRC230 = [['stock','من المخزن'], ['outside','مورد'], ['na','مش متوفرة']];   /* م243 (سيف): «مورد» بدل «من بره (مورد)» */
@@ -8969,6 +9145,7 @@ function estInboxCheck(){
   }catch(err){ console.error('estInbox', err); }
 }
 function estAlertTitle(e){
+  if(e.cxlLate && !e.cxlLate.ackAt && e.cxlLate.toId === estMyId()) return _joEsc(estLateTxt335(e));   /* م335 */
   const cx = estIsReq(e) && e.cxlLast && (e.cxlLast.seq === e.stageSeq || estCxlTurn284(e)) ? e.cxlLast : null;   /* م284 */
   if(cx) return '🚫 اتلغت قطعة من طلب الصرف #' + _joEsc(e.estNo || '') + ' (أمر #' + _joEsc(e.jobNo || '') + '): ' + _joEsc(cx.names || '') + ' — ' + _joEsc(cx.reason || '')
     + (cx.side === 'rcp' ? ' — ماتجهزهاش، ولو جهزتها رجّعها الرف' : '') + ' (لغاها ' + _joEsc(cx.by || '') + ')';
@@ -9104,7 +9281,7 @@ function renderEstimates(){
   <div class="section-head"><h3>📋 المقايسات وطلبات الصرف</h3>
     <div style="display:flex;gap:8px;flex-wrap:wrap">${can('est.write') ? `<button class="btn btn-accent" onclick="estPickJob()">💰 تسعير مقايسة إصلاح</button>` : ''}${can('est.request') ? `<button class="btn" onclick="estPickJob('request')">📦 طلب صرف قطع غيار</button>` : ''}</div></div>
   <div class="muted" style="font-size:12.5px;margin:-4px 0 10px;line-height:1.8">💰 المقايسة: تتكتب ⇐ تتسعّر ⇐ العميل يعتمد ⇐ <b>تتحوّل لطلب صرف قطع غيار</b>.
-    📦 طلب صرف قطع غيار: يتجهّز (✓ اتجهزت / مش متوفرة) ⇐ «✅ تم التجهيز» والطلب بيتنقل لـ«خلصت» — وأي قطعة غلط تتلغي لوحدها بالسبب («🚫 إلغاء القطعة»). كل خطوة متسجلة بالوقت واسم اللي عملها.</div>
+    📦 طلب صرف قطع غيار: يتجهّز (✓ اتجهزت / مش متوفرة) ⇐ «✅ تم التجهيز» والطلب بيتنقل لـ«خلصت» — وأي قطعة غلط تتلغي لوحدها بالسبب («🚫 إلغاء القطعة») <b>قبل ما يخلص</b>؛ بعدها الطلب مقفول. كل خطوة متسجلة بالوقت واسم اللي عملها.</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
     ${isOwnerSession() ? '' : chip('mine', '🔴 عليك الدور', L.mine.length)}
     ${chip('live', '⏳ الجارية كلها', L.live.length)}
@@ -9309,14 +9486,14 @@ function estMarkOpened(e){
 function estModeHint(mode, w){
   if(estIsReq(w)){   /* م231 */
     const hr = {
-      write:'📦 <b>طلب صرف قطع غيار — العميل موافق.</b> اكتب القطع اللي عايزها بالكميات. الطلب ده <b>معتمد</b> — بعد ما يتبعت للتجهيز أي قطعة غلط تتلغي لوحدها بـ«🚫 إلغاء القطعة» (والقطع الجديدة بطلب صرف جديد). لما تخلص دوس «📦 إرسال للتجهيز».',
+      write:'📦 <b>طلب صرف قطع غيار — العميل موافق.</b> اكتب القطع اللي عايزها بالكميات. الطلب ده <b>معتمد</b> — بعد ما يتبعت للتجهيز أي قطعة غلط تتلغي لوحدها بـ«🚫 إلغاء القطعة» لحد ما التجهيز يخلص (والقطع الجديدة بطلب صرف جديد). لما تخلص دوس «📦 إرسال للتجهيز».',
       prepare:'📦 <b>طلب صرف قطع غيار' + (w.fromEstNo ? ' — من مقايسة #' + _joEsc(w.fromEstNo) + ' اعتمدها العميل' : ' — العميل موافق') + '.</b> قدام كل قطعة اختار المصدر (من المخزن / مورد) ودوس <b>«✓ اتجهزت»</b> أول ما تجهز — ولو مش موجودة ومش هتعرف تجيبها اختار <b>«مش متوفرة»</b>. «✅ تم التجهيز» بيشتغل لما كل القطع تتعلّم. <b>الصرف على الأمر بيفضل بالطريقة العادية.</b>'
     }[mode];
     if(hr) return `<div class="est-hint">${hr}</div>`;
-    const pg = estProgText(w), na = estPrepNA(w);
+    const pg = estProgText(w), na = estPrepNA(w), lock335 = '<br>🔒 <b>الطلب اتقفل.</b> قطعة غلط؟ مرتجع من المخزن · محتاج غيرها؟ طلب صرف جديد.';
     const vr = { draft:'✍️ الطلب لسه مسودة عند اللي بيكتبه — مااتبعتش للتجهيز.', approved:'📦 الطلب بيتجهّز' + (pg ? ' (' + pg + ')' : '') + ' — أول ما يخلص بيتنقل لـ«خلصت» لوحده. قطعة غلط؟ «🚫 إلغاء القطعة» جنبها — وأي قطعة جديدة بطلب صرف جديد، واللي اتصرف بيرجع بمرتجع.',
-      ready:'🟢 الطلب اتجهز — ' + estPrepProg(w).ok + ' من ' + estPrepProg(w).n + ' جاهزة' + (na.length ? ' — <b>مش متوفرة: ' + _joEsc(na.map(p=>p.name).join('، ')) + '</b>' : '') + ' — اصرف الجاهز على الأمر بالطريقة العادية.',
-      done:'✅ الطلب خلص' + (pg ? ' (' + pg + ')' : '') + '.',
+      ready:'🟢 الطلب اتجهز — ' + estPrepProg(w).ok + ' من ' + estPrepProg(w).n + ' جاهزة' + (na.length ? ' — <b>مش متوفرة: ' + _joEsc(na.map(p=>p.name).join('، ')) + '</b>' : '') + ' — اصرف الجاهز على الأمر بالطريقة العادية.' + lock335,
+      done:'✅ الطلب خلص' + (pg ? ' (' + pg + ')' : '') + '.' + lock335,
       cancelled:w.cxlLast ? '🚫 الطلب اتلغى — كل القطع اتلغت' : '🚫 المسودة اتلغت' + (w.cancelReason ? ' — السبب: ' + _joEsc(w.cancelReason) : '') + '.' }[w.status];
     return vr ? `<div class="est-hint">${vr}</div>` : '';
   }
@@ -9729,7 +9906,7 @@ async function estPersist(opts){
   } else {
     real = estById(ed.id);
     if(!real){ toast(estKindWord(ed.work) + ' اتمسح من جهاز تاني', true); closeModal(); return null; }
-    if((real.rev || 0) !== ed.rev){
+    if(estStale335(real, ed)){
       toast(estIsReq(real) ? '⚠️ الطلب ده اتعدل من جهاز تاني دلوقتي — اتفتحلك بآخر نسخة، راجعه وكمّل' : '⚠️ المقايسة اتعدلت من جهاز تاني دلوقتي — اتفتحتلك بآخر نسخة، راجعها وكمّل', true);
       openEstEditor(real.id);
       return null;
@@ -10290,20 +10467,24 @@ async function estLinkMove330(rowId, moveId){
    الطرف التاني بيتبلغ برسالة لحد ما يفتح الطلب. كل القطع اتلغت وهو لسه عند المخزن ⇐ الطلب «اتلغى».
    مفيش أي حركة مخزون — اللي اتصرف فعلاً على الأمر بيرجع بمرتجع عادي (قاعدة: المخزون مايزيدش غير بمرتجع). */
 function estCanCxlPart284(w, p){
-  return !!w && !!p && estIsReq(w) && !!_estEd && !_estEd.isNew && ['approved','ready','done'].includes(w.status)
+  return !!w && !!p && estIsReq(w) && !!_estEd && !_estEd.isNew && w.status === 'approved'   /* م335 (قرار سيف): وقت التجهيز بس — اللي خلص مقفول */
     && p.dec !== 'no' && String(p.name || '').trim() !== '' && (can('est.request') || can('est.prepare'));
 }
 function estCxlBtn284(w, p){
   return estCanCxlPart284(w, p) ? `<div><button class="btn btn-sm" style="padding:2px 8px;font-size:11px;margin-top:3px" onclick="estCxlPart284('${p.id}')">🚫 إلغاء القطعة</button></div>` : '';
 }
 function estCxlTurn284(e){
+  if(e && e.cxlLate && !e.cxlLate.ackAt && e.cxlLate.toId === estMyId()) return true;   /* م335: اللي لغى بعد ما الطلب خلص */
   const c = e && estIsReq(e) ? e.cxlLast : null;
   return !!c && !c.ackAt && c.byId !== estMyId() && !isOwnerSession() && can(c.side === 'wh' ? 'est.request' : 'est.prepare');
 }
 function estCxlAck284(e){
   try{
     if(!estCxlTurn284(e)) return;
-    e.cxlLast.ackAt = new Date().toISOString(); e.cxlLast.ackBy = actorName();
+    const lt = e.cxlLate && !e.cxlLate.ackAt && e.cxlLate.toId === estMyId();   /* م335 */
+    if(lt) toast(estLateTxt335(e), true);   // فتحه من القايمة أو كان مفتوح قدامه ⇐ لازم يقراها (وصاحب المركز مابتطلعلوش رسايل)
+    const c = lt ? e.cxlLate : e.cxlLast;
+    c.ackAt = new Date().toISOString(); c.ackBy = actorName();
     saveKey('repairEstimates').catch(()=>{});
   }catch(err){ console.error('estCxlAck284', err); }
 }
@@ -10317,7 +10498,7 @@ function estCxlPart284(id){
     ${(()=>{ const iq = estIsReq(w) ? (estIssueAlloc330(w.jobId).byLine.get(p.id) || 0) : 0;
       return iq > 1e-9 ? '<br>⚠️ <b>القطعة دي اتصرفت على أمر الشغل (' + _joEsc(estQ330(iq)) + ')</b> — رجوعها للمخزن بمرتجع عميل بس.'
         : (p.ready ? '<br>⚠️ <b>القطعة دي اتعلّم عليها «اتجهزت»</b> — رجّعها الرف.' : ''); })()}
-    ${last ? (w.status === 'approved' ? '<br>⚠️ دي آخر قطعة في الطلب — <b>الطلب كله هيتلغي</b>.' : '<br>⚠️ دي آخر قطعة في الطلب — الطلب هيفضل «خلص» من غير قطع.') : ''}
+    ${last ? '<br>⚠️ دي آخر قطعة في الطلب — <b>الطلب كله هيتلغي</b>.' : ''}
     <br><span class="muted">لو كانت اتصرفت فعلاً على أمر الشغل: لازم مرتجع عادي من المخزن (الإلغاء مابيرجّعش مخزون).</span></div>
     <input class="f" id="estCxlReason" placeholder="السبب (إلزامي) — مثال: القطعة لعربية تانية">
     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn" style="flex:1" onclick="estAskInline('')">رجوع</button>
@@ -10345,6 +10526,14 @@ async function estCxlPartDo284(id){
   }, events:[{ type:'part_cancel', text:'🚫 ' + name + ' — ' + reason }] });
   if(!r) return;
   estAskInline('');
+  const q335 = ((estById(r.id) || r).parts || []).find(x=>x.id === id);
+  if(!q335 || !q335.cxl){   /* م335: جهاز تاني خلّص الطلب أو عدّله وإحنا بنحفظ ⇐ مانقولش «اتلغت» ومانسكتش */
+    const n5 = estById(r.id) || r, shut5 = estClosed335(n5), told5 = shut5 && n5.cxlLate && n5.cxlLate.toId === me;   // told5: رسالة الدمج طلعتله
+    openEstEditor(r.id);
+    if(!told5) toast(shut5 ? '🔒 الطلب خلص من جهاز تاني — إلغاء «' + name + '» ماتحسبش' : '⚠️ حد تاني عدّل الطلب في نفس اللحظة — راجع «' + name + '»: لو لسه مش متشطب عليها الغيها تاني', true);
+    if(!shut5) logAction('🚫 ' + estTitle(n5) + ' — أمر #' + n5.jobNo + ': طلب إلغاء قطعة «' + name + '» — ' + reason + ' (الطلب كان بيتعدّل من جهاز تاني في نفس اللحظة)').catch(()=>{});
+    return;
+  }
   estEdRedraw();
   toast('🚫 «' + name + '» اتلغت من الطلب' + (r.status === 'cancelled' ? ' — والطلب اتلغى (مفيش قطع تانية)' : '') + (side === 'rcp' ? ' — اللي بيجهّز هيتبلغ' : ' — اللي طلبه هيتبلغ'));
   logAction('🚫 ' + estTitle(r) + ' — أمر #' + r.jobNo + ': اتلغت قطعة «' + name + '» — ' + reason).catch(()=>{});
@@ -13181,7 +13370,7 @@ function mvPinnedListHTML(job){
 }
 function renderStockMoves(){
   /* الملاحظة 66: نماذج الصرف تختفي لو الموظف مالوش الصلاحية — مايشوفش زرار بيرفضه */
-  const canIssue = can('inv.issue'), canJobEdit = can('jobs.edit');
+  const canIssue = can('inv.issue'), canExt = can('inv.ext_issue');   /* م336: كانت jobs.edit */
   const pj = mvPinnedJob();
   if(mvPinnedJobId && !pj){   // اتفوتر/اتلغى من جهاز تاني والأمر متثبّت
     const old = DB.jobs.find(x=>x.id===mvPinnedJobId);
@@ -13199,7 +13388,7 @@ function renderStockMoves(){
   const onLbl = pj ? ' على أمر #'+pj.jobNo+' — '+_joEsc(pcar.plate||'') : '';
   const dim = pj ? '' : 'opacity:.45;pointer-events:none';
   return `
-  ${(canIssue || canJobEdit) ? `
+  ${(canIssue || canExt) ? `
   <div class="section-head"><h3>📌 الصرف على أمر شغل</h3></div>
   ${pj ? mvPinnedHeaderHTML(pj) : `
   <div class="card" style="margin-bottom:14px;border:2px dashed var(--accent)">
@@ -13226,7 +13415,7 @@ function renderStockMoves(){
     </div>
     <button class="btn btn-accent" onclick="saveStockOut()"${offBtn259}>${ICONS.arrows} صرف القطعة${onLbl}</button>
   </div>`}
-  ${!canJobEdit?'':`
+  ${!canExt?'':`
   <div class="section-head"><h3 style="color:var(--accent-2)">🔩 صرف قطع غيار خارجية (شراء مباشر للعميل — بدون تكويد)</h3></div>
   <div class="card" style="margin-bottom:18px;border-right:3px solid var(--accent-2)">
     <input type="hidden" id="exJob" value="${jid}">
@@ -13268,7 +13457,7 @@ function renderStockMoves(){
     <div class="muted" style="font-size:11.5px;margin-top:8px">التكلفة بتتسجل مباشرة على أمر الشغل وبتظهر في تقرير الربحية — من غير إنشاء صنف بالمخزن ولا تأثير على أي رصيد، ولا تظهر أبداً في فاتورة العميل.</div>
   </div>`}
   </div>
-  ${pj && (canIssue || canJobEdit) ? mvPinnedListHTML(pj) : ''}
+  ${pj && (canIssue || canExt) ? mvPinnedListHTML(pj) : ''}
   <div style="display:flex;gap:10px;margin-bottom:22px;flex-wrap:wrap">
     ${can('inv.adjust')?`<button class="btn" onclick="openStockAdjustmentModal()">⚖ تسوية مخزون</button>`:''}
     ${can('inv.return')?`<button class="btn" onclick="openCustomerReturnModal()">↩ مرتجع عميل</button>`:''}
@@ -13729,9 +13918,14 @@ function purIsPaid(p){   // اتدفعت فعلاً (كاش وقت الشراء 
 function purPaidForReal(p){
   return ((p && p.payments) || []).some(x => (x.amount||0) > 0.01 && (x.finMoveId || x.accountId));
 }
+/* م337: السداد اللي قفل الفاتورة اتصحح (راح لمورد تاني أو الفلوس رجعت) ومفيش غيره ⇒ مش مقفولة — حتى لو جهاز بنسخة قديمة كتب علامة القفل تاني */
+function purUnpaidAfterFix337(p){
+  const fx = ((p && p.payments) || []).filter(x=>x && x.corrOf);
+  return fx.length > 0 && !purIsPaid(p) && !fx.every(x=>String(p.finApprovedAt || '') > String(x.date || ''));
+}
 function purIsClosed(p){   // مقفولة مالياً = اتعملها اعتماد مالي وإغلاق
   if(!p) return false;
-  if(p.finApproved === true) return true;
+  if(p.finApproved === true) return !purUnpaidAfterFix337(p);
   /* م193: الفواتير الجديدة بتتولد بعلامة صريحة false — فالقاعدة القديمة
      مابتلمسهاش خالص، والقفل بيحصل بزرار «الاعتماد المالي» بس. */
   if(p.finApproved === false) return false;
@@ -14216,7 +14410,8 @@ function reopenPurchase(purchaseId){
   if(purIsClosed(p) && !isOwnerSession()){ toast('الفاتورة مقفولة مالياً — إعادة فتحها لصاحب المركز فقط', true); return; }
   const autoP = purAutoPayment(p);
   askConfirmReason('إعادة فتح فاتورة الشراء #'+p.purchaseNo+' لتعديل الأسعار؟<br><span class="muted" style="font-size:12px">هترجع «بانتظار فاتورة المورد» وتقدر تعدّل بنودها، وبعدها تعتمدها تاني.'
-    +(autoP&&autoP.finMoveId?'<br><b>الدفعة الكاش ('+money(autoP.amount)+') هترجع للحساب فوراً</b> — ولما تعتمدها تاني هتتخصم بالمبلغ الجديد.':'')+'</span>',
+    +(autoP&&autoP.finMoveId?'<br><b>الدفعة الكاش ('+money(autoP.amount)+') هترجع للحساب فوراً</b> — ولما تعتمدها تاني هتتخصم بالمبلغ الجديد.':'')
+    +(purManualPaid(p) > 0.005 ? '<br><b style="color:var(--danger)">⚠️ السداد ('+money(purManualPaid(p))+') مش هيرجع بإعادة الفتح.</b> لو السداد نفسه غلط استخدم «↩️ تصحيح السداد» من صفحة المورد ← المدفوعات.' : '')+'</span>',
     async (reason)=>{
       p.status = 'pending'; delete p.approvedAt; delete p.approvedBy;
       /* م153: سد ثغرة — إعادة الفتح لازم تشيل علامة القفل المالي كمان،
@@ -14241,7 +14436,7 @@ function reopenPurchase(purchaseId){
 }
 /* ---------- سجل فاتورة الشراء ---------- */
 const PUR_EVENT_LABEL = { created:'📄 إنشاء الفاتورة', edited:'✏️ تعديل', edited_approved:'✏️ تعديل بعد الاعتماد',
-  approved:'🟢 اعتماد / إتمام المراجعة (Level 2)', reopened:'🔄 إعادة فتح', fin_approved:'🟢 اعتماد مالي وإغلاق (Level 3)', pay_method:'💳 تغيير طريقة الدفع', photo:'📷 صورة فاتورة المورد' };
+  approved:'🟢 اعتماد / إتمام المراجعة (Level 2)', reopened:'🔄 إعادة فتح', fin_approved:'🟢 اعتماد مالي وإغلاق (Level 3)', pay_method:'💳 تغيير طريقة الدفع', pay_fix:'↩️ تصحيح سداد', photo:'📷 صورة فاتورة المورد' };
 function openPurchaseHistory(purchaseId){
   const p = DB.purchases.find(x=>x.id===purchaseId);
   if(!p){ toast('الفاتورة غير موجودة', true); return; }
@@ -15902,7 +16097,7 @@ function wipMissingLastMonth(){
     month:last.getMonth(), year:last.getFullYear() };
 }
 async function saveExtOutFromStock(){
-  if(!can('jobs.edit')){ toast('مالكش صلاحية تعديل أوامر الشغل', true); return; }
+  if(!can('inv.ext_issue')){ toast('مالكش صلاحية «صرف قطع غيار خارجية وخامات دهان» — كلّم صاحب المركز', true); return; }
   const jobId = document.getElementById('exJob').value;
   const name = document.getElementById('exName').value.trim();
   const supplierId = document.getElementById('exSupplier').value || null;
@@ -15956,7 +16151,7 @@ async function saveExtOutFromStock(){
   refreshContent();   /* م211: «اللي اتصرف على الأمر» يتحدث والأمر يفضل متثبّت */
 }
 async function savePaintOut(){
-  if(!can('jobs.edit')){ toast('مالكش صلاحية تعديل أوامر الشغل', true); return; }
+  if(!can('inv.ext_issue')){ toast('مالكش صلاحية «صرف قطع غيار خارجية وخامات دهان» — كلّم صاحب المركز', true); return; }
   const jobId = document.getElementById('pjJob').value;
   const name = document.getElementById('pjName').value.trim();
   const unit = document.getElementById('pjUnit').value.trim() || 'وحدة';
@@ -18369,10 +18564,14 @@ function supplierBalance(supplierId){
     balance, liability, creditBalance, count: purchases.length, returnsCount: returns.length };
 }
 /* المتبقي علينا لفاتورة معينة (الإجمالي − المدفوع − تخفيضات المرتجعات المرتبطة بيها) */
+/* م337: المرتجع اللي اتعمل والفاتورة مسددة اتحسب «رصيد دائن» — لو السداد اتصحح بعدها يبقى بيتخصم من المتبقي عليها */
+function purReturned337(inv){
+  const fx = (inv.payments || []).some(x=>x && x.corrOf);
+  return (DB.supplierReturns || []).filter(r=>r.invoiceId === inv.id).reduce((s, r)=>s + (r.payableReduction || 0) + (fx ? (r.creditAmount || 0) : 0), 0);
+}
 function purchaseOutstanding(inv){
   const paid = (inv.payments||[]).reduce((s,x)=>s+x.amount,0);
-  const red = DB.supplierReturns.filter(r=>r.invoiceId===inv.id).reduce((s,r)=>s+(r.payableReduction||0),0);
-  return Math.max(0, Math.round((inv.total - paid - red)*100)/100);
+  return Math.max(0, Math.round((inv.total - paid - purReturned337(inv))*100)/100);
 }
 /* ============ م80: كشف الفلوس اللي ضاعت من سدادات قديمة ============
    قبل الإصلاح، أي جزء من الدفعة أكبر من إجمالي الفواتير كان بيتهدر:
@@ -18425,10 +18624,10 @@ function supplierHasTransactions(supplierId){
 }
 /* متوسط فترة السداد بالأيام (من تاريخ الفاتورة لتاريخ آخر دفعة عليها) */
 function supAvgPaymentDays(supplierId){
-  const paid = DB.purchases.filter(p=>p.supplierId===supplierId && (p.payments||[]).length>0);
+  const paid = DB.purchases.filter(p=>p.supplierId===supplierId && supPayLive337(p.payments).length>0);   /* م337 */
   if(!paid.length) return null;
   const days = paid.map(p=>{
-    const last = [...p.payments].sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
+    const last = supPayLive337(p.payments).sort((a,b)=>new Date(b.date)-new Date(a.date))[0];
     return Math.max(0, Math.round((new Date(last.date)-new Date(p.date))/86400000));
   });
   return Math.round(days.reduce((s,d)=>s+d,0)/days.length);
@@ -18445,8 +18644,9 @@ function supCtx281(supplierId){
     new Set([e.purchaseId].concat(e.purchaseIds || [])).forEach(id=>{ if(id){ if(!byPur.has(id)) byPur.set(id, []); byPur.get(id).push(e); } });
   });
   DB.supplierReturns.forEach(r=>{ if(r && r.invoiceId){ if(!rets.has(r.invoiceId)) rets.set(r.invoiceId, []); rets.get(r.invoiceId).push(r); } });
-  let fm = null, fifo = null;
+  let fm = null, fifo = null, lk = null;
   return { byPay, byPur, rets,
+    expOf:id=>{ if(!lk) lk = supPayLinks337(supplierId).byPay; return lk.get(id) || null; },   /* م337: الدفعة ⇐ سطر السداد بتاعها */
     fm:id=>{ if(!fm){ fm = new Map(); DB.finMoves.forEach(m=>fm.set(m.id, m)); } return fm.get(id); },
     /* الباقي على الفاتورة بعد توزيع السداد العام على الأقدم الأول (نفس «أعمار المديونية» و«متأخر») */
     fifoOf:pid=>{ if(!fifo){ fifo = new Map(); supAging(supplierId).items.forEach(x=>{ if(x.pid) fifo.set(x.pid, x.amt); }); } return fifo.get(pid) || 0; } };
@@ -18458,6 +18658,7 @@ function supPayInfo281(p, pay, ctx){
   else if(pay.accountId){ const a = DB.finAccounts.find(x=>x.id === pay.accountId); if(a) i.method = a.name; }
   if(!i.method) i.method = pay.method || '';
   ctx = ctx || supCtx281(p.supplierId);
+  { const mv = supFixAcc337(ctx.expOf(pay.id)); if(mv) i.method = mv; }   /* م337: الخزنة اتصححت */
   if(!i.method || !i.by){
     const t = new Date(pay.date).getTime(), amt = Number(pay.amount) || 0, dt = x=>Math.abs(new Date(x.date).getTime() - t);
     let e = pay.id ? ctx.byPay.get(pay.id) : null;
@@ -18487,7 +18688,7 @@ function supplierStatement(supplierId){
        عشان الكشف يفضل مطابق لرقم المديونية في الملخص مليم بمليم */
     if(purCountsInDebt(p)){
       rows.push({ date:p.date, type:'فاتورة شراء', kind:'inv', desc:'#'+p.purchaseNo, amount:p.total, purchaseId:p.id });   /* م273: البنود تحت الفاتورة */
-      (p.payments||[]).forEach(pay=>rows.push({ date:pay.date, type:'سداد', kind:'pay', payOf:p.id,
+      (p.payments||[]).forEach(pay=>rows.push({ date:pay.date, type:pay.corrOf ? '↩️ تصحيح سداد' : 'سداد', kind:'pay', payOf:p.id,
         desc:supPayDesc281('على فاتورة #'+p.purchaseNo, supPayInfo281(p, pay, ctx281), pay.date), amount:-pay.amount }));   /* م281 */
     } else {
       rows.push({ date:p.date, type:'فاتورة شراء', kind:'inv', purchaseId:p.id, desc:'#'+p.purchaseNo+' — ⏳ كاش بانتظار الاعتماد المالي (قيمتها '+money(p.total)+') — غير محسوبة في المديونية', amount:0 });
@@ -18506,11 +18707,11 @@ function supplierStatement(supplierId){
     // م80: السداد على حساب المورد بيظهر كسداد وبيقلّل الرصيد
     // م106: الدفعة العامة نوعها «سداد دفعة» وبتعرض طريقة الدفع ورقم السند والملاحظات
     const isGeneral = e.kind==='payment' && /على الحساب/.test(e.reason||'');
-    const t = e.kind==='discount' ? 'خصم من المورد'
+    const t = e.kind==='discount' ? (e.corrOf ? '↩️ تصحيح خصم' : 'خصم من المورد')
       : (e.kind==='refund' ? 'استرداد رصيد'
-      : (e.kind==='payment' ? (isGeneral ? 'سداد دفعة' : 'سداد') : 'تسوية رصيد'));
+      : (e.kind==='payment' ? (e.corrOf ? '↩️ تصحيح سداد' : isGeneral ? 'سداد دفعة' : 'سداد') : 'تسوية رصيد'));
     const bits = [e.reason||''];
-    if(e.method)    bits.push('طريقة الدفع: '+e.method);
+    { const mt = (e.kind==='payment' && supFixAcc337(ctx281.expOf(e.id))) || e.method; if(mt) bits.push('طريقة الدفع: '+mt); }   /* م337 */
     if(e.voucherNo) bits.push('سند رقم: '+e.voucherNo);
     if(e.notes)     bits.push(e.notes);
     bits.push('بواسطة '+(e.by||'—'));
@@ -19000,7 +19201,7 @@ function supStmtItemsHTML(pu, forPrint, ctx, link, markRet, opt){   /* opt (تق
     <tfoot><tr><td colspan="3" style="font-weight:800">إجمالي الفاتورة</td><td style="font-weight:800">${money(pu.total)}</td><td></td></tr></tfoot></table>
     <div class="ss-sub">
       ${rets.map(r=>`<div>↩ <b>مرتجع:</b> ${escNote(r.name||'—')} ×${r.qty} = ${money(r.total)} · ${fmtDate(r.date)}${r.note ? ' · ' + escNote(r.note) : ''}</div>`).join('')}
-      ${pays.map(({ x, i })=>`<div>💵 <b>اتدفع:</b> ${money(x.amount)} · ${fmtDate(x.date)} ${supTime281(x.date)}${i.method ? ' · من ' + escNote(i.method) : ''} · بواسطة ${escNote(i.by || '—')}</div>`).join('')}
+      ${pays.map(({ x, i })=>`<div>${x.corrOf ? '↩️ <b>تصحيح سداد:</b>' : '💵 <b>اتدفع:</b>'} ${money(x.amount)} · ${fmtDate(x.date)} ${supTime281(x.date)}${i.method ? ' · من ' + escNote(i.method) : ''} · بواسطة ${escNote(i.by || '—')}${link ? supFixBtn337(ctx.expOf(x.id)) : ''}</div>`).join('')}
       ${out != null ? `<div><b>${left > 0.005 ? 'الباقي عليها: <span style="color:var(--danger)">' + money(left) + '</span>' : '✅ اتسددت كلها'}</b>${cov > 0.005 ? ` <span class="muted">(${left > 0.005 ? money(cov) + ' منها اتغطّت' : 'اتغطّت'} من السداد العام على الحساب)</span>` : ''}</div>` : ''}
     </div>
     ${forPrint ? '' : `<div style="display:flex;gap:8px;align-items:center;margin-top:6px">${purPhotoTag(pu)}<button class="btn btn-sm" onclick="openPurchaseView('${pu.id}')">فتح الفاتورة</button></div>`}`;
@@ -19904,8 +20105,8 @@ function supViewHTML281(supplierId){
   const b = supplierBalance(supplierId);
   const lastPurchase = purchases[0];
   let lastPayment = null;
-  purchases.forEach(p=>(p.payments||[]).forEach(pay=>{ if(!lastPayment || new Date(pay.date)>new Date(lastPayment.date)) lastPayment = pay; }));
-  supLedger(sup).forEach(e=>{ if(e.kind === 'payment' && (!lastPayment || new Date(e.date) > new Date(lastPayment.date))) lastPayment = e; });
+  purchases.forEach(p=>supPayLive337(p.payments).forEach(pay=>{ if(!lastPayment || new Date(pay.date)>new Date(lastPayment.date)) lastPayment = pay; }));
+  supPayLive337(supLedger(sup)).forEach(e=>{ if(e.kind === 'payment' && (!lastPayment || new Date(e.date) > new Date(lastPayment.date))) lastPayment = e; });
   const avgDays = supAvgPaymentDays(supplierId);
   const od = supOverdue281(supplierId), ag = supAging(supplierId);
   const mr = periodRange({ preset:'this_month' });
@@ -20032,17 +20233,17 @@ function supPayTabHTML281(sup){
   const ctx = supCtx281(sup.id), out = [];
   DB.purchases.filter(p=>p.supplierId === sup.id && purCountsInDebt(p)).forEach(p=>(p.payments || []).forEach(pay=>{
     const i = supPayInfo281(p, pay, ctx);
-    out.push({ date:pay.date, amount:Number(pay.amount) || 0, method:i.method, by:i.by, on:'فاتورة #' + p.purchaseNo, voucher:i.voucherNo, notes:i.notes });
+    out.push({ id:pay.id, fix:!!pay.corrOf, date:pay.date, amount:Number(pay.amount) || 0, method:i.method, by:i.by, on:'فاتورة #' + p.purchaseNo, voucher:i.voucherNo, notes:i.notes });
   }));
-  supLedger(sup).filter(e=>e.kind === 'payment' || e.kind === 'refund').forEach(e=>out.push({ date:e.date, amount:Number(e.amount) || 0, method:e.method || '', by:e.by || '',
+  supLedger(sup).filter(e=>e.kind === 'payment' || e.kind === 'refund').forEach(e=>out.push({ id:e.id, fix:!!e.corrOf, date:e.date, amount:Number(e.amount) || 0, method:(e.kind === 'payment' && supFixAcc337(ctx.expOf(e.id))) || e.method || '', by:e.by || '',
     on:e.kind === 'refund' ? '💰 استرداد رصيد (فلوس رجعتلنا)' : (e.reason || 'دفعة على الحساب'), voucher:e.voucherNo || '', notes:e.notes || '', refund:e.kind === 'refund' }));
   out.sort((a, b)=>new Date(b.date) - new Date(a.date));
   const tot = out.filter(x=>!x.refund).reduce((t, x)=>t + x.amount, 0);
   return `<div class="muted" style="font-size:12px;margin-bottom:6px">${out.length} حركة · إجمالي المدفوع للمورد: <b>${money(tot)}</b></div>
-  <table class="tcompact"><thead><tr><th>التاريخ والساعة</th><th>المبلغ</th><th>منين</th><th>على</th><th>بواسطة</th><th>سند / ملاحظات</th></tr></thead><tbody>
-    ${out.length ? out.map(x=>`<tr><td style="white-space:nowrap">${fmtDate(x.date)} ${supTime281(x.date)}</td><td style="font-weight:800;color:${x.refund ? 'var(--success)' : 'inherit'}">${money(x.amount)}</td>
-      <td>${escNote(x.method || '—')}</td><td>${escNote(x.on)}</td><td>${escNote(x.by || '—')}</td><td class="muted" style="font-size:11.5px">${escNote([x.voucher ? 'سند ' + x.voucher : '', x.notes].filter(Boolean).join(' · ') || '—')}</td></tr>`).join('')
-      : '<tr><td colspan="6" class="empty">لسه مفيش مدفوعات للمورد ده</td></tr>'}
+  <table class="tcompact"><thead><tr><th>التاريخ والساعة</th><th>المبلغ</th><th>منين</th><th>على</th><th>بواسطة</th><th>سند / ملاحظات</th><th></th></tr></thead><tbody>
+    ${out.length ? out.map(x=>`<tr><td style="white-space:nowrap">${fmtDate(x.date)} ${supTime281(x.date)}</td><td style="font-weight:800;color:${x.refund ? 'var(--success)' : x.fix ? 'var(--danger)' : 'inherit'}">${money(x.amount)}</td>
+      <td>${escNote(x.method || '—')}</td><td>${x.fix ? '↩️ تصحيح — ' : ''}${escNote(x.on)}</td><td>${escNote(x.by || '—')}</td><td class="muted" style="font-size:11.5px">${escNote([x.voucher ? 'سند ' + x.voucher : '', x.notes].filter(Boolean).join(' · ') || '—')}</td><td style="white-space:nowrap">${x.refund ? '' : supFixBtn337(ctx.expOf(x.id))}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">لسه مفيش مدفوعات للمورد ده</td></tr>'}
   </tbody></table>`;
 }
 function supRetTabHTML281(sup, returns, b){
@@ -20656,8 +20857,7 @@ function purAutoClose269(p, how){
    • إعادة فتح الفاتورة بعد كده مابتلمسش السداد ده (زي أي دفعة لمورد) — الاعتماد التاني بيخصم الفرق بس لو الفاتورة زادت. */
 function purCashNeed267(p){
   if(!p) return 0;
-  const returned = (DB.supplierReturns||[]).filter(r=>r.invoiceId===p.id).reduce((s,r)=>s+(r.payableReduction||0),0);
-  return Math.max(0, Math.round((p.total - purManualPaid(p) - returned)*100)/100);
+  return Math.max(0, Math.round((p.total - purManualPaid(p) - purReturned337(p))*100)/100);
 }
 function paSrcChanged267(pid){
   const p = DB.purchases.find(x=>x.id===pid), sel = document.getElementById('paSrcAcc'), hint = document.getElementById('paSrcHint');
@@ -21079,10 +21279,10 @@ async function saveSupplierPayment(supplierId){
 
   /* ===== كل التعديلات في الذاكرة مرة واحدة (من غير await) ===== */
   const supObj = DB.suppliers.find(s=>s.id===supplierId);
-  const supNm = (supObj||{}).name;
+  const supNm = (supObj||{}).name, expId337 = uid('exp');   /* م337: كل جزء من الدفعة (والخصم) مكتوب عليه سطر السداد بتاعه */
   if(discAmt>0){
     supObj.ledger = supObj.ledger || [];
-    supObj.ledger.push({ id:uid('sled'), kind:'discount', amount:discAmt, reason:discReason,
+    supObj.ledger.push({ id:uid('sled'), expId:paidTotal > 0 ? expId337 : undefined, kind:'discount', amount:discAmt, reason:discReason,
       date:new Date().toISOString(), by:actorName() });
   }
   const paidInvoices = [];
@@ -21103,7 +21303,7 @@ async function saveSupplierPayment(supplierId){
         if(remaining<=0) continue;   // مسدَّدة بالكامل — مابتتسددش تاني
         const toPay = Math.min(remaining, amount);
         p.payments = p.payments || [];
-        const spay = {id:uid('spay'), amount:toPay, date:new Date().toISOString(), by:actorName()};   /* م281: نفس تفاصيل السداد العام */
+        const spay = {id:uid('spay'), expId:expId337, amount:toPay, date:new Date().toISOString(), by:actorName()};   /* م281: نفس تفاصيل السداد العام */
         if(payMethodName) spay.method = payMethodName;
         if(voucherNo) spay.voucherNo = voucherNo;
         if(payNote) spay.notes = payNote;
@@ -21121,7 +21321,7 @@ async function saveSupplierPayment(supplierId){
     openingPaid = Math.round(amount*100)/100;
     if(openingPaid > 0.005){
       supObj.ledger = supObj.ledger || [];
-      supObj.ledger.push({ id:uid('sled'), kind:'payment', amount: openingPaid,
+      supObj.ledger.push({ id:uid('sled'), expId:expId337, kind:'payment', amount: openingPaid,
         reason: mode==='general' ? 'سداد دفعة على الحساب'
           : 'سداد على الرصيد الافتتاحي (الباقي بعد سداد الفواتير)',
         method: payMethodName,
@@ -21134,7 +21334,7 @@ async function saveSupplierPayment(supplierId){
     if(accSel) addFinMove(accSel.id, 'out', paidTotal, 'supplier', 'سداد مورد: '+supNm);
     // also log as an expense so it reflects in accounts/reports
     // م80: supplierId متسجّل على المصروف — عشان أي مراجعة تقدر تطابق المدفوع من الخزنة بالمحسوب على المورد
-    supExp = {id:uid('exp'), expNo:expNo280 || nextExpNo(), txnType:'supplier_payment', category:'سداد مورد',
+    supExp = {id:expId337, expNo:expNo280 || nextExpNo(), txnType:'supplier_payment', category:'سداد مورد',
       amount: paidTotal, note: supNm, description:'سداد للمورد '+supNm, supplierId,
       accountId:accSel?accSel.id:null, payAccount:accSel?accSel.name:null, date:new Date().toISOString(),
       recordedBy:actorName(), system:true};
@@ -21240,6 +21440,266 @@ async function saveSupplierAdjust(supplierId){
   pushNotif({ category:'financial', type:'supplier_adjust', priority:'critical', amount:Math.abs(diff),
     action:'تسوية رصيد المورد '+sup.name+': '+money(cur)+' ← '+money(correct)+' — '+reason, refType:'expense' });
   closeModal(); toast('اتسجلت التسوية — الرصيد بقى '+money(correct)); openSupplierDetail(supplierId); refreshContent();
+}
+
+/* ============ م337: ↩️ تصحيح سداد مورد (سيف 16/12: «سددت لمورد غلط، أو من خزنة غلط — أعكسها إزاي؟») ============
+   الوحدة = سطر «سداد مورد» في المصروفات (الفلوس اللي خرجت مرة واحدة)، ومعاه أجزاؤه على الفواتير/حساب المورد.
+     acc  الخزنة غلط    ⇒ حركتين «تصحيح» بين الخزنتين (داخلية). المورد والفاتورة مابيتلمسوش.
+     move المورد/الفاتورة غلط ⇒ سطور بالسالب على الغلط + سداد جديد على الصح. الخزنة مابتتلمسش.
+     back الفلوس رجعت    ⇒ سطور بالسالب على المورد + الفلوس تدخل الخزنة (أو ترجع للعهدة).
+   عكس مش حذف: ولا سطر قديم بيتعدّل — التصحيح سطور جديدة بتاريخ يومها (الشهور المقفولة ثابتة)، والحالة بتتقري منها (supFixIx337).
+   أرقام السطور الجديدة مشتقة من القديم ⇒ جهازين بيصححوا نفس السداد مايكتبوهاش مرتين، وقبل الكتابة بنسأل السيرفر (محتاج نت). */
+function supPayLive337(list){   /* الدفعات الشغالة: من غير سطور التصحيح ولا اللي اتعكس */
+  const a = (list || []).filter(Boolean), dead = new Set(a.map(x=>x.corrOf).filter(Boolean));
+  return a.filter(x=>!x.corrOf && !dead.has(x.id));
+}
+/* كل سداد ⇐ أجزاؤه. الجديد مربوط (payId / expId) · القديم: كل اللي اتكتب معاه في نفس اللحظة لنفس المورد ومجموعه = السداد بالظبط */
+function supPayLinks337(supplierId){
+  const cand = [], byExp = new Map(), byPay = new Map();
+  DB.purchases.forEach(p=>{ if(p && p.supplierId === supplierId) (p.payments || []).forEach(x=>{ if(x && !x.auto && !x.corrOf) cand.push({ p, x, t:new Date(x.date).getTime() }); }); });
+  supLedger(DB.suppliers.find(s=>s.id === supplierId)).forEach(x=>{ if(x && x.kind === 'payment' && !x.corrOf) cand.push({ p:null, x, t:new Date(x.date).getTime() }); });
+  const rows = DB.expenses.filter(e=>e && e.supplierId === supplierId && expTxnType(e) === 'supplier_payment' && !e.corrOf);
+  const own = new Set(rows.map(e=>e.payId).filter(Boolean));
+  rows.forEach(e=>{
+    const t = new Date(e.date).getTime();
+    let parts = cand.filter(c=>c.x.expId === e.id);
+    if(!parts.length) parts = cand.filter(c=>e.payId ? c.x.id === e.payId : (!c.x.expId && !own.has(c.x.id) && Math.abs(c.t - t) < 3000));
+    if(!parts.length || Math.abs(parts.reduce((s, c)=>s + (Number(c.x.amount) || 0), 0) - (Number(e.amount) || 0)) > 0.01) return;
+    byExp.set(e.id, parts); parts.forEach(c=>byPay.set(c.x.id, e));
+  });
+  return { byExp, byPay };
+}
+/* اللي اتصحح: rev = السداد ⇐ سطر العكس · acc = السداد ⇐ حركات تغيير الخزنة */
+let _supFixIx337 = null;
+function supFixIx337(){
+  const E = DB.expenses, M = DB.finMoves, k = [E.length, (E[E.length - 1] || {}).id, M.length, (M[M.length - 1] || {}).id].join('|');
+  if(_supFixIx337 && _supFixIx337.k === k) return _supFixIx337;
+  const rev = new Map(), acc = new Map();
+  E.forEach(e=>{ if(e && e.corrOf) rev.set(e.corrOf, e); });
+  M.forEach(m=>{ if(m && m.refSupPay && m.kind === 'correction' && m.type === 'out'){ if(!acc.has(m.refSupPay)) acc.set(m.refSupPay, []); acc.get(m.refSupPay).push(m); } });
+  const sq = m=>Number((/-(\d+)-out$/.exec(m.id) || [])[1]) || 0;   // الترتيب من الرقم — ساعة الجهاز ممكن تكون غلط
+  acc.forEach(l=>l.sort((a, b)=>sq(a) - sq(b)));
+  return _supFixIx337 = { k, rev, acc };
+}
+function supFixAccId337(e){ const l = e ? supFixIx337().acc.get(e.id) : null; return l ? l[l.length - 1].accountId : null; }
+function supFixAcc337(e){ const id = supFixAccId337(e), a = id ? DB.finAccounts.find(x=>x.id === id) : null; return a ? a.name : ''; }
+function supFixable337(e){ return !!e && expTxnType(e) === 'supplier_payment' && !!e.supplierId && !e.corrOf && Number(e.amount) > 0; }
+function supFixBtn337(e){
+  if(!supFixable337(e)) return '';
+  if(supFixIx337().rev.has(e.id)) return ' <span class="tag tag-cancel" style="font-size:10px">↩️ اتصحح</span>';
+  return can('sup.pay_fix') ? ` <button class="btn btn-sm" onclick="event.stopPropagation();openSupPayFix337('${e.id}')">↩️ تصحيح السداد</button>` : '';
+}
+const supFixKey337 = e => String(e.id).replace(/_/g, '-');
+/* ينفع يتصحح من الأساس؟ (قبل اختيار النوع) */
+function supFixStart337(expId){
+  const e = DB.expenses.find(x=>x && x.id === expId), no = m=>({ err:m });
+  if(!supFixable337(e)) return no('السطر ده مش سداد مورد ينفع يتصحح');
+  if(supFixIx337().rev.has(e.id)) return no('السداد ده اتصحح قبل كده');
+  const s1 = DB.suppliers.find(s=>s.id === e.supplierId);
+  if(!s1) return no('المورد بتاع السداد ده مش موجود');
+  const cus = e.fromCustody ? DB.custodies.find(c=>c.id === e.fromCustody) : null;
+  if(e.fromCustody && (!cus || cus.status !== 'open')) return no('السداد ده من عهدة اتقفلت — مش هينفع يتصحح من هنا (اعمل تسوية للمورد)');
+  const parts = supPayLinks337(s1.id).byExp.get(e.id);
+  if(!parts) return no('مش قادر أحدد السداد القديم ده اتسجل على أنهي فاتورة — اعمل تسوية رصيد للمورد بدل التصحيح');
+  const curId = cus ? null : (supFixAccId337(e) || e.accountId || null), t0 = new Date(e.date).getTime();
+  /* خصم اتسجل مع السداد نفسه ⇐ بيتنقل أو يتلغي معاه */
+  const discs = supLedger(s1).filter(x=>x && x.kind === 'discount' && !x.corrOf && (x.expId ? x.expId === e.id : Math.abs(new Date(x.date).getTime() - t0) < 3000));
+  return { discs, D:_r2_207(discs.reduce((a, x)=>a + (Number(x.amount) || 0), 0)), e, N:_r2_207(Number(e.amount) || 0), s1, cus, parts, curId, cur:curId ? DB.finAccounts.find(a=>a.id === curId) || null : null };
+}
+/* الخطة: بترجّع اللي هيحصل (للمعاينة) أو سبب الرفض — نفس الدالة قبل التنفيذ بالظبط */
+function supFixPlan337(expId, kind, o){
+  const st = supFixStart337(expId), no = m=>({ err:m });
+  if(st.err) return st;
+  const { e, N, D, s1, cus, parts, curId, cur } = st;
+  const plan = Object.assign(st, { kind, lines:[], warn:[], seq:(supFixIx337().acc.get(e.id) || []).length + 1 });
+  const accLine = (a, d)=>plan.lines.push([a.name, accBalance(a.id), _r2_207(accBalance(a.id) + d)]);
+  const supLine = (s, d)=>plan.lines.push(['حساب ' + s.name, supplierBalance(s.id).balance, _r2_207(supplierBalance(s.id).balance + d), 1]);
+  const openNote = ()=>{ const l = parts.filter(c=>c.p && !c.p.extKind && purManualPaid(c.p) - (Number(c.x.amount) || 0) <= 0.005).map(c=>'#' + c.p.purchaseNo); if(l.length) plan.warn.push('فاتورة ' + l.join(' · ') + ' هترجع مش متسددة'); };
+  if(kind === 'acc'){
+    if(cus) return no('السداد ده من عهدة مش من خزنة — لو غلط اختار «الفلوس رجعت» وسدد من الصح');
+    const to = liveAccounts().find(a=>a.id === o.accId);
+    if(!to) return no('اختار الخزنة الصح');
+    if(to.id === curId) return no('دي نفس الخزنة المسجّلة على السداد');
+    if(!cur) return no('السداد ده مش مسجّل عليه خزنة');
+    if(cur.archived) return no('الخزنة «' + cur.name + '» مؤرشفة — رجّعها الأول');
+    plan.to = to; accLine(cur, N); accLine(to, -N);
+    if(accBalance(to.id) - N < -0.005) plan.warn.push('رصيد «' + to.name + '» هيبقى بالسالب — راجع إنها الخزنة الصح');
+  } else if(kind === 'move'){
+    const s2 = DB.suppliers.find(s=>s.id === o.supId), p2 = o.purId ? DB.purchases.find(p=>p.id === o.purId) : null;
+    if(!s2) return no('اختار المورد الصح');
+    const same = s2.id === s1.id;
+    if(same && (p2 ? parts.some(c=>c.p && c.p.id === p2.id) : !o.purId && parts.every(c=>!c.p))) return no('ده نفس المكان اللي السداد متسجل عليه — اختار مورد أو فاتورة تانية');
+    if(o.purId && (!p2 || p2.supplierId !== s2.id || !(purchaseOutstanding(p2) > 0.005))) return no('الفاتورة دي مش على المورد ده أو مالهاش متبقي — اختار تاني');
+    /* سقف الفاتورة زي السداد العادي (م269): المتبقي عليها ومديونية المورد — والزيادة على حساب المورد */
+    const onInv = p2 ? _r2_207(Math.min(N, purchaseOutstanding(p2), Math.max(0, supplierBalance(s2.id).balance + (same ? N : -D)))) : 0;
+    Object.assign(plan, { s2, p2, same, onInv, onAcc:_r2_207(N - onInv) });
+    if(!same){ supLine(s1, N + D); supLine(s2, -(N + D)); if(D > 0.005) plan.warn.push('الخصم ' + money(D) + ' اللي اتسجل مع السداد هيتنقل معاه'); }
+    openNote();
+    if(onInv > 0.005) plan.warn.push('فاتورة #' + p2.purchaseNo + ' هيتسدد عليها ' + money(onInv) + (p2.extKind || !purIsCredit(p2) ? '' : ' وتتقفل'));
+    if(plan.onAcc > 0.005) plan.warn.push(money(plan.onAcc) + ' هيتسجل دفعة على حساب «' + s2.name + '»');
+    const left = _r2_207(supplierBalance(s2.id).balance - (same ? 0 : N + D));
+    if(left < -0.005) plan.warn.push('هيبقى لينا عنده «' + s2.name + '» ' + money(-left));
+  } else if(kind === 'back'){
+    const toCus = !!cus && o.backId === 'cus', to = toCus ? null : liveAccounts().find(a=>a.id === o.backId);
+    if(!toCus && !to) return no('اختار الفلوس رجعت في أنهي خزنة');
+    Object.assign(plan, { to, toCus });
+    if(toCus) plan.lines.push(['المتاح في ' + custodyPayLabel(cus), custodyAvailable(cus), _r2_207(custodyAvailable(cus) + N)]); else accLine(to, N);
+    supLine(s1, N + D); openNote();
+    if(D > 0.005) plan.warn.push('الخصم ' + money(D) + ' اللي اتسجل مع السداد هيتلغي معاه');
+  } else return no('اختار إيه اللي حصل الأول');
+  return plan;
+}
+/* حجز ذرّي: أول جهاز يكتب «بدأ تصحيح السداد ده» في سجل العمليات هو اللي يكمّل (insert — الرقم المكرر بيترفض من القاعدة نفسها).
+   من غيره جهازين يصححوا نفس السداد بطريقتين في نفس الثانية كانوا بيعملوا فلوس من العدم. الرقم فيه ترتيب التصحيح (seq).
+   shortcut: جهاز حجز ووقع قبل ما يكمّل ⇐ السداد ده مايتصححش من غيره — وقتها تسوية رصيد بإيد صاحب المركز. */
+const _spfTok337 = uid('spf');
+async function supFixClaim337(id, text){
+  const row = { id, text, actor:actorName(), role:session ? ROLE_LABEL[session.role] : '—', staffId:(session && session.staffId) || null, device:deviceInfo(), date:new Date().toISOString(), spf:_spfTok337 };
+  let res = null;
+  try{ res = await sb.from(TABLE_MAP.activityLog).insert({ id, data:row }); }catch(e){ return { off:true }; }
+  if(res && !res.error) return { ok:true };
+  if(!res || !(String(res.error.code) === '23505' || /duplicate key/i.test(String(res.error.message)))) return { off:true };
+  const r = await srvRow283('activityLog', id);
+  if(!r.ok) return { off:true };
+  return r.data && r.data.spf === _spfTok337 ? { ok:true } : { by:r.data || {} };   /* حجزنا إحنا والرد كان ضاع ⇐ نكمّل */
+}
+var _spf337 = null;
+function openSupPayFix337(expId){
+  _spf337 = null;
+  if(!can('sup.pay_fix')){ toast('مالكش صلاحية تصحيح سداد الموردين', true); return; }
+  const st = supFixStart337(expId);
+  if(st.err){ toast(st.err, true); return; }
+  const { e, cus, parts, curId } = st, accs = liveAccounts();
+  const accOpt = (a, sel)=>`<option value="${escAttr(a.id)}" ${sel ? 'selected' : ''}>${escNote(a.name)} (${money(accBalance(a.id))})</option>`;
+  const k = (id, t, d, off)=>`<label style="display:flex;gap:9px;align-items:flex-start;padding:8px 0;border-bottom:1px solid var(--border);${off ? 'opacity:.5' : 'cursor:pointer'}">
+    <input type="radio" name="spfKind" id="spfK_${id}" value="${id}" ${off ? 'disabled' : ''} onchange="spfPrev337()" style="margin-top:4px;width:17px;height:17px;flex-shrink:0"><span><b>${t}</b><div class="muted" style="font-size:12px;line-height:1.7">${d}</div></span></label>`;
+  _spf337 = { expId };
+  openModal(`<h3>↩️ تصحيح سداد ${e.expNo ? '#' + escNote(e.expNo) : ''}</h3>
+    <div class="card" style="padding:10px 13px;margin-bottom:10px;font-size:13px;line-height:1.9">
+      <b style="font-size:16px">${money(e.amount)}</b> للمورد <b>${escNote(supName(e.supplierId))}</b><br>
+      <span class="muted">من ${escNote(cus ? custodyPayLabel(cus) : supFixAcc337(e) || e.payAccount || '—')} · ${fmtDateTime(e.date)} · ${parts.map(c=>c.p ? 'فاتورة #' + escNote(c.p.purchaseNo) + ' (' + money(c.x.amount) + ')' : 'على الحساب (' + money(c.x.amount) + ')').join(' · ')}</span></div>
+    <label class="f-label">إيه اللي حصل؟</label>
+    ${k('acc', 'الخزنة غلط', 'المورد صح، بس الفلوس طلعت فعلاً من خزنة تانية.', !!cus)}
+    ${k('move', 'المورد أو الفاتورة غلط', 'الفلوس وصلت للمورد الصح فعلاً، بس اتسجلت على مورد أو فاتورة تانية. الخزنة مش هتتغير.')}
+    ${k('back', 'الفلوس رجعت', 'المورد رجّع الفلوس، أو السداد ماحصلش أصلاً. لو الفلوس لسه عند المورد الغلط، استنى لحد ما ترجع.')}
+    <div id="spfBoxAcc" style="display:none;margin-top:10px"><div class="form-row"><label class="f-label">الخزنة اللي الفلوس طلعت منها فعلاً</label>
+      <select class="f" id="spfAcc" onchange="spfPrev337()"><option value="">— اختار —</option>${accs.filter(a=>a.id !== curId).map(a=>accOpt(a)).join('')}</select></div></div>
+    <div id="spfBoxMove" style="display:none;margin-top:10px">
+      <div class="form-row"><label class="f-label">المورد الصح</label><select class="f" id="spfSup" ${SUP_SS282} data-ss-blank onchange="spfSup337()"><option value="">— اختار المورد —</option>${activeSuppliers().map(s=>supOpt282(s)).join('')}</select></div>
+      <div class="form-row"><label class="f-label">على أنهي فاتورة؟</label><select class="f" id="spfInv" onchange="spfPrev337()"><option value="">على حساب المورد (من غير فاتورة)</option></select></div></div>
+    <div id="spfBoxBack" style="display:none;margin-top:10px"><div class="form-row"><label class="f-label">رجعت فين؟</label>
+      <select class="f" id="spfBack" onchange="spfPrev337()">${cus ? `<option value="cus" selected>${escNote(custodyPayLabel(cus))}</option>` : accs.some(a=>a.id === curId) ? '' : '<option value="">— اختار —</option>'}${accs.map(a=>accOpt(a, !cus && a.id === curId)).join('')}</select></div></div>
+    <div class="form-row" style="margin-top:10px"><label class="f-label">السبب * (إلزامي — بيتسجل باسمك)</label><input class="f" id="spfReason" autocomplete="off" placeholder="مثال: اتسجلت على مورد تاني بالغلط"></div>
+    <div id="spfPrev" style="margin-bottom:12px"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="saveSupPayFix337()">تنفيذ التصحيح</button>`);
+}
+function spfKind337(){ return ['acc','move','back'].find(x=>{ const r = document.getElementById('spfK_' + x); return r && r.checked; }) || ''; }
+function spfVals337(){ const v = id=>(document.getElementById(id) || {}).value || ''; return { accId:v('spfAcc'), supId:v('spfSup'), purId:v('spfInv'), backId:v('spfBack'), reason:String(v('spfReason')).trim() }; }
+function spfSup337(){
+  const sel = document.getElementById('spfInv'), sid = (document.getElementById('spfSup') || {}).value || '';
+  if(sel) sel.innerHTML = '<option value="">على حساب المورد (من غير فاتورة)</option>' + DB.purchases.filter(p=>p.supplierId === sid && purCountsInDebt(p) && purchaseOutstanding(p) > 0.005)
+    .sort((a, b)=>new Date(b.date) - new Date(a.date)).map(p=>`<option value="${escAttr(p.id)}">#${escNote(p.purchaseNo)} · ${fmtDate(p.date)} · متبقي ${money(purchaseOutstanding(p))}</option>`).join('');
+  spfPrev337();
+}
+function spfPrev337(){
+  const kind = spfKind337(), box = document.getElementById('spfPrev');
+  [['Acc','acc'],['Move','move'],['Back','back']].forEach(([b, x])=>{ const d = document.getElementById('spfBox' + b); if(d) d.style.display = kind === x ? '' : 'none'; });
+  if(!box) return;
+  if(!kind || !_spf337){ box.innerHTML = ''; return; }
+  const pl = supFixPlan337(_spf337.expId, kind, spfVals337());
+  const bal = (v, sup)=>sup ? (v < -0.005 ? 'لينا ' + money(-v) : 'علينا ' + money(v)) : money(v);
+  box.innerHTML = pl.err ? `<div class="muted" style="font-size:12.5px">${escNote(pl.err)}</div>` : `<div class="card" style="padding:10px 13px;font-size:13px;line-height:2"><b>اللي هيحصل:</b>
+    ${pl.lines.map(([l, b, a, sup])=>`<div class="flex-between" style="gap:10px;flex-wrap:wrap"><span>${escNote(l)}</span><span>${bal(b, sup)} ← <b>${bal(a, sup)}</b></span></div>`).join('')}
+    ${pl.warn.map(x=>`<div>• ${escNote(x)}</div>`).join('')}</div>`;
+}
+/* السداد اتشال من على الفاتورة: لو مفيش غيره ترجع مفتوحة مالياً — ولو ماكانتش اتراجعت ترجع «بانتظار المراجعة» */
+function purFixReopen337(p){
+  if(p.extKind || purIsPaid(p)) return;
+  if(p.finApproved === true) p.finApproved = false;
+  delete p.finApprovedBy; delete p.finApprovedAt; delete p.finAutoClosed;
+  if(p.status === 'approved' && !p.approvedAt && !p.approvedBy) p.status = 'pending';
+}
+async function saveSupPayFix337(){
+  if(!can('sup.pay_fix')){ toast('مالكش صلاحية تصحيح سداد الموردين', true); return; }
+  if(!_spf337) return;
+  const expId = _spf337.expId, kind = spfKind337(), o = spfVals337();
+  const pre = supFixPlan337(expId, kind, o);
+  if(pre.err){ toast(pre.err, true); return; }
+  if(!o.reason){ toast('اكتب سبب التصحيح — إلزامي', true); return; }
+  const OFF = 'تصحيح السداد محتاج نت عشان نتأكد إن محدش صححه من جهاز تاني — جرّب تاني';
+  const key = supFixKey337(pre.e), revId = 'exprv-' + key, mvId = 'fmtr-' + key + '-' + pre.seq;
+  const nos = kind === 'acc' ? [] : await reserveExpNos(kind === 'move' ? 2 : 1);   /* قبل قراية السيرفر — مفيش await بعدها لحد آخر تعديل */
+  const purs = [...new Set(pre.parts.map(c=>c.p && c.p.id).concat(pre.p2 ? pre.p2.id : null).filter(Boolean))];
+  const [cu, ...ps] = await Promise.all([pre.cus ? custodyServerRow263(pre.cus.id) : { ok:true, data:null }, ...purs.map(id=>srvRow283('purchases', id))]);
+  if(!cu.ok || ps.some(x=>!x.ok)){ toast(OFF, true); return; }
+  if(purs.some((id, i)=>{ const p = DB.purchases.find(x=>x.id === id); return p && ps[i].data && Math.abs(purManualPaid(ps[i].data) - purManualPaid(p)) > 0.005; })){ toast('اتسجّلت دفعة على الفاتورة من جهاز تاني — اعمل تحديث للبيانات وجرّب تاني', true); return; }
+  if(cu.data){ const c = DB.custodies.find(x=>x.id === pre.cus.id); if(c) custodyAdoptServer263(c, cu.data); }
+  { const q = supFixPlan337(expId, kind, o); if(q.err){ toast(q.err, true); refreshContent(); return; } }   /* العهدة اتقفلت مثلاً ⇐ مانحجزش على الفاضي */
+  const cl = await supFixClaim337('spf-' + key + '-' + pre.seq, '⏳ بدأ تصحيح سداد' + (pre.e.expNo ? ' #' + pre.e.expNo : '') + ' — ' + pre.s1.name + ' ' + money(pre.N));
+  if(cl.off){ toast(OFF, true); return; }
+  if(cl.by){ toast('السداد ده اتصحح من جهاز تاني' + (cl.by.actor ? ' (' + cl.by.actor + ' · ' + fmtDateTime(cl.by.date) + ')' : '') + ' — اعمل تحديث للبيانات وبص عليه', true); return; }
+  /* ===== من هنا لحد الحفظ: مفيش await ===== */
+  const pl = supFixPlan337(expId, kind, o);   // السجلات ممكن اتبدّلت بالمزامنة وإحنا مستنيين
+  if(pl.err || pl.seq !== pre.seq){ toast(pl.err || 'السداد اتغيّر وإحنا بنحفظ — افتحه تاني', true); refreshContent(); return; }
+  const { e, N, s1, parts, cus } = pl, now = new Date().toISOString(), by = actorName(), tag = 'تصحيح سداد' + (e.expNo ? ' #' + e.expNo : '');
+  const from = cus ? custodyPayLabel(cus) : (pl.cur ? pl.cur.name : (e.payAccount || '—')), keys = new Set();
+  const fm = (id, acc, type, k2, note)=>{ DB.finMoves.push({ id, accountId:acc, type, amount:N, kind:k2, note, actor:by, date:now, refSupPay:e.id }); keys.add('finMoves'); };
+  let text = '';
+  if(kind === 'acc'){
+    fm(mvId + '-in', pl.cur.id, 'in', 'correction', tag + ' — ' + s1.name + ' (منقول لـ' + pl.to.name + ')');
+    fm(mvId + '-out', pl.to.id, 'out', 'correction', tag + ' — ' + s1.name + ' (منقول من ' + pl.cur.name + ')');
+    text = tag + ' ' + money(N) + ' للمورد ' + s1.name + ': اتنقل من «' + pl.cur.name + '» لـ«' + pl.to.name + '»';
+  } else {
+    const base = { txnType:'supplier_payment', category:'سداد مورد', date:now, recordedBy:by, system:true, notes:o.reason };
+    const viaCus = !!cus && (pl.toCus || kind === 'move'), backAcc = kind === 'back' && !pl.toCus ? pl.to : null;
+    const where = backAcc ? backAcc.name : from, wentTo = kind === 'back' ? 'الفلوس رجعت' : 'اتنقل ' + (pl.same ? 'لفاتورة تانية' : 'للمورد ' + pl.s2.name);
+    /* (أ) عكس الغلط */
+    const rev = Object.assign({ id:revId, expNo:nos[0], amount:-N, note:s1.name, supplierId:s1.id, corrOf:e.id, description:'↩️ ' + tag + ' للمورد ' + s1.name + ' — ' + wentTo,
+      accountId:viaCus ? null : backAcc ? backAcc.id : pl.curId, payAccount:where }, viaCus ? { fromCustody:cus.id } : {}, base);
+    const invs = parts.filter(c=>c.p);
+    if(invs.length === 1){ rev.purchaseId = invs[0].p.id; rev.purchaseNo = invs[0].p.purchaseNo; }
+    DB.expenses.push(rev); keys.add('expenses');
+    parts.forEach(c=>{
+      const x = { id:'rv-' + c.x.id, amount:-(Number(c.x.amount) || 0), date:now, by, method:where, notes:o.reason, corrOf:c.x.id, expId:rev.id };
+      if(c.p){
+        c.p.payments.push(x); purFixReopen337(c.p); keys.add('purchases');
+        purLog(c.p, 'pay_fix', [{ field:'السداد', before:money(c.x.amount) + ' من ' + escNote(from), after:escNote(wentTo) + (kind === 'back' ? ' في ' + escNote(where) : '') }], escNote(o.reason));
+      } else { s1.ledger.push(Object.assign(x, { kind:'payment', reason:tag + ' — ' + wentTo })); keys.add('suppliers'); }
+    });
+    if(!pl.same) pl.discs.forEach(d=>{ s1.ledger.push({ id:'rv-' + d.id, kind:'discount', amount:-(Number(d.amount) || 0), reason:tag + ' — الخصم اللي كان معاه', date:now, by, corrOf:d.id, expId:rev.id }); keys.add('suppliers'); });
+    if(backAcc) fm('fmrv-' + key, backAcc.id, 'in', 'supplier', '↩️ رجوع سداد المورد ' + s1.name + (e.expNo ? ' #' + e.expNo : ''));
+    const useOf = (id, amt, sp, ex, inv)=>{
+      cus.uses = custodyUses(cus).concat([Object.assign({ id, kind:'supplier_payment', name:'سداد ' + sp.name, expId:ex.id, expNo:ex.expNo, supplierId:sp.id, supplierName:sp.name, invoices:inv, amount:amt, voucherNo:null, at:now, by }, amt < 0 ? { corrOf:e.id } : {})]);
+      keys.add('custodies');
+    };
+    if(viaCus) useOf('cuserv-' + key, -N, s1, rev, []);
+    /* (ب) السداد على الصح — بنفس شكل أي سداد مورد، من نفس الخزنة ومن غير حركة خزنة */
+    if(kind === 'move'){
+      const { s2, p2, onInv, onAcc } = pl, src = cus ? { fromCustody:cus.id } : {};
+      const ex = Object.assign({ id:'expmv-' + key, expNo:nos[1], amount:N, note:s2.name, supplierId:s2.id, movedFrom:e.id, accountId:cus ? null : pl.curId, payAccount:from,
+        description:'سداد ' + (onInv > 0.005 ? 'فاتورة شراء #' + p2.purchaseNo + ' ' : '') + 'للمورد ' + s2.name + ' — منقول من ' + (pl.same ? 'فاتورة تانية' : 'المورد ' + s1.name) + ' (' + tag + ')' }, src, base);
+      if(onInv > 0.005){ ex.purchaseId = p2.id; ex.purchaseNo = p2.purchaseNo; }
+      DB.expenses.push(ex);
+      const x = { date:now, by, method:from, notes:o.reason, expId:ex.id };
+      if(onInv > 0.005){
+        p2.payments = p2.payments || []; p2.payments.push(Object.assign({ id:'mv-' + key, amount:onInv }, x, cus ? src : { accountId:pl.curId })); keys.add('purchases');
+        purLog(p2, 'pay_fix', [{ field:'السداد', before:'—', after:money(onInv) + ' من ' + escNote(from) + ' — منقول من ' + (pl.same ? 'فاتورة تانية' : 'المورد ' + escNote(s1.name)) }], escNote(o.reason));
+        purAutoClose269(p2, 'تصحيح سداد');
+      }
+      if(onAcc > 0.005){ s2.ledger = s2.ledger || []; s2.ledger.push(Object.assign({ id:'mvl-' + key, kind:'payment', amount:onAcc, reason:'سداد دفعة على الحساب — ' + tag }, x)); keys.add('suppliers'); }
+      if(!pl.same && pl.D > 0.005){ s2.ledger = s2.ledger || []; s2.ledger.push({ id:'mvd-' + key, kind:'discount', amount:pl.D, reason:pl.discs.map(d=>d.reason).filter(Boolean).join(' · ') + ' (منقول من المورد ' + s1.name + ')', date:now, by, expId:ex.id }); keys.add('suppliers'); }
+      if(cus) useOf('cusemv-' + key, N, s2, ex, onInv > 0.005 ? [{ purchaseId:p2.id, purchaseNo:p2.purchaseNo, amount:onInv }] : []);
+    }
+    text = tag + ' ' + money(N) + ' — المورد ' + s1.name + ': ' + wentTo + (kind === 'back' ? ' في ' + where : pl.onInv > 0.005 ? ' (فاتورة #' + pl.p2.purchaseNo + ')' : ' (على الحساب)');
+  }
+  /* الأسامي مكتوبة صريحة: حماية قطع النور (_opKeysOf) بتعرف منها الجداول اللي لازم تتسجل على الجهاز مع بعض */
+  const sv = (k2, go)=>keys.has(k2) ? go() : null;
+  await Promise.all([sv('purchases', ()=>saveKey('purchases', DB.purchases)), sv('suppliers', ()=>saveKey('suppliers', DB.suppliers)), sv('custodies', ()=>saveKey('custodies')),
+    sv('finMoves', ()=>saveKey('finMoves', DB.finMoves)), sv('expenses', ()=>saveKey('expenses', DB.expenses))]);
+  await logAction('↩️ ' + text + ' — السبب: ' + o.reason);
+  notify('supplier_pay_fix', '↩️ ' + text, { category:'financial', refType:'supplier', refId:s1.id, amount:N, reason:o.reason });
+  if(cus) custodyCheckAlerts263(DB.custodies.find(c=>c.id === cus.id) || cus);
+  _spf337 = null; closeModal(); toast('اتصحح السداد — ' + text); refreshContent();
 }
 
 /* ============ م270: 📷 صور فاتورة المورد (طلب سيف 2026-11-10) ============
@@ -24931,7 +25391,7 @@ function renderFinance(){
   const EXP_KINDS277 = [['expense','مصروفات'],['advance','سلف'],['reward','مكافآت'],['salary','مرتبات']];
   const expBy277 = EXP_KINDS277.map(([k, l])=>[l, Math.round(pm.filter(m=>m.kind===k).reduce((s,m)=>s+(m.type==='in' ? -1 : 1)*(Number(m.amount)||0),0)*100)/100]);
   const expensesOut = Math.round(expBy277.reduce((s,x)=>s+x[1],0)*100)/100;
-  const supplierOut = pm.filter(m=>m.kind==='supplier'||m.kind==='purchase').reduce((s,m)=>s+m.amount,0);
+  const supplierOut = pm.filter(m=>m.kind==='supplier'||m.kind==='purchase').reduce((s,m)=>s+(m.type==='in' ? -1 : 1)*m.amount,0);   /* م337: السداد اللي رجع بيتخصم */
   const extDeposits = pm.filter(m=>m.kind==='deposit').reduce((s,m)=>s+m.amount,0) - pm.filter(m=>m.kind==='reversal' && m.partnerId && m.type==='out').reduce((s,m)=>s+m.amount,0);   /* م333: التمويل الملغي مش إيداع */
   /* م127: عرابين العملاء — واردة في سجل الحركات وبسطر واضح في التقرير */
   const custDeps = pm.filter(m=>m.kind==='cust_deposit').reduce((s,m)=>s+m.amount,0);
@@ -26183,8 +26643,10 @@ function accJournalMore309(post, ctx){
     if(t > 0) post({ t:'purchase', id:pu.id, no:pu.purchaseNo || '', label:lbl }, pu.date, [{ code:pu.extKind ? '1283' : '2186', dr:t, memo:lbl }, { code:sup, cr:t, memo:lbl }]);
     (pu.payments || []).forEach(pay=>{
       const a = accR2_309(pay && pay.amount);
-      if(!(a > 0)) return;
-      const noMoney = (pay.auto && !pay.finMoveId) || (pu.extKind && !pay.finMoveId && !pay.accountId && !pay.fromCustody);
+      if(!a) return;   /* م337: سطر تصحيح السداد بالسالب ⇐ post بيقلب الطرفين */
+      /* م337: العكس على نفس حساب الأصل · وسداد قطعة خارجية من صفحة المورد (عليه «بواسطة») فلوسه خرجت فعلاً */
+      const o337 = pay.corrOf ? (pu.payments.find(x=>x && x.id === pay.corrOf) || pay) : pay;
+      const noMoney = (o337.auto && !o337.finMoveId) || (pu.extKind && !o337.finMoveId && !o337.accountId && !o337.fromCustody && !o337.by);
       post({ t:'purPay', id:pu.id + '|' + (pay.id || ''), no:pu.purchaseNo || '', label:'سداد ' + lbl }, pay.date || pu.date, [{ code:sup, dr:a }, { code:noMoney ? '2185' : '2181', cr:a }]);
     });
   });
@@ -26193,7 +26655,7 @@ function accJournalMore309(post, ctx){
     const tt = e ? expTxnType(e) : '';
     if(!e || !e.fromCustody || (tt !== 'purchase_payment' && tt !== 'supplier_payment')) return;
     const a = accR2_309(e.amount);
-    if(a > 0) post({ t:'custodyPay', id:e.id, no:e.expNo || '', label:'سداد مورد من عهدة' }, e.date, [{ code:'2181', dr:a }, { code:accCustodyCode309(e.fromCustody), cr:a }]);
+    if(a) post({ t:'custodyPay', id:e.id, no:e.expNo || '', label:'سداد مورد من عهدة' }, e.date, [{ code:'2181', dr:a }, { code:accCustodyCode309(e.fromCustody), cr:a }]);
   });
   /* F — كشف المورد (سداد على الحساب · خصم · تسوية · استرداد) */
   (DB.suppliers || []).forEach(sp=>{
@@ -27439,7 +27901,7 @@ function expSearchHay(e){
   const sup = e.supplierId ? (DB.suppliers.find(s=>s.id===e.supplierId)||{}).name : '';
   const emp = e.employeeId ? (DB.employees.find(x=>x.id===e.employeeId)||{}).name : '';
   return [e.description, e.note, e.notes, e.category, expTxnDef(e).label, expGroupOf(e),
-    e.payAccount, sup, emp, e.recordedBy, e.actor,
+    e.payAccount, supFixAcc337(e), sup, emp, e.recordedBy, e.actor,
     e.expNo?('#'+e.expNo+' '+e.expNo):'', e.purchaseNo?('#'+e.purchaseNo+' '+e.purchaseNo):'',
     ...(e.purchasePaid||[]).map(x=>'#'+x.purchaseNo+' '+x.purchaseNo)   /* م270 */
   ].filter(Boolean).join(' ').toLowerCase();
@@ -27508,13 +27970,25 @@ function openPurListOfExp270(expId){
 }
 /* م279 (سيف): القايمة برقم العملية — آخر حاجة اتسجلت فوق حتى لو تاريخها قديم (التاريخ مكتوب جنبها) · فلتر الفترة لسه بالتاريخ */
 function expListCmp(a, b){ return ((Number(b.expNo) || 0) - (Number(a.expNo) || 0)) || (new Date(b.date) - new Date(a.date)); }
+/* ============ م335 (سيف 16/12): «سجّله» — مين سجّل الحركة وإمتى بالظبط ============
+   الاسم: actor (المصروف العادي) أو recordedBy (سداد · سلف · مكافآت…). الوقت: من رقم السطر نفسه (uid = لحظة الحفظ) —
+   مش من «التاريخ» اللي الموظف بيختاره، عشان مصروف بتاريخ امبارح اتسجل النهارده يبان. */
+function expWho335(e){ return e.actor || e.recordedBy || ''; }
+function expAt335(e){
+  const m = /_([0-9a-z]{8})/.exec(String(e.id || '')), t = m ? parseInt(m[1], 36) : 0;
+  return t > 1735689600000 && t < Date.now() + 864e5 ? new Date(t).toISOString() : (e.at || e.date);
+}
+function expWhoCell335(e){
+  const at = expAt335(e), other = fmtDate(at) !== fmtDate(e.date);
+  return `<b>${escNote(expWho335(e) || '—')}</b><div class="muted" style="font-size:11px;white-space:nowrap${other ? ';color:#b45309' : ''}">${fmtDateTime(at)}${other ? ' · سجّله يوم تاني' : ''}</div>`;
+}
 function expRowsHTML(){
   const all = [...DB.expenses].filter(expMatchesFilters).sort(expListCmp);
   const list = all.slice(0, expShowLimit);
-  const moreRow = all.length > list.length ? `<tr><td colspan="10" style="text-align:center;padding:10px">
+  const moreRow = all.length > list.length ? `<tr><td colspan="11" style="text-align:center;padding:10px">
     <button class="btn btn-sm btn-accent" onclick="expShowMore()">⬇ تحميل المزيد (${Math.min(100, all.length-list.length)} كمان)</button>
     <button class="btn btn-sm" onclick="expShowLimit=Infinity;expShowMore()">عرض الكل (${all.length.toLocaleString(NUM_LOCALE)})</button></td></tr>` : '';
-  if(list.length===0) return `<tr><td colspan="10" class="empty">لا توجد عمليات مطابقة</td></tr>`;
+  if(list.length===0) return `<tr><td colspan="11" class="empty">لا توجد عمليات مطابقة</td></tr>`;
   const ix329 = expLinkIndex329();
   return list.map(e=>{
     const def = expTxnDef(e);
@@ -27524,11 +27998,12 @@ function expRowsHTML(){
       <td style="white-space:nowrap"><span class="tag" style="font-size:11px">${def.icon} ${def.label}</span>${def.locked?` <span class="muted" title="عملية مولّدة تلقائياً — التعديل من مصدرها بس" style="font-size:10px">🔒</span>`:''}</td>
       <td>${e.category||'—'}${expLinkTagHTML329(e, ix329)}</td>
       <td class="muted">${isOperatingExpense(e)?expGroupOf(e):'—'}</td>
-      <td class="muted">${e.description||e.note||'—'}</td>
-      <td style="font-weight:800">${money(e.amount)}</td>
+      <td class="muted">${escNote(e.description||e.note||'—')}</td>
+      <td style="font-weight:800${e.corrOf ? ';color:var(--danger)' : ''}">${money(e.amount)}</td>
       <td class="muted">${expPayAccText(e)}</td>
-      <td class="muted" style="font-size:12px">${e.notes||'—'}</td>
-      <td style="white-space:nowrap">${expCatBtn(e)}${expLinkBtn329(e)}${expPhotoBtn(e)}${expSourceBtn(e)}${expDelBtn(e)}</td>
+      <td style="font-size:12px">${expWhoCell335(e)}</td>
+      <td class="muted" style="font-size:12px">${escNote(e.notes||'—')}</td>
+      <td style="white-space:nowrap">${expCatBtn(e)}${expLinkBtn329(e)}${expPhotoBtn(e)}${expSourceBtn(e)}${supFixBtn337(e)}${expDelBtn(e)}</td>
     </tr>`;
   }).join('') + moreRow;
 }
@@ -27600,7 +28075,7 @@ function renderExpenseList(){
   </div>
   <div class="card" id="expSummaryBar" style="margin-bottom:14px;padding:10px 14px;font-size:13.5px">${expSummaryHTML()}</div>
   <div class="card">
-    <table><thead><tr><th>التاريخ</th><th>رقم</th><th>نوع العملية</th><th>النوع</th><th>المجموعة</th><th>الوصف</th><th>المبلغ</th><th>وسيلة الدفع</th><th>ملاحظات</th><th></th></tr></thead>
+    <table><thead><tr><th>التاريخ</th><th>رقم</th><th>نوع العملية</th><th>النوع</th><th>المجموعة</th><th>الوصف</th><th>المبلغ</th><th>وسيلة الدفع</th><th>سجّله</th><th>ملاحظات</th><th></th></tr></thead>
     <tbody id="expTableBody">${expRowsHTML()}</tbody></table>
   </div>`;
 }
@@ -27939,7 +28414,7 @@ function expPeriodText(){
 function expensesCSVContent(){
   const list = [...DB.expenses].filter(expMatchesFilters).sort(expListCmp);   /* م279: نفس ترتيب الشاشة */
   const r2 = x => Math.round((+x || 0)*100)/100;
-  const rows = [['التاريخ','رقم','نوع العملية','النوع','المجموعة','الوصف','المبلغ','وسيلة الدفع','ملاحظات','الربط بأمر الشغل']];
+  const rows = [['التاريخ','رقم','نوع العملية','النوع','المجموعة','الوصف','المبلغ','وسيلة الدفع','ملاحظات','الربط بأمر الشغل','سجّله','وقت التسجيل']];
   let tot = 0;
   list.forEach(e=>{
     tot += +e.amount || 0;
@@ -27948,9 +28423,9 @@ function expensesCSVContent(){
     const lk329 = !st329 ? '' : st329.s === 'linked' ? '🔗 مربوط بأمر #' + st329.job.jobNo + ' (' + (st329.item.name || '') + ')'
       : 'غير مربوط' + (st329.s === 'lost' && e.jobLinkLost ? ' (كان مربوط بأمر #' + (e.jobLinkLost.jobNo || '—') + ' والبند اتمسح)' : st329.s === 'gone' ? ' (البند مابقاش على الأمر)' : '');
     rows.push([fmtDate(e.date), e.expNo ? '#'+e.expNo : '', expTxnDef(e).label, e.category||'', isOperatingExpense(e) ? expGroupOf(e) : '',
-      e.description||e.note||'', r2(e.amount), e.payAccount||'', e.notes||'', lk329]);
+      e.description||e.note||'', r2(e.amount), supFixAcc337(e)||e.payAccount||'', e.notes||'', lk329, expWho335(e), fmtDate(expAt335(e)) + ' ' + new Date(expAt335(e)).toLocaleTimeString(NUM_LOCALE, { hour:'2-digit', minute:'2-digit' })]);
   });
-  rows.push(['الإجمالي (' + list.length + ' عملية)', '', '', '', '', '', r2(tot), '', '', '']);
+  rows.push(['الإجمالي (' + list.length + ' عملية)', '', '', '', '', '', r2(tot), '', '', '', '', '']);
   return { n:list.length, tot:r2(tot), csv:'﻿' + rows.map(r=>r.map(v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"').join(',')).join('\r\n') };
 }
 function exportExpensesXLSX(){
@@ -27971,7 +28446,7 @@ function exportExpensesXLSX(){
 function expDelHidden(e){ const t = expTxnType(e); return t === 'supplier_payment' || t === 'deposit_refund' || t === 'cust_refund' || !!e.fromCustody; }
 function expDeleteBlock(e){
   const t = expTxnType(e);
-  if(t === 'supplier_payment') return 'سداد الموردين مابيتحذفش من المصروفات';
+  if(t === 'supplier_payment') return 'سداد الموردين مابيتحذفش من المصروفات — لو غلط استخدم «↩️ تصحيح السداد»';
   if(t === 'deposit_refund' || t === 'cust_refund') return 'استرداد العربون ورد الفلوس للعميل مابيتحذفوش — مربوطين بأمر الشغل والفاتورة';
   if(e.fromCustody) return 'المصروف ده من تسوية عهدة — مابيتحذفش من هنا';
   if(t === 'salary' || t === 'salary_settle') return 'المرتبات بتتلغي من شاشة المرتبات ← «إلغاء الصرف» (صاحب المركز)';
@@ -28237,7 +28712,7 @@ function renderExpenseReport(){
     ${stat(money(investment),'مصروفات استثمارية (أصول)')}
     ${stat(cats.length?cats[0][0]:'—','أعلى بند مصروف')}
   </div>
-  ${supPaid125>0?`<div class="card" style="margin-bottom:20px;padding:10px 14px;font-size:12.5px">
+  ${Math.abs(supPaid125)>0.005?`<div class="card" style="margin-bottom:20px;padding:10px 14px;font-size:12.5px">
     <b>حركات خزنة في نفس الفترة (خارج إجمالي المصروفات):</b>
     🧾 سداد موردين كاش: <b>${money(supPaid125)}</b>
     <span class="muted">— تكلفة القطع بتتحسب في الربحية</span>
@@ -28288,6 +28763,7 @@ function custodySrcName(c){
 function custodyUsageText(c){ return 'المصروف منها لحد دلوقتي '+money(custodyUsed(c))+' · المتاح '+money(custodyAvailable(c)); }
 /* نص السطر الثابت لسداد مورد من العهدة (من غير الرمز والمبلغ) */
 function custodyUseText(u){
+  if(u.corrOf) return '↩️ تصحيح سداد — '+(u.supplierName||'');   /* م337 */
   const inv = Array.isArray(u.invoices) ? u.invoices : [];
   const sup = u.supplierName ? ' — '+u.supplierName : '';
   /* الدفعة غطّت فواتير + باقي على الحساب (أكتر من الفواتير المحددة) ⇒ الاتنين يظهروا */
@@ -28394,6 +28870,7 @@ function custodyPayOptionsHTML(){
 /* سجل المصروفات: خانة «الحساب» — المصروف اللي من عهدة بيعرض «من عهدة #N — الموظف»
    + م267 (طلب سيف): تحتها «العهدة طالعة من: <الخزنة/الحساب>» عشان يعرف أصل الفلوس بسرعة */
 function expPayAccText(e){
+  { const mv = supFixAcc337(e); if(mv) return escNote(mv) + `<div class="muted" style="font-size:11px">↩️ اتصححت — كانت ${escNote(e.payAccount || '—')}</div>`; }   /* م337 */
   if(e && e.fromCustody){
     const c = DB.custodies.find(x=>x.id===e.fromCustody);
     const src = custodySrcName(c);
@@ -36182,7 +36659,7 @@ const NOTIF_SEVERITY = {
   // الملاحظة 63: فواتير الشراء
   purchase_edit:'medium', purchase_approved_edit:'high', purchase_closed_edit:'critical',
   purchase_reopen:'high', purchase_approve:'low', purchase_create:'low', purchase_dup:'high', purchase_price_jump:'medium',   /* م241 */
-  supplier_refund:'high', supplier_pay_specific:'medium', supplier_pay:'low', supplier_return:'medium',   // الملاحظة 69/70
+  supplier_refund:'high', supplier_pay_fix:'high', supplier_pay_specific:'medium', supplier_pay:'low', supplier_return:'medium',   // الملاحظة 69/70
   // 🔵 معلومة
   custody_open:'low', job_reopen:'low', count_approve:'low', leave_decision:'low', early_leave_decision:'low',
 };
@@ -38721,7 +39198,7 @@ function renderNotifications(){
       return `<tr style="${rowBg}">
       <td>${priorityTag(n.priority)}</td>
       <td class="muted">${NOTIF_CAT_LABEL[n.category]||n.category}</td>
-      <td>${notifActionText(n)}${n.amount?` <b>${money(n.amount)}</b>`:''}${n.refNo?` <span class="muted" style="font-size:11px">#${n.refNo}</span>`:''}</td>
+      <td>${escNote(notifActionText(n))}${n.amount?` <b>${money(n.amount)}</b>`:''}${n.refNo?` <span class="muted" style="font-size:11px">#${n.refNo}</span>`:''}</td>
       <td>${n.userName}<div class="muted" style="font-size:10.5px">${n.position||''}</div></td>
       <td style="white-space:nowrap;font-size:12px">${fmtDateTime(n.date)}</td>
       <td>${notifStatusTag(n.status)}</td>
@@ -38729,7 +39206,7 @@ function renderNotifications(){
     </tr>
     <tr style="${rowBg}"><td colspan="7" style="padding-top:0;border-bottom:2px solid var(--border)">
       ${n.kind==='followup'?followLiveLine(n):''}
-      ${notifReason(n)?`<div style="background:rgba(242,212,16,.10);border-right:3px solid var(--accent);padding:7px 11px;border-radius:7px;margin-bottom:8px;font-size:12.5px;line-height:1.7"><b>📝 السبب:</b> ${notifReason(n)}</div>`:''}
+      ${notifReason(n)?`<div style="background:rgba(242,212,16,.10);border-right:3px solid var(--accent);padding:7px 11px;border-radius:7px;margin-bottom:8px;font-size:12.5px;line-height:1.7"><b>📝 السبب:</b> ${escNote(notifReason(n))}</div>`:''}
       ${cmts.length?`<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:7px">
         ${cmts.map(c=>`<div style="background:var(--surface-2);padding:5px 9px;border-radius:7px;font-size:12px">💬 ${c.text}
           <span class="muted" style="font-size:10.5px">— ${c.by} · ${fmtDateTime(c.at)}</span></div>`).join('')}
@@ -38760,7 +39237,7 @@ function openNotifDetail(id){
     <h3>🔔 تفاصيل الإشعار <span class="muted" style="font-size:12px">#${n.notifNo}</span></h3>
     <div style="margin-bottom:10px">${priorityTag(n.priority)} ${notifStatusTag(n.status)} <span class="muted" style="font-size:12px;margin-right:6px">${NOTIF_CAT_LABEL[n.category]||n.category}</span></div>
     <table style="margin-bottom:14px"><tbody>
-      <tr><td class="muted">الإجراء</td><td style="font-weight:700">${n.action}${n.amount?' — '+money(n.amount):''}</td></tr>
+      <tr><td class="muted">الإجراء</td><td style="font-weight:700">${escNote(n.action)}${n.amount?' — '+money(n.amount):''}</td></tr>
       <tr><td class="muted">المستخدم</td><td>${n.userName} <span class="muted">(${n.position||n.dept})</span></td></tr>
       <tr><td class="muted">القسم</td><td>${n.dept}</td></tr>
       <tr><td class="muted">التاريخ والوقت</td><td>${fmtDateTime(n.date)}</td></tr>
@@ -39212,7 +39689,7 @@ function renderSettings(){
       <select class="f" id="stTemplate">${templateOptionsFor('reception')}</select></div>
     <div class="grid g2">
       <div class="form-row"><input class="f" id="stUser" placeholder="اسم المستخدم (مثال: ahmed)" autocomplete="off"></div>
-      <div class="form-row"><input class="f" id="stPass" placeholder="كلمة المرور" autocomplete="off"></div>
+      <div class="form-row"><input class="f" id="stPass" placeholder="كلمة المرور" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     </div>
     <div class="muted" style="font-size:12px;margin-bottom:10px">هيتطبق القالب المختار، وتقدر تعدّل التفاصيل بعد الإنشاء من "🔐 الصلاحيات".</div>
     <button class="btn btn-accent" onclick="saveNewStaff()">إضافة المستخدم</button>
@@ -39220,10 +39697,12 @@ function renderSettings(){
   ${!isOwner?'':`
   <div class="card" style="max-width:520px;margin-top:18px">
     <h3 style="margin-top:0">الأرقام السرية للدخول</h3>
-    <p class="muted" style="font-size:12px;margin-top:0">الأرقام مشفّرة ومش بتتعرض — سيب الخانة فاضية لو مش عايز تغيّر الرقم، أو اكتب رقم جديد عشان تغيّره.</p>
+    <p class="muted" style="font-size:12px;margin-top:0">الأرقام مشفّرة ومش بتتعرض — سيب الخانتين فاضيين لو مش عايز تغيّر الرقم، أو اكتب الجديد <b>مرتين</b> عشان تغيّره. ينفع أرقام أو حروف إنجليزي (لحد 12) — والحرف الكبير غير الصغير.</p>
     ${Object.keys(ROLE_LABEL).map(r=>`
       <div class="form-row"><label class="f-label">${ROLE_LABEL[r]} ${isHashedSecret(DB.users[r])?'<span class="tag tag-paid" style="font-size:10px">مشفّر</span>':''}</label>
-        <input class="f" id="pin_${r}" type="password" autocomplete="new-password" placeholder="اكتب رقم جديد للتغيير"></div>
+        <div style="display:flex;gap:8px"><input class="f" style="min-width:0;text-align:right" id="pin_${r}" type="password" dir="ltr" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="الرقم الجديد">
+          <input class="f" style="min-width:0;text-align:right" id="pin2_${r}" type="password" dir="ltr" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="اكتبه تاني">
+          <button type="button" class="btn btn-sm" title="إظهار / إخفاء المكتوب" aria-label="إظهار أو إخفاء المكتوب" onclick="pinEye334('pin_${r}',true);pinEye334('pin2_${r}',true)">👁</button></div></div>
     `).join('')}
     <button class="btn btn-accent" onclick="savePins()">حفظ الأرقام السرية</button>
   </div>`}
@@ -39317,7 +39796,7 @@ async function saveNewStaff(){
   const emp = DB.employees.find(e=>e.name===name && e.status==='نشط');
   DB.staff.push({ id:uid('st'), name, username, password: await hashSecret(password),   // مشفّرة من الأساس (م67)
     dept, role: dept, template, employeeId: emp?emp.id:null,
-    screens: perms.screens, actions: perms.actions, permsV: 2, estV: 1, tcV: 1,
+    screens: perms.screens, actions: perms.actions, permsV: 2, estV: 1, tcV: 1, extV: extFlag336(perms.actions),
     active:true, createdAt:new Date().toISOString() });
   await saveKey('staff', DB.staff);
   await logAction('إنشاء مستخدم: '+name+' — القسم: '+(ROLE_LABEL[dept]||dept)+(tpl?' — القالب: '+tpl.label:'')+' — '+perms.screens.length+' شاشة و'+perms.actions.length+' إجراء');
@@ -39327,18 +39806,57 @@ async function saveNewStaff(){
 /* ---- محرر الصلاحيات ثلاثي المستويات (الملاحظة 41) ----
    المستوى 1: الشاشات الأساسية (افتراضي القسم) · المستوى 2: شاشات إضافية (أي شاشة في السيستم)
    المستوى 3: الصلاحيات التفصيلية لكل إجراء — مع بحث وⓘ شرح وقوالب مخصصة */
-function permRowHTML(id, checked, label, info){
+function permRowHTML(id, checked, label, info, act, also){
   const searchKey = normSearch(label+' '+(info||''));
-  return `<label class="permrow" data-search="${searchKey}" style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:13px;cursor:pointer">
-    <input type="checkbox" id="${id}" ${checked?'checked':''} style="width:16px;height:16px"> <span>${label}</span>
+  return `<label class="permrow" data-search="${searchKey}" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:4px 0;font-size:13px;cursor:pointer">
+    <input type="checkbox" id="${id}" ${checked?'checked':''} ${act?`onchange="pmSync336('${act}',this)"`:''} style="width:16px;height:16px;flex-shrink:0"> <span style="max-width:calc(100% - 50px)">${label}</span>
     ${info?`<span title="${escAttr(String(info).replace(/<[^>]*>/g, ''))}" onclick="event.preventDefault();toast(this.getAttribute('title'))" style="cursor:help;color:var(--accent-2);font-size:12px;font-weight:800">ⓘ</span>`:''}
+    ${also?`<span class="muted" style="font-size:11px;flex-basis:100%;padding-inline-start:22px;margin-top:-4px">🔗 كمان في: ${also}</span>`:''}
   </label>`;
+}
+/* م336: كل شاشة وجواها زرايرها. الصلاحية اللي بتشتغل في كذا شاشة بتتكتب في كل واحدة، والخانات بتمشي مع بعض
+   (الأولى pm_act_x هي اللي بتتحفظ، والباقي pm_act_x__2 …). */
+const pmScrLabel336 = s => s === 'estimates' ? 'المقايسات وطلبات الصرف' : (SCREEN_LABELS[s] || s);
+const pmActId336 = (a, i) => 'pm_act_' + a.replace(/\./g,'_') + (i > 1 ? '__' + i : '');
+const PM_NOTE336 = { estimates:'الشاشة دي مالهاش خانة: بتظهرله لوحدها لو معاه أي صلاحية من صلاحيات المقايسات.',
+  dashboard:'الإنشاء والمقايسة هنا هما مربعات «⚡ إجراءات سريعة» على الموبايل.' };
+function permSecHTML336(s, cur, seen){
+  const acts = SCREEN_ACTIONS336[s] || [], est = s === 'estimates', on = est ? EST_ACTIONS.some(a=>cur.actions.includes(a)) : cur.screens.includes(s), lbl = pmScrLabel336(s);
+  return `<details class="pmsec" id="pm_sec_${s}" data-search="${normSearch(lbl)}" ${on && acts.length ? 'open' : ''}>
+    <summary>${est ? '' : `<input type="checkbox" id="pm_scr_${s}" aria-label="${escAttr('شاشة ' + lbl)}" ${on?'checked':''} onchange="pmCounts336()" style="width:18px;height:18px;flex-shrink:0">`}
+      <b>${lbl}</b><span class="muted" id="pm_cnt_${s}"></span></summary>
+    <div class="pmsec-note" id="pm_off_${s}" style="display:none">🔒 الشاشة دي مش ظاهرة عنده. اللي متعلّم هنا بيشتغل بس لو فتح النافذة من لينك في شاشة تانية.</div>
+    ${PM_NOTE336[s] ? `<div class="muted" style="font-size:11.5px;padding:2px 0 6px">${PM_NOTE336[s]}</div>` : ''}
+    ${acts.length ? `<div class="pmsec-b">${acts.map(a=>{
+      const i = seen[a] = (seen[a] || 0) + 1;
+      return permRowHTML(pmActId336(a, i), cur.actions.includes(a), actionLabel(a), PERM_INFO[a] || '', a,
+        Object.keys(SCREEN_ACTIONS336).filter(x=>x !== s && SCREEN_ACTIONS336[x].includes(a)).map(pmScrLabel336).join(' · '));
+    }).join('')}</div>` : '<div class="muted" style="font-size:12px;padding:2px 0 6px">مفيهاش زراير بصلاحية خاصة بيها.</div>'}
+  </details>`;
+}
+function pmSync336(a, box){
+  for(let i = 1, el; (el = document.getElementById(pmActId336(a, i))); i++) el.checked = box.checked;
+  pmCounts336();
+}
+const pmOn336 = id => { const el = document.getElementById(id); return !!(el && el.checked); };
+const pmScrOn336 = s => s === 'estimates' ? EST_ACTIONS.some(a=>pmOn336(pmActId336(a, 1))) : pmOn336('pm_scr_'+s);
+function pmCounts336(){
+  Object.keys(SCREEN_ACTIONS336).forEach(s=>{
+    const acts = SCREEN_ACTIONS336[s], n = acts.filter(a=>pmOn336(pmActId336(a, 1))).length, shut = n && !pmScrOn336(s);
+    const c = document.getElementById('pm_cnt_'+s), off = document.getElementById('pm_off_'+s);
+    if(c) c.textContent = acts.length ? (shut ? '🔒 ' : '')+n+' من '+acts.length : '';
+    if(off) off.style.display = shut ? '' : 'none';
+  });
 }
 function filterPermsUI(q){
   const key = normSearch(q||'');
   if(typeof document.querySelectorAll !== 'function') return; // بيئة الاختبار
-  document.querySelectorAll('.permrow').forEach(el=>{
-    el.style.display = (!key || (el.getAttribute('data-search')||'').includes(key)) ? 'flex' : 'none';
+  document.querySelectorAll('.pmsec').forEach(sec=>{   /* م336: اسم الشاشة طابق ⇐ كل زرايرها · غير كده الزراير المطابقة بس */
+    const hit = el=>(el.getAttribute('data-search')||'').includes(key), all = !key || hit(sec);
+    let n = 0;
+    sec.querySelectorAll('.permrow').forEach(el=>{ const v = all || hit(el); if(v) n++; el.style.display = v ? 'flex' : 'none'; });
+    sec.style.display = all || n ? '' : 'none';
+    sec.open = !!key || pmScrOn336(sec.id.slice(7));
   });
 }
 /* هل النص بيطابق صلاحية معينة؟ (منطق البحث — مفصول للاختبار) */
@@ -39353,14 +39871,12 @@ function openPermsModal(staffId){
   if(!st) return;
   if(!isOwnerSession() && (st.dept||st.role)==='owner'){ toast('صلاحيات حساب صاحب المركز بيعدلها صاحب المركز بس', true); return; }   /* م179ب */
   const dept = st.dept || st.role;
-  const rawActions = Array.isArray(st.actions) ? st.actions : fullDeptPerms(dept).actions;
   const cur = {
     screens: Array.isArray(st.screens) ? st.screens : fullDeptPerms(dept).screens,
-    // الحسابات القديمة بتتعرض بصلاحياتها الفعلية (بعد التوافق) عشان الأدمن يشوف الحقيقة ويعدل عليها
-    actions: [...estImplied(st, new Set((st.permsV>=2) ? rawActions : expandLegacyActions(rawActions)))]   /* م230: المحرر بيعرض الحقيقة */
+    actions: [...staffActs336(st)]   // بصلاحياته الفعلية (بعد التوافق) عشان الأدمن يشوف الحقيقة ويعدل عليها
   };
-  const pool = DEPT_SCREENS[dept] || [];
-  const extraScreens = Object.keys(SCREEN_LABELS).filter(s=>!pool.includes(s));
+  const withEst = l => l.flatMap(s=>s === 'jobs' ? ['jobs','estimates'] : [s]);
+  const pool = withEst(DEPT_SCREENS[dept] || []), extraScreens = withEst(Object.keys(SCREEN_LABELS)).filter(s=>!pool.includes(s)), seen = {};
   const tpls = allTemplates();
   openModal(`
     <h3>🔐 صلاحيات — ${st.name} <span class="muted" style="font-size:12px">(${ROLE_LABEL[dept]||dept})</span></h3>
@@ -39371,26 +39887,11 @@ function openPermsModal(staffId){
         <option value="">— بدون تغيير —</option>
         ${Object.entries(tpls).filter(([,t])=>t.dept===dept||t.custom).map(([k,t])=>`<option value="${k}" ${st.template===k?'selected':''}>${t.custom?'⭐ ':''}${t.label}</option>`).join('')}
       </select></div>
-    <div class="card" style="margin-bottom:12px">
-      <label class="f-label" style="font-weight:800">📺 المستوى 1 — الشاشات الأساسية (افتراضي قسم ${ROLE_LABEL[dept]||dept})</label>
-      <div style="columns:2;margin-top:6px">
-        ${pool.map(s=>permRowHTML('pm_scr_'+s, cur.screens.includes(s), SCREEN_LABELS[s]||s, 'شاشة أساسية في قسم '+(ROLE_LABEL[dept]||dept))).join('')}
-      </div>
-    </div>
-    <div class="card" style="margin-bottom:12px">
-      <label class="f-label" style="font-weight:800">➕ المستوى 2 — شاشات إضافية (أي شاشة في السيستم لأي موظف)</label>
-      <div style="columns:2;margin-top:6px">
-        ${extraScreens.map(s=>permRowHTML('pm_scr_'+s, cur.screens.includes(s), SCREEN_LABELS[s]||s, 'شاشة إضافية من خارج شاشات قسمه — بتظهر له عادي أول ما تتعلّم')).join('')}
-      </div>
-    </div>
-    <div class="card" style="margin-bottom:12px;max-height:38vh;overflow:auto">
-      <label class="f-label" style="font-weight:800">⚙️ المستوى 3 — الصلاحيات التفصيلية (كل زرار بصلاحية مستقلة)</label>
-      ${ACTION_GROUPS.map(g=>`
-        <div style="margin-top:10px">
-          <div class="muted" style="font-size:11.5px;font-weight:800;color:var(--accent)">${g[0]}</div>
-          ${g[1].map(a=>permRowHTML('pm_act_'+a[0].replace(/\./g,'_'), cur.actions.includes(a[0]), a[1], PERM_INFO[a[0]]||'')).join('')}
-        </div>`).join('')}
-    </div>
+    <div class="muted" style="font-size:12px;line-height:1.8;margin-bottom:10px">علّم على الشاشة عشان تظهرله، وتحتها الزراير اللي يقدر يستخدمها فيها. ولو شاشة فيها لينك بيفتح نافذة (أمر شغل · فاتورة مورد · كارت صنف · سكان باركود)، النافذة بتفتح بنفس صلاحياته اللي هنا، حتى لو شاشتها نفسها مقفولة.</div>
+    <label class="f-label" style="font-weight:800">📺 شاشات قسمه (${ROLE_LABEL[dept]||dept})</label>
+    ${pool.map(s=>permSecHTML336(s, cur, seen)).join('')}
+    ${extraScreens.length ? `<label class="f-label" style="font-weight:800;margin-top:14px">➕ شاشات إضافية (من خارج قسمه)</label>
+    ${extraScreens.map(s=>permSecHTML336(s, cur, seen)).join('')}` : ''}
     <div class="card" style="margin-bottom:12px">
       <label class="f-label">⭐ حفظ الاختيارات الحالية كقالب جديد (تستخدمه لأي موظف بعدين)</label>
       <div style="display:flex;gap:8px;margin-top:4px">
@@ -39398,19 +39899,21 @@ function openPermsModal(staffId){
         <button class="btn" onclick="saveCustomTemplate('${staffId}')">حفظ كقالب</button>
       </div>
     </div>
-    <button class="btn btn-accent" style="width:100%" onclick="savePerms('${staffId}')">حفظ الصلاحيات</button>
-  `);
+    <div class="pm-save"><button class="btn btn-accent" style="width:100%" onclick="savePerms('${staffId}')">حفظ الصلاحيات</button></div>
+  `, true);
+  pmCounts336();
 }
 function collectPermSelections(){
   const screens = Object.keys(SCREEN_LABELS).filter(s=>{ const el = document.getElementById('pm_scr_'+s); return el && el.checked; });
-  const actions = ALL_ACTIONS.filter(k=>{ const el = document.getElementById('pm_act_'+k.replace(/\./g,'_')); return el && el.checked; });
+  const actions = ALL_ACTIONS.filter(k=>{ const el = document.getElementById(pmActId336(k, 1)); return el && el.checked; });
   return { screens, actions };
 }
 function applyPermTemplate(tplKey){
   const tpl = allTemplates()[tplKey];
   if(!tpl) return;
   Object.keys(SCREEN_LABELS).forEach(s=>{ const el = document.getElementById('pm_scr_'+s); if(el) el.checked = tpl.screens.includes(s); });
-  ALL_ACTIONS.forEach(k=>{ const el = document.getElementById('pm_act_'+k.replace(/\./g,'_')); if(el) el.checked = tpl.actions.includes(k); });
+  ALL_ACTIONS.forEach(k=>{ for(let i = 1, el; (el = document.getElementById(pmActId336(k, i))); i++) el.checked = tpl.actions.includes(k); });
+  pmCounts336();
   toast('اتطبّق قالب: '+tpl.label+' — دوس حفظ للتأكيد');
 }
 async function saveCustomTemplate(staffId){
@@ -39420,7 +39923,7 @@ async function saveCustomTemplate(staffId){
   const sel = collectPermSelections();
   DB.settings.customTemplates = DB.settings.customTemplates || {};
   const key = 'custom_'+uid('tpl');
-  DB.settings.customTemplates[key] = { label:name, screens:sel.screens, actions:sel.actions };
+  DB.settings.customTemplates[key] = { label:name, screens:sel.screens, actions:sel.actions, extV:extFlag336(sel.actions) };
   await saveKey('settings', DB.settings);
   await logAction('حفظ قالب صلاحيات مخصص: «'+name+'» — '+sel.screens.length+' شاشة و'+sel.actions.length+' إجراء');
   toast('اتحفظ القالب «'+name+'» — هيظهر في قوائم القوالب');
@@ -39432,7 +39935,7 @@ async function savePerms(staffId){
   if(!isOwnerSession() && (st.dept||st.role)==='owner'){ toast('صلاحيات حساب صاحب المركز بيعدلها صاحب المركز بس', true); return; }   /* م179ب */
   const dept = st.dept || st.role;
   const oldScreens = Array.isArray(st.screens) ? [...st.screens] : fullDeptPerms(dept).screens;
-  const oldActions = Array.isArray(st.actions) ? [...st.actions] : fullDeptPerms(dept).actions;
+  const oldActions = [...staffActs336(st)];   /* م336: الفعلية — السجل كان بيقول «اتضافت» لحاجات كانت معاه أصلاً */
   // الملاحظة 41: بنقرا كل شاشات السيستم (أساسية + إضافية) مش شاشات القسم بس
   const sel = collectPermSelections();
   const screens = sel.screens, actions = sel.actions;
@@ -39441,6 +39944,7 @@ async function savePerms(staffId){
   st.permsV = 2;   // صلاحيات صريحة ومستقلة — مفيش توسعة توافق بعد كده
   st.estV = 1;      // م230: صلاحيات المقايسات بقت صريحة من المحرر
   st.tcV = 1;       // م242: وصلاحيات التعليقات الفنية كمان
+  st.extV = extFlag336(actions);   // م336: والصرف الخارجي من حركة المخزن
   if(tplSel) st.template = tplSel;
   st.dept = dept; st.role = dept;
   await saveKey('staff', DB.staff);
@@ -39496,7 +40000,7 @@ function openChangeStaffPass(id){
   if(!isOwnerSession() && (st.dept||st.role)==='owner'){ toast('مينفعش تغيّر كلمة سر صاحب المركز', true); return; }
   openModal(`
     <h3>تغيير كلمة سر — ${st.name}</h3>
-    <div class="form-row"><label class="f-label">كلمة المرور الجديدة</label><input class="f" id="newStPass" type="text"></div>
+    <div class="form-row"><label class="f-label">كلمة المرور الجديدة</label><input class="f" id="newStPass" type="text" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <button class="btn btn-accent" style="width:100%" onclick="saveStaffPass('${id}')">حفظ</button>
   `);
 }
@@ -39655,17 +40159,28 @@ async function saveCenterName(){
 }
 async function savePins(){
   if(!isOwnerSession()){ toast('الأرقام السرية لصاحب المركز فقط', true); return; }
-  let changed = 0; const changedDepts = [];
+  const changedDepts = [], next334 = {}, val334 = k=>pinLatin334((document.getElementById(k)||{}).value);
   for(const r of Object.keys(ROLE_LABEL)){
-    const v = ((document.getElementById('pin_'+r)||{}).value||'').trim();
+    const v = val334('pin_'+r);
+    if(v !== val334('pin2_'+r)){ toast('رقم «'+ROLE_LABEL[r]+'» مش زي بعض في الخانتين — اكتبه تاني في الاتنين', true); return; }   /* م334: غلطة كتابة ماتقفلش صاحبها برّه */
     /* م165ب: خانة الدخول بتقبل 12 خانة بالكتير — رقم أطول كان بيتخزن كامل
        وصاحبه يتقفل برا للأبد (حصلت لسيف مع رقم 7 أرقام وخانة كانت 6) */
     if(v && v.length > 12){ toast('رقم «'+ROLE_LABEL[r]+'» أطول من 12 خانة — خانة الدخول بتقبل 12 بالكتير. قصّره وجرب تاني', true); return; }
-    if(v){ DB.users[r] = await hashSecret(v); changed++; changedDepts.push(ROLE_LABEL[r]||r); }   // مشفّرة (م67)
+    if(v){ next334[r] = await hashSecret(v); changedDepts.push(ROLE_LABEL[r]||r); }   // مشفّرة (م67)
   }
+  const changed = changedDepts.length;
   if(!changed){ toast('مفيش رقم جديد اتكتب', true); return; }
-  await saveKey('users', DB.users);
+  const old334 = Object.assign({}, DB.users);
+  Object.assign(DB.users, next334);   /* م334: بعد ما كل الأقسام تتراجع — قسم غلط مايسيبش اللي قبله متغيّر في الذاكرة */
+  /* الأرقام السرية مابتتحفظش على الجهاز لو النت واقع ⇐ لو ماوصلتش السيرفر نرجّع القديم ونقول الحقيقة (كان بيقول «تم» وبتضيع لو الصفحة اتقفلت) */
+  let saved334 = 'queued';
+  try{ saved334 = await saveKey('users', DB.users); }catch(e){}
+  if(saved334 === 'queued'){
+    Object.keys(next334).forEach(r=>{ DB.users[r] = old334[r]; });
+    toast('الأرقام ماتغيرتش — السيرفر ماردش. القديم لسه شغال: سيب الصفحة مفتوحة لحد ما النت يرجع ودوس حفظ تاني', true); return;
+  }
   await logAction('🔐 تغيير الأرقام السرية للأقسام: '+changedDepts.join('، ')+' (الأرقام نفسها ماتتسجلش)');   /* م179ب */
+  Object.keys(ROLE_LABEL).forEach(r=>['pin_','pin2_'].forEach(k=>{ const el = document.getElementById(k+r); if(el){ el.value = ''; el.type = 'password'; } }));
   toast('تم تحديث الأرقام السرية ('+changed+')');
 }
 
@@ -39683,7 +40198,7 @@ function setBusy(on){
 (function wrapExecutiveOps(){
   const opNames = ['saveNewCustomer','saveNewCar','saveNewJob','saveServiceRow','saveEditJobItem','saveExtItem',
     'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','toggleCatJobLink329','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
-    'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupplierReturn','savePurchaseInvoice',
+    'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupPayFix337','saveSupplierReturn','savePurchaseInvoice',
     'saveCustomerReturn','saveStockAdjustment','saveScrap','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
     'saveCannedService','saveCountProgress','submitCountForApproval','confirmCancelJob','saveInvoiceInfo','saveTaxWa','savePins','saveCenterName','saveNewStaff','toggleStaff','saveStaffPass','savePerms','saveFinAccount','renameFinAccount','saveOpeningBalance','saveFinTransfer','saveExternalDeposit','saveCustodySettle','saveExpenseCat',
     'saveNewEmployee','saveEmployeeEdit','saveLeaveRequest','saveAbsence','saveAdvance','saveExpAdvance','savePenalty','savePermit',
