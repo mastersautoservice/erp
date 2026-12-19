@@ -2622,7 +2622,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v337';
+const APP_VERSION = 'v338';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -2765,6 +2765,8 @@ const ACTION_GROUPS = [
     ['sup.pay_specific','تسديد فاتورة/فواتير مورد محددة'],
     ['sup.refund','تسجيل استرداد رصيد من المورد'],
     ['sup.pay_fix','تصحيح سداد مورد (خزنة غلط · مورد غلط · الفلوس رجعت)'],   /* م337 */
+    ['sup.pay_advance','دفع للمورد أكتر من المديونية (دفعة مقدمة — المورد يبقى عليه لينا)'],   /* م340 */
+    ['sup.ret_reject','🚫 المورد رفض المرتجع (البند يرجع المخزن وحساب المورد يرجع زي ما كان)'],   /* م340 */
     ['sup.return','مرتجع بضاعة لمورد'],
   ]],
   ['المالية', [
@@ -2826,7 +2828,7 @@ const SCREEN_ACTIONS336 = {
   invanalysis:[],
   stockmoves:['inv.issue','inv.ext_issue','inv.return','sup.return','inv.adjust','inv.scrap','inv.internal_use','inv.res_release','inv.rtv_keep'],
   tools:['tools.issue','tools.manage'],
-  suppliers:['inv.receive','pur.review','pur.edit','pur.edit_qty','pur.edit_price','pur.approve','pur.fin_approve','pur.reopen','pur.pay_method','sup.pay','sup.pay_specific','sup.refund','sup.pay_fix','sup.return'],
+  suppliers:['inv.receive','pur.review','pur.edit','pur.edit_qty','pur.edit_price','pur.approve','pur.fin_approve','pur.reopen','pur.pay_method','sup.pay','sup.pay_specific','sup.pay_advance','sup.refund','sup.pay_fix','sup.return','sup.ret_reject'],
   invoices:['bill.collect','bill.discount','bill.print','bill.edit','bill.history','bill.refund','bill.cancel','jobs.reopen','rep.profit'],
   receivables:['bill.collect','rep.profit'],
   finance:['fin.manage','fin.partners','fin.adjust','fin.archive','fin.custody_settle','rep.profit'],
@@ -2930,6 +2932,8 @@ const PERM_INFO = {
   'sup.pay_specific':'تسديد فاتورة مورد محددة أو أكتر من فاتورة مع بعض (مش لازم تسدّد كل حساب المورد). <b>الفاتورة اللي يتدفع عليها أي مبلغ بتتقفل لوحدها</b> (اعتماد مالي)، والباقي آجل على حساب المورد.',
   'sup.pay_fix':'زرار «↩️ تصحيح السداد» على سداد المورد: ينقل السداد لخزنة تانية، أو للمورد/الفاتورة الصح، أو يعكسه لو الفلوس رجعت. السداد القديم بيفضل ظاهر والتصحيح بيتسجل سطر جديد بتاريخ يومه — بسبب إلزامي. <b>حساسة: بتغيّر أرصدة الخزن والموردين.</b>',
   'sup.refund':'تسجيل استرداد رصيد دائن من المورد (كاش/تحويل) وتخفيض الرصيد الدائن.',
+  'sup.pay_advance':'«دفعة على الحساب» بمبلغ أكبر من اللي علينا للمورد (دفعنا قبل ما المرتجع يتسجل، أو دفعة مقدمة): الفلوس بتخرج من الخزنة والمورد يبقى عليه لينا الفرق — يتسوّى بـ«استرداد» أو بفاتورة جاية. السبب إلزامي وصاحب المركز بيتبلّغ.',
+  'sup.ret_reject':'زرار «🚫 المورد رفض المرتجع» على البند اللي اترجع (في الفاتورة وفي صفحة المورد): القطعة بترجع نفس المخزن بنفس السعر، وحساب المورد بيرجع زي ما كان قبل المرتجع. المرتجع مابيتمسحش — الرفض سطر جديد بتاريخ يومه والسبب إلزامي.',
   'sup.return':'تسجيل مرتجع بضاعة لمورد: بينقّص المخزون ويخصم من مديونية المورد. (كانت جوه «توريد ومشتريات» — م179)',
   'fin.custody_create':'إصدار عهد مالية للموظفين. بتتخصم من المصدر فوراً.',
   'fin.custody_settle':'تسوية العهد: تحويل المصروفات الفعلية ورجوع الباقي لحساب.',
@@ -13581,6 +13585,7 @@ function moveHaystack(m){
   if(p) parts.push(p.name, p.sku, p.oemNo, p.supplierPartNo, ...partBarcodes(p), p.brand, p.category, p.keywords);   /* م219 */
   if(m.extName) parts.push(m.extName);
   parts.push(MOVE_TYPE_WORDS[m.type]||m.type);
+  if(m.rejectOf) parts.push('رفض مرتجع المورد رفض');   /* م340 */
   const job = m.jobId ? DB.jobs.find(j=>j.id===m.jobId) : null;
   if(job){
     parts.push('أمر شغل', job.jobNo, job.notes);
@@ -13720,7 +13725,7 @@ function mvRowsHTML(){
     return `<tr${m.voided ? ' class="mv-voided"' : ''}>
       <td style="white-space:nowrap">${fmtDateTime(m.date)}</td>
       <td>${nameCell}${mvVoidLineHTML(m)}</td>
-      <td>${typeTagMap[m.type]||m.type}${mvVoidTagHTML(m)}</td>
+      <td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
       <td style="font-weight:700;${qtyColor}">${qtyTxt}</td>
       <td style="white-space:nowrap">${
         /* م195 (قرار سيف): الكمية الفعلية **لايف** للصنف في المخزن دلوقتي —
@@ -13745,6 +13750,7 @@ function moveReference(m){
       if(m.purchaseId){ const pu=DB.purchases.find(x=>x.id===m.purchaseId); if(pu) return { icon:'📦', text:'فاتورة شراء #'+pu.purchaseNo, act:`openPurchaseView('${pu.id}')` }; }
       return { icon:'📥', text:(m.note&&/افتتاح/.test(m.note))?'رصيد افتتاحي':'توريد مخزون', act:`openMoveDetails('${m.id}')` };
     case 'return':
+      if(m.rejectOf) return { icon:'🚫', text:'رفض مرتجع مورد (رجع المخزن)', act:m.retId && DB.supplierReturns.some(r=>r.id===m.retId) ? `openSupplierReturnDoc('${m.retId}')` : `openMoveDetails('${m.id}')` };   /* م340 */
       if(m.retId && DB.supplierReturns.some(r=>r.id===m.retId)) return { icon:'↩', text:'مرتجع مورد', act:`openSupplierReturnDoc('${m.retId}')` };
       return { icon:'↩', text:'مرتجع مورد', act:`openMoveDetails('${m.id}')` };
     case 'customer_return':
@@ -13783,6 +13789,8 @@ const MOVE_TYPE_LABEL = {
   ext_part:'قطعة غيار خارجية', ext_work:'أعمال خارجية',
   paint_out:'صرف خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر'
 };
+/* م340: «رفض مرتجع» = حركة return بالسالب ⇐ اسمها في كل الشاشات والإكسيل */
+function mvTypeLbl340(m, table){ return m && m.type === 'return' && m.rejectOf ? '🚫 رفض مرتجع مورد (رجع المخزن)' : ((table || MOVE_TYPE_LABEL)[m && m.type] || (m && m.type)); }
 function openMoveDetails(moveId){
   const m = DB.stockMoves.find(x=>x.id===moveId);
   if(!m){ toast('الحركة غير موجودة', true); return; }
@@ -13806,7 +13814,7 @@ function openMoveDetails(moveId){
   const isExt = (m.type==='ext_part' || m.type==='ext_work');
   const qtyTxt = (dir>0?'+':dir<0?'−':'') + (dir!==0 ? Math.abs(dir) : m.qty);
   const qtyColor = dir>0 ? 'color:#1a7f37' : (dir<0 ? 'color:var(--danger)' : '');
-  const refTxt = (MOVE_TYPE_LABEL[m.type]||m.type)+(job?' — أمر #'+job.jobNo:'')+(purchase?' — فاتورة #'+purchase.purchaseNo:'');
+  const refTxt = (mvTypeLbl340(m, MOVE_TYPE_LABEL))+(job?' — أمر #'+job.jobNo:'')+(purchase?' — فاتورة #'+purchase.purchaseNo:'');
   const cell = (k,v)=>`<div class="dcell"><span class="dk">${k}</span><span class="dv">${v}</span></div>`;
   const links = [];
   if(p) links.push(`<button class="btn btn-sm btn-accent" onclick="openItemCard('${p.id}')">📇 كارت الصنف</button>`);
@@ -13817,7 +13825,7 @@ function openMoveDetails(moveId){
   if(supplier && canScreen('suppliers')) links.push(`<button class="btn btn-sm" onclick="openSupplierDetail('${supplier.id}')">🏭 حساب المورد</button>`);
   openModal(`
     <div class="flex-between" style="margin-bottom:6px"><h3 style="margin:0">تفاصيل الحركة</h3>
-      <span class="tag tag-inspect">${MOVE_TYPE_LABEL[m.type]||m.type}</span>${mvVoidTagHTML(m)}</div>
+      <span class="tag tag-inspect">${mvTypeLbl340(m, MOVE_TYPE_LABEL)}</span>${mvVoidTagHTML(m)}</div>
     ${mvVoidLineHTML(m)}
 
     <!-- م86: الموظف المنفّذ أول حاجة تبان — عشان سيف مايخشش سجل العمليات كل مرة -->
@@ -13840,7 +13848,7 @@ function openMoveDetails(moveId){
       ${cell('الصنف', p?p.name:(m.extName||'—'))}
       ${cell('الكود', (p&&p.sku)?p.sku:'—')}
       ${cell('المخزن', whTxt)}
-      ${cell('نوع الحركة', MOVE_TYPE_LABEL[m.type]||m.type)}
+      ${cell('نوع الحركة', mvTypeLbl340(m, MOVE_TYPE_LABEL))}
     </div>
 
     <div class="dsec">🔢 الكميات</div>
@@ -14206,11 +14214,11 @@ async function runPurchaseMoveRepair(){
 function purLineReturns307(p, it, cost){
   const c = cost == null ? it.unitCost : cost;
   if((p.items||[]).find(x=>x.partId===it.partId) !== it) return [];
-  return (DB.supplierReturns||[]).filter(r=>r.invoiceId===p.id && r.partId===it.partId && Math.abs((+r.unitCost||0) - (+c||0)) < 0.005);
+  return (DB.supplierReturns||[]).filter(r=>r.invoiceId===p.id && r.partId===it.partId && !r.rejectOf && Math.abs((+r.unitCost||0) - (+c||0)) < 0.005);   /* م340: الرفض بيتسعّر مع مرتجعه (تحت) */
 }
 function purRetDelta307(p, it, newCost){
   if(!(newCost > 0) || Math.abs((+it.unitCost||0) - newCost) <= 0.001) return 0;   // نفس حد الحفظ (> 0.001)
-  return purLineReturns307(p, it).reduce((s,r)=>s + Math.round((+r.qty||0)*newCost*100)/100 - (+r.total||0), 0);
+  return purLineReturns307(p, it).reduce((s,r)=>s + [r].concat(retRejRows340(r)).reduce((a,x)=>a + Math.round((+x.qty||0)*newCost*100)/100 - (+x.total||0), 0), 0);
 }
 function purRepriceReturns307(p, it, oldCost, newCost){
   if(!(newCost > 0)) return [];
@@ -14221,13 +14229,21 @@ function purRepriceReturns307(p, it, oldCost, newCost){
     /* نفس تصنيف المرتجع (classifySupplierReturn) بالإجمالي الجديد: خصم من المتبقي على الفاتورة (من غير المرتجع ده)
        والباقي رصيد دائن — مراجعة م307: فاتورة متسددة ومرتجع جزئي كانت بتطلع «متبقي» وهمي */
     const paid = (p.payments||[]).reduce((s,x)=>s+(+x.amount||0), 0);
-    const others = (DB.supplierReturns||[]).filter(x=>x.invoiceId===p.id && x.id!==r.id).reduce((s,x)=>s+(+x.payableReduction||0), 0);
+    const others = (DB.supplierReturns||[]).filter(x=>x.invoiceId===p.id && x.id!==r.id && x.rejectOf!==r.id).reduce((s,x)=>s+(+x.payableReduction||0), 0);
     const red = Math.min(newTot, Math.max(0, Math.round(((+p.total||0) - paid - others)*100)/100));
     r.unitCost = newCost; r.total = newTot;
     r.payableReduction = red; r.creditAmount = Math.round((newTot - red)*100)/100;
     (r.priceLog = Array.isArray(r.priceLog) ? r.priceLog : []).push({ at, by:actorName(), from:oldCost, to:newCost, fromTotal:oldTot, toTotal:newTot, purchaseNo:p.purchaseNo });
     DB.stockMoves.filter(m=>m.retId===r.id && m.type==='return').forEach(m=>{ m.unitCost = newCost; });
     out.push({ r, oldTot, newTot, d });
+    /* م340: «المورد رفض» جزء منه ⇐ سطر الرفض = نفس الكسر من المرتجع بالسعر الجديد ⇐ المرتجع وأجزاؤه المرفوضة دايماً بنفس التقسيمة */
+    retRejRows340(r).forEach(x=>{
+      const xo = +x.total || 0, xn = Math.round((+x.qty||0)*newCost*100)/100, f = (+x.qty||0) / (+r.qty||1);
+      x.unitCost = newCost; x.total = xn; x.payableReduction = Math.round(red*f*100)/100; x.creditAmount = Math.round((xn - x.payableReduction)*100)/100;
+      (x.priceLog = Array.isArray(x.priceLog) ? x.priceLog : []).push({ at, by:actorName(), from:oldCost, to:newCost, fromTotal:xo, toTotal:xn, purchaseNo:p.purchaseNo });
+      DB.stockMoves.filter(m=>m.retId===x.id && m.type==='return').forEach(m=>{ m.unitCost = newCost; });
+      if(Math.round((xn - xo)*100)) out.push({ r:x, oldTot:xo, newTot:xn, d:Math.round((xn - xo)*100)/100 });
+    });
   });
   return out;
 }
@@ -14496,7 +14512,7 @@ function openPurchaseView(purchaseId){
     <tbody>${(pu.items||[]).map(it=>{
       const ip = it.partId?DB.inventory.find(x=>x.id===it.partId):null;
       const nm = ip ? `<a onclick="openItemCard('${ip.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${it.name}</a>` : it.name;
-      return `<tr><td>${nm}${it.forJobNo?` <span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${it.forJobNo}</span>`:''}${purItemRetTag280(pu, it)}</td><td>${it.qty}</td><td>${money(it.unitCost)}</td><td>${money(it.qty*it.unitCost)}</td></tr>`;
+      return `<tr><td>${nm}${it.forJobNo?` <span class="tag tag-working" style="font-size:9.5px">📦 لأمر #${it.forJobNo}</span>`:''}${purItemRetTag280(pu, it)}${purLineRejBtns340(pu, it)}</td><td>${it.qty}</td><td>${money(it.unitCost)}</td><td>${money(it.qty*it.unitCost)}</td></tr>`;
     }).join('')}</tbody></table>
     <div class="grid g3" style="margin-bottom:12px">
       ${stat(money(pu.total),'إجمالي الفاتورة')}
@@ -14513,14 +14529,14 @@ function openSupplierReturnDoc(retId){
   const supplier = DB.suppliers.find(s=>s.id===r.supplierId);
   const p = r.partId?DB.inventory.find(x=>x.id===r.partId):null;
   openModal(`
-    <div class="flex-between" style="margin-bottom:12px"><h3 style="margin:0">مستند مرتجع لمورد</h3><span class="tag tag-partial">مرتجع</span></div>
+    <div class="flex-between" style="margin-bottom:12px"><h3 style="margin:0">${r.rejectOf ? 'مستند رفض مرتجع (المورد رفض)' : 'مستند مرتجع لمورد'}</h3>${r.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض — رجع المخزن</span>' : '<span class="tag tag-partial">مرتجع</span>'}</div>
     <div style="margin-bottom:14px;font-size:13px">
       <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">المورد:</span> ${supplier?supplier.name:'—'}</div>
       <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">التاريخ:</span> ${fmtDateTime(r.date)}</div>
       <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">الصنف:</span> ${p?`<a onclick="openItemCard('${p.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${r.name}</a>`:(r.name||'—')}</div>
-      <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">الكمية المرتجعة:</span> ${r.qty}</div>
+      <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">${r.rejectOf ? 'الكمية اللي رجعت المخزن' : 'الكمية المرتجعة'}:</span> ${Math.abs(r.qty)}</div>
       <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">تكلفة الوحدة:</span> ${money(r.unitCost)}</div>
-      <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">إجمالي المرتجع (خصم من مديونية المورد):</span> <b>${money(r.total)}</b></div>
+      <div style="padding:6px 0;border-bottom:1px solid var(--border)"><span class="muted">${r.rejectOf ? 'رجع على حساب المورد' : 'إجمالي المرتجع (خصم من مديونية المورد)'}:</span> <b>${money(Math.abs(r.total))}</b></div>
       <div style="padding:6px 0"><span class="muted">السبب:</span> ${r.note||'—'}</div>
     </div>
     ${supplier && canScreen('suppliers') ? `<button class="btn btn-sm" onclick="openSupplierDetail('${supplier.id}')">🏭 فتح حساب المورد</button>`:''}
@@ -15691,11 +15707,11 @@ function exportSupReturnsXLSX(supplierId){
   let sum = 0;
   list.forEach(r=>{
     sum += Number(r.total) || 0;
-    const how = (r.creditAmount > 0 && r.payableReduction > 0) ? 'خصم مديونية + رصيد دائن' : (r.creditAmount > 0 ? 'رصيد دائن' : 'خصم مديونية');
-    rows.push([fmtDate(r.date), r.purchaseNo ? '#' + r.purchaseNo : '—', r.name || '—', (r.partId && (DB.inventory.find(x=>x.id === r.partId) || {}).sku) || '—', Number(r.qty) || 0, _r2_296(r.unitCost), _r2_296(r.total), r.warehouseName || '—', how, r.by || '—', r.note || '']);
+    const how = r.rejectOf ? '🚫 المورد رفض المرتجع (رجع على الحساب)' : (r.creditAmount > 0 && r.payableReduction > 0) ? 'خصم مديونية + رصيد دائن' : (r.creditAmount > 0 ? 'رصيد دائن' : 'خصم مديونية');
+    rows.push([fmtDate(r.date), r.purchaseNo ? '#' + r.purchaseNo : '—', (r.rejectOf ? '🚫 رفض: ' : '') + (r.name || '—'), (r.partId && (DB.inventory.find(x=>x.id === r.partId) || {}).sku) || '—', Number(r.qty) || 0, _r2_296(r.unitCost), _r2_296(r.total), r.warehouseName || '—', how, r.by || '—', r.note || '']);
     st.push('ret');
   });
-  rows.push([], ['الإجمالي', list.length + ' مرتجع', '', '', '', '', _r2_296(sum)]); st.push(null, 'tot');
+  rows.push([], ['الإجمالي', list.filter(r=>!r.rejectOf).length + ' مرتجع' + (list.some(r=>r.rejectOf) ? ' (بعد الرفض)' : ''), '', '', '', '', _r2_296(sum)]); st.push(null, 'tot');
   _xlOk296 = downloadXLSXRows('مرتجعات ' + sup.name + ' — ' + supRepPeriodLabel(), rows, st);
   _xlToast296();
 }
@@ -15738,7 +15754,7 @@ function exportStockMovesXLSX(){
     const pp = invById.get(m.partId), ref = moveReference(m), sp = m.supplierId ? supById.get(m.supplierId) : null;
     /* التفاصيل من غير moveActor (بيدوّر في سجل العمليات كله لكل حركة ⇐ تصدير آلاف الحركات كان هيعلّق) */
     const sub = [sp ? 'مورد: ' + sp.name : '', m.actor ? 'الموظف: ' + m.actor : '', moveFlags296(m)].filter(Boolean).join(' · ');
-    rows.push([_dt296(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '', MOVE_LBL296[m.type] || m.type, moveQty296(m), pp ? pp.qty : '—',
+    rows.push([_dt296(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '', mvTypeLbl340(m, MOVE_LBL296), moveQty296(m), pp ? pp.qty : '—',
       m.unitCost != null ? _r2_296(m.unitCost) : '', m.unitPrice != null ? _r2_296(m.unitPrice) : '', _txt296(ref.text), sub, String(m.note || '')]);
     st.push(MOVE_ST296[m.type] || null);
   });
@@ -15753,7 +15769,7 @@ function exportItemLedgerXLSX(partId){
     ['التاريخ', 'نوع الحركة', 'التفاصيل', 'الكمية (+ وارد / − خارج)', 'سعر الشراء', 'سعر البيع', 'الرصيد بعدها']];
   const st = ['title', 'sub', 'sub', null, 'head'];
   list.forEach(m=>{
-    rows.push([_dt296(m.date), MOVE_LBL296[m.type] || m.type, [itemMoveDetails296(m).details.join(' · '), moveFlags296(m)].filter(Boolean).join(' · '), moveQty296(m),
+    rows.push([_dt296(m.date), mvTypeLbl340(m, MOVE_LBL296), [itemMoveDetails296(m).details.join(' · '), moveFlags296(m)].filter(Boolean).join(' · '), moveQty296(m),
       m.unitCost != null ? _r2_296(m.unitCost) : '', m.unitPrice != null ? _r2_296(m.unitPrice) : '', m.balanceAfter]);
     st.push(MOVE_ST296[m.type] || null);
   });
@@ -16919,8 +16935,8 @@ function returnsReportData(){
       car: car ? (car.plate+(carLabel(car)?' — '+carLabel(car):'')) : '', reason:rs.name, err:rs.err,
       status:crStatus206(m), sup: m.rtv ? supName(m.rtv.supplierId) : '' };
   }).sort((a,b)=>new Date(b.date)-new Date(a.date));
-  const srRows = (DB.supplierReturns||[]).filter(r=>r && inR(r.date)).map(r=>{
-    const rs = retReasonOf(r), q = Number(r.qty)||0, v = Number(r.total)||0;
+  const srRows = (DB.supplierReturns||[]).filter(r=>r && !r.rejectOf && inR(r.date) && retRejLeft340(r) > 0).map(r=>{   /* م340: سطر الرفض مش سبب مرتجع — والمرتجع بصافيه بعد الرفض */
+    const rs = retReasonOf(r), q = retRejLeft340(r), v = Math.round((Number(r.total)||0) * q / (Number(r.qty)||1) * 100)/100;
     add(rs, 'sr', q, v);
     if(!bySup.has(r.supplierId)) bySup.set(r.supplierId, { name:supName(r.supplierId), n:0, q:0, v:0, reasons:new Map() });
     const s0 = bySup.get(r.supplierId); s0.n++; s0.q = _r206(s0.q+q); s0.v += v;
@@ -17391,7 +17407,7 @@ function itemLedgerRowsHTML(partId){
     const { job, details } = itemMoveDetails296(m);
     const price = m.unitCost!=null ? 'شراء: '+money(m.unitCost) : (m.unitPrice!=null ? 'بيع: '+money(m.unitPrice) : '—');
     const clickable = job ? `onclick="openWorkOrderReport('${job.id}')" style="cursor:pointer"` : '';
-    return `<tr ${clickable}${m.voided ? ' class="mv-voided"' : ''}><td>${fmtDateTime(m.date)}</td><td>${typeTagMap[m.type]||m.type}${mvVoidTagHTML(m)}</td>
+    return `<tr ${clickable}${m.voided ? ' class="mv-voided"' : ''}><td>${fmtDateTime(m.date)}</td><td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
       <td class="muted" style="max-width:220px">${details.join(' · ')||'—'}${mvVoidLineHTML(m)}</td>
       <td>${(()=>{
         /* م155: التسوية بتتعرض برقم المستخدم (من/إلى) — مش برقم توفيق السجل الداخلي */
@@ -18353,7 +18369,7 @@ function stockStatsHTML(){
   const custReturnRate = totalSalesValue>0 ? (custReturnsValue/totalSalesValue*100) : 0;
   // تحليل أسباب المرتجعات
   const reasonMap = {};
-  DB.supplierReturns.forEach(r=>{ const k=(r.note&&r.note.trim())||'غير محدد'; reasonMap[k]=(reasonMap[k]||0)+1; });
+  DB.supplierReturns.forEach(r=>{ if(r.rejectOf || !(retRejLeft340(r) > 0)) return; const k=(r.note&&r.note.trim())||'غير محدد'; reasonMap[k]=(reasonMap[k]||0)+1; });
   custReturns.forEach(m=>{ const k=m.reason||'غير محدد'; reasonMap[k]=(reasonMap[k]||0)+1; });
   const reasonRows = Object.entries(reasonMap).sort((a,b)=>b[1]-a[1]);
   // --- تقارير الربحية لكل قطعة ---
@@ -18561,7 +18577,7 @@ function supplierBalance(supplierId){
   return { opening, totalPurchased, totalPaid: totalPaidAll, totalInvoicePaid: totalPaid, totalOpeningPaid,
     totalReturns, totalDiscounts, totalAdjust, totalRefunds, returnsCredit,
     discountsCount: led.filter(e=>e.kind==='discount').length,
-    balance, liability, creditBalance, count: purchases.length, returnsCount: returns.length };
+    balance, liability, creditBalance, count: purchases.length, returnsCount: returns.filter(r=>!r.rejectOf).length };   /* م340: سطر «رفض» مش مرتجع جديد */
 }
 /* المتبقي علينا لفاتورة معينة (الإجمالي − المدفوع − تخفيضات المرتجعات المرتبطة بيها) */
 /* م337: المرتجع اللي اتعمل والفاتورة مسددة اتحسب «رصيد دائن» — لو السداد اتصحح بعدها يبقى بيتخصم من المتبقي عليها */
@@ -18697,10 +18713,11 @@ function supplierStatement(supplierId){
   DB.supplierReturns.filter(r=>r.supplierId===supplierId).forEach(r=>{
     const src = r.invoiceId ? DB.purchases.find(p=>p.id===r.invoiceId) : null;
     if(src && !purCountsInDebt(src)){
-      rows.push({ date:r.date, type:'مرتجع للمورد', kind:'ret', desc:(r.name||'—')+' — ⏳ على فاتورة كاش منتظرة — غير محسوب', amount:0 });
+      rows.push({ date:r.date, type:r.rejectOf ? '🚫 رفض مرتجع' : 'مرتجع للمورد', kind:'ret', desc:(r.name||'—')+' — ⏳ على فاتورة كاش منتظرة — غير محسوب', amount:0 });
     } else {
       /* م281: الصنف والكمية ومن أنهي فاتورة والسبب */
-      rows.push({ date:r.date, type:'مرتجع للمورد', kind:'ret', desc:[(r.name||'—')+(r.qty ? ' ×'+r.qty : ''), src ? 'من فاتورة #'+src.purchaseNo : '', r.note||''].filter(Boolean).join(' · '), amount:-(r.total||0) });
+      /* م340: سطر «رفض مرتجع» بالسالب ⇐ بيزوّد الرصيد (رجع زي ما كان قبل المرتجع) */
+      rows.push({ date:r.date, type:r.rejectOf ? '🚫 رفض مرتجع (رجع المخزن)' : 'مرتجع للمورد', kind:'ret', desc:[(r.name||'—')+(r.qty ? ' ×'+Math.abs(r.qty) : ''), src ? 'من فاتورة #'+src.purchaseNo : '', r.note||''].filter(Boolean).join(' · '), amount:-(r.total||0) });
     }
   });
   supLedger(sup).forEach(e=>{
@@ -18709,7 +18726,7 @@ function supplierStatement(supplierId){
     const isGeneral = e.kind==='payment' && /على الحساب/.test(e.reason||'');
     const t = e.kind==='discount' ? (e.corrOf ? '↩️ تصحيح خصم' : 'خصم من المورد')
       : (e.kind==='refund' ? 'استرداد رصيد'
-      : (e.kind==='payment' ? (e.corrOf ? '↩️ تصحيح سداد' : isGeneral ? 'سداد دفعة' : 'سداد') : 'تسوية رصيد'));
+      : (e.kind==='payment' ? (e.corrOf ? '↩️ تصحيح سداد' : isGeneral ? (e.advance > 0 ? 'سداد دفعة (💵 فيها دفعة مقدمة)' : 'سداد دفعة') : 'سداد') : 'تسوية رصيد'));
     const bits = [e.reason||''];
     { const mt = (e.kind==='payment' && supFixAcc337(ctx281.expOf(e.id))) || e.method; if(mt) bits.push('طريقة الدفع: '+mt); }   /* م337 */
     if(e.voucherNo) bits.push('سند رقم: '+e.voucherNo);
@@ -19200,7 +19217,7 @@ function supStmtItemsHTML(pu, forPrint, ctx, link, markRet, opt){   /* opt (تق
     <tbody>${body}</tbody>
     <tfoot><tr><td colspan="3" style="font-weight:800">إجمالي الفاتورة</td><td style="font-weight:800">${money(pu.total)}</td><td></td></tr></tfoot></table>
     <div class="ss-sub">
-      ${rets.map(r=>`<div>↩ <b>مرتجع:</b> ${escNote(r.name||'—')} ×${r.qty} = ${money(r.total)} · ${fmtDate(r.date)}${r.note ? ' · ' + escNote(r.note) : ''}</div>`).join('')}
+      ${rets.map(r=>`<div>${r.rejectOf ? '🚫 <b>المورد رفض المرتجع:</b>' : '↩ <b>مرتجع:</b>'} ${escNote(r.name||'—')} ×${Math.abs(r.qty)} = ${money(Math.abs(r.total))} · ${fmtDate(r.date)}${r.note ? ' · ' + escNote(r.note) : ''}</div>`).join('')}
       ${pays.map(({ x, i })=>`<div>${x.corrOf ? '↩️ <b>تصحيح سداد:</b>' : '💵 <b>اتدفع:</b>'} ${money(x.amount)} · ${fmtDate(x.date)} ${supTime281(x.date)}${i.method ? ' · من ' + escNote(i.method) : ''} · بواسطة ${escNote(i.by || '—')}${link ? supFixBtn337(ctx.expOf(x.id)) : ''}</div>`).join('')}
       ${out != null ? `<div><b>${left > 0.005 ? 'الباقي عليها: <span style="color:var(--danger)">' + money(left) + '</span>' : '✅ اتسددت كلها'}</b>${cov > 0.005 ? ` <span class="muted">(${left > 0.005 ? money(cov) + ' منها اتغطّت' : 'اتغطّت'} من السداد العام على الحساب)</span>` : ''}</div>` : ''}
     </div>
@@ -19344,8 +19361,8 @@ function supRetRepRows(supplierId){
 function supRetDetailsHTML(r){
   return `<table class="tcompact"><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>سعر المرتجع</th><th>إجمالي البند</th><th>المخزن</th></tr></thead>
     <tbody><tr>
-      <td>${r.name||'—'}</td><td class="muted">${(r.partId&&(DB.inventory.find(x=>x.id===r.partId)||{}).sku)||'—'}</td>
-      <td>${r.qty}</td><td>${money(r.unitCost)}</td><td style="font-weight:700">${money(r.total)}</td>
+      <td>${r.rejectOf?'🚫 المورد رفض المرتجع — ':''}${escNote(r.name||'—')}</td><td class="muted">${(r.partId&&(DB.inventory.find(x=>x.id===r.partId)||{}).sku)||'—'}</td>
+      <td>${Math.abs(r.qty)}</td><td>${money(r.unitCost)}</td><td style="font-weight:700">${r.rejectOf?'+ ':''}${money(Math.abs(r.total))}</td>
       <td class="muted" style="font-size:11px">${r.warehouseName||'—'}</td>
     </tr></tbody></table>
     <div class="muted" style="font-size:11.5px;margin-top:6px">
@@ -19606,11 +19623,11 @@ function supGlobalRepRows(){
       const rwh = part ? partWhId(part) : null;
       if(rwh !== f.warehouseId) return;
     }
-    rows.push({ kind:'ret', date:t.date, name:t.name||'—', sku:(part&&part.sku)||'—',
+    rows.push({ kind:'ret', date:t.date, name:(t.rejectOf?'🚫 رفض: ':'')+(t.name||'—'), sku:(part&&part.sku)||'—',
       qty:t.qty, unit:t.unitCost||0, total:(t.total!=null)?t.total:Math.round(t.qty*(t.unitCost||0)*100)/100,
       supName:sup?sup.name:'—', wh:t.warehouseName||(t.warehouseId?whName(t.warehouseId):'—'),
       docNo:'#'+(t.purchaseNo||'—'),
-      pay: (t.creditAmount>0 && t.payableReduction>0) ? 'خصم مديونية + رصيد دائن'
+      pay: t.rejectOf ? 'المورد رفض المرتجع' : (t.creditAmount>0 && t.payableReduction>0) ? 'خصم مديونية + رصيد دائن'
          : (t.creditAmount>0 ? 'رصيد دائن' : 'خصم مديونية'),
       partId: part?part.id:null, retId: t.id });   /* م152: مراجع النقر */
   });
@@ -20250,17 +20267,17 @@ function supRetTabHTML281(sup, returns, b){
   let retCtx288 = null;   /* م288: فهارس مرة واحدة لكل المرتجعات المفتوحة */
   return returns.length ? `
 
-  <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>↩️ المرتجعات (${returns.length} — ${money(b.totalReturns)})</span><button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقارير</button></div>
+  <div class="dsec" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>↩️ المرتجعات (${returns.filter(r=>!r.rejectOf).length} — ${money(b.totalReturns)})</span><button class="btn btn-sm" onclick="openSupReturnsReport('${sup.id}')">📊 تقارير</button></div>
   <div class="card" style="margin:0 0 8px;padding:6px">
   <table class="tcompact"><thead><tr><th>التاريخ</th><th>الصنف</th><th>القيمة</th><th>الفاتورة</th><th>الأثر المالي</th><th>ملاحظة</th></tr></thead>
   <tbody>
   ${returns.map(r=>{ const inv=r.invoiceId?DB.purchases.find(x=>x.id===r.invoiceId):null;
-    const eff = (r.creditAmount>0)
+    const eff = r.rejectOf ? '<span class="tag tag-unpaid" style="font-size:9px">🚫 رفض — رجع '+money(-r.total)+' على الحساب</span>' : (r.creditAmount>0)
       ? '<span class="tag tag-paid" style="font-size:9px">رصيد دائن '+money(r.creditAmount)+'</span>'+(r.payableReduction>0?' + خصم '+money(r.payableReduction):'')
       : (r.payableReduction>0?'<span class="muted">خصم من المديونية '+money(r.payableReduction)+'</span>':'<span class="muted">—</span>');
     const op = supRetOpen288.has(r.id);   /* م288 */
-    return `<tr id="srr288_${r.id}"${inv ? ` style="cursor:pointer" title="دوس تشوف الفاتورة والبند اللي رجع" onclick="supRetToggle288('${r.id}')"` : ''}><td style="white-space:nowrap">${inv ? `<span id="sra288_${r.id}">${op ? '▾ ' : '▸ '}</span>` : ''}${fmtDate(r.date)}</td><td>${escNote(r.name||'—')} ×${r.qty}</td><td>${money(r.total)}</td>
-      <td>${inv ? `<button type="button" class="lnk288" onclick="event.stopPropagation();supRetToggle288('${r.id}')">#${escNote(inv.purchaseNo)}</button>` : '<span class="muted">—</span>'}</td><td>${eff}</td><td class="muted">${escNote(r.note||'—')}</td></tr>`
+    return `<tr id="srr288_${r.id}"${inv ? ` style="cursor:pointer" title="دوس تشوف الفاتورة والبند اللي رجع" onclick="supRetToggle288('${r.id}')"` : ''}><td style="white-space:nowrap">${inv ? `<span id="sra288_${r.id}">${op ? '▾ ' : '▸ '}</span>` : ''}${fmtDate(r.date)}</td><td>${r.rejectOf ? '🚫 ' : ''}${escNote(r.name||'—')} ×${Math.abs(r.qty)}</td><td>${r.rejectOf ? '+ ' : ''}${money(Math.abs(r.total))}</td>
+      <td>${inv ? `<button type="button" class="lnk288" onclick="event.stopPropagation();supRetToggle288('${r.id}')">#${escNote(inv.purchaseNo)}</button>` : '<span class="muted">—</span>'}</td><td>${eff}</td><td class="muted">${escNote(r.note||'—')}${retRejTag340(r)}${retRejBtn340(r)}</td></tr>`
       + (inv ? `<tr id="srd288_${r.id}" style="${op ? '' : 'display:none;'}background:var(--surface-2)"><td colspan="6" style="padding:4px 18px 10px"><div id="src288_${r.id}">${op ? supRetInvHTML288(r, retCtx288 || (retCtx288 = supCtx281(sup.id))) : ''}</div></td></tr>` : '');
   }).join('')}
   </tbody></table></div>` : `<div class="empty">مفيش مرتجعات للمورد ده</div>`;
@@ -20365,7 +20382,7 @@ function purItemRetTag280(p, it){
   return ret > 0 ? ` <span class="tag tag-partial" style="font-size:9.5px">↩ اترجع منه ${ret}</span>` : '';
 }
 function purRetTag280(p){
-  return p && (DB.supplierReturns || []).some(r=>r.invoiceId === p.id) ? `<span class="tag tag-partial" style="font-size:9.5px;margin-right:4px">↩ فيها مرتجع</span>` : '';
+  return p && (DB.supplierReturns || []).some(r=>r.invoiceId === p.id && !r.rejectOf && retRejLeft340(r) > 0) ? `<span class="tag tag-partial" style="font-size:9.5px;margin-right:4px">↩ فيها مرتجع</span>` : '';   /* م340: المرفوض كله مايتحسبش */
 }
 function supRetReturnedQty(invoiceId, partId){
   return DB.supplierReturns
@@ -20694,6 +20711,121 @@ async function saveSupplierReturn(supplierId){
   refreshContent();
   if(fromRtv206) openRtvQueue();   /* م206: نرجع للقائمة */
 }
+/* ============ م340: 🚫 المورد رفض المرتجع (سيف 18/12) ============
+   «فاتورة فيها 5 أصناف، رجّعت واحد، والمورد قال لأ مش هرجعه» ⇐ على البند ده بس (مش الفاتورة كلها).
+   الرفض = عكس المرتجع بالظبط، مش مسحه: سطر جديد في مرتجعات الموردين بالسالب (rejectOf = المرتجع) + حركة مخزن
+   «return» بكمية سالبة على نفس المخزن وبنفس السعر ⇐ كل المجاميع (رصيد المورد · المتبقي على الفاتورة · اللي اترجع
+   من البند · كارت الصنف · ملخص المخزن) بتصحّح نفسها، والأصلي مابيتلمسش. التقسيمة (خصم من المديونية / رصيد دائن)
+   نفس نسبة المرتجع الأصلي ⇐ المورد يرجع زي ما كان قبل المرتجع بالظبط (ولو كنا استرجعنا الفلوس ⇐ يبقى ليه عندنا).
+   جزء من الكمية مسموح؛ آخر جزء بياخد الباقي بالظبط (من غير قروش فاضلة). حجز ذرّي زي م337 ⇐ جهازين مايرفضوش نفس الجزء مرتين.
+   shortcut: جهاز حجز ووقع قبل ما يحفظ ⇐ الجزء ده مايترفضش من جهاز تاني — وقتها تسوية مخزن + تسوية رصيد بإيد صاحب المركز. */
+function retRejTag340(r){
+  const n = r && !r.rejectOf ? Math.round((Number(r.qty) - retRejLeft340(r))*1000)/1000 : 0;
+  return n > 0 && Number(r.qty) > 0 ? ` <span class="tag tag-unpaid" style="font-size:9.5px">🚫 المورد رفض ${n}</span>` : '';
+}
+function retRejRows340(r){ return (DB.supplierReturns || []).filter(x=>x && r && x.rejectOf === r.id); }
+function retRejLeft340(r){
+  if(!r || r.rejectOf || !(Number(r.qty) > 0)) return 0;
+  return Math.max(0, Math.round((Number(r.qty) + retRejRows340(r).reduce((s, x)=>s + (Number(x.qty) || 0), 0))*1000)/1000);
+}
+function retRejBtn340(r){
+  if(!can('sup.ret_reject') || !(retRejLeft340(r) > 0)) return '';
+  return ` <button type="button" class="btn btn-sm" style="font-size:11px;padding:2px 8px" onclick="event.stopPropagation();openRetReject340('${r.id}')">🚫 المورد رفض المرتجع</button>`;
+}
+/* في الفاتورة: جنب البند اللي اترجع (لو اترجع على مرتين ⇐ زرار لكل مرتجع) */
+function purLineRejBtns340(p, it){
+  if(!p || !it || !it.partId || !can('sup.ret_reject')) return '';
+  if((p.items || []).find(x=>x && x.partId === it.partId) !== it) return '';   /* نفس الصنف على سطرين ⇐ الزرار على الأول بس */
+  return (DB.supplierReturns || []).filter(r=>r && r.invoiceId === p.id && r.partId === it.partId && !r.rejectOf).map(retRejBtn340).join('');
+}
+function rrjPlan340(r, q){
+  const r2 = x=>Math.round((Number(x) || 0)*100)/100;
+  if(!r || r.rejectOf) return { err:'المرتجع ده مش موجود' };
+  const left = retRejLeft340(r);
+  if(!(left > 0)) return { err:'المرتجع ده اترفض كله قبل كده — مفيش حاجة فاضلة' };
+  if(!(q > 0)) return { err:'اكتب الكمية اللي المورد رفضها' };
+  if(q > left + 1e-9) return { err:'الكمية أكبر من اللي فاضل يترفض ('+left+')' };
+  const part = DB.inventory.find(x=>x.id === r.partId);
+  if(!part) return { err:'الصنف «'+(r.name || '—')+'» مش موجود في المخزن (اتمسح أو اتدمج) — مش هينفع يرجع رصيده' };
+  if(part.archived || part.merged) return { err:'الصنف «'+(r.name || '—')+'» متأرشف — رجّعه من الأرشيف الأول وبعدين سجّل الرفض' };
+  const rows = retRejRows340(r), sum = k=>rows.reduce((s, x)=>s + (Number(x[k]) || 0), 0), last = Math.abs(q - left) < 1e-9, f = q / Number(r.qty);
+  const v = last ? r2(Number(r.total) + sum('total')) : r2(q * Number(r.unitCost));
+  const pr = last ? r2((Number(r.payableReduction) || 0) + sum('payableReduction')) : r2((Number(r.payableReduction) || 0) * f);
+  const cr = last ? r2((Number(r.creditAmount) || 0) + sum('creditAmount')) : r2((Number(r.creditAmount) || 0) * f);
+  const balBefore = r2(supplierBalance(r.supplierId).balance);
+  return { part, q, v, pr, cr, left, wh:r.warehouseId || partWhId(part), seq:rows.length + 1, balBefore, balAfter:r2(balBefore + v) };
+}
+var _rrj340 = null;
+function openRetReject340(retId){
+  if(!can('sup.ret_reject')){ toast('مالكش صلاحية «المورد رفض المرتجع»', true); return; }
+  const r = (DB.supplierReturns || []).find(x=>x && x.id === retId);
+  if(!r){ toast('المرتجع ده مش موجود', true); return; }
+  if(r.rejectOf){ toast('ده سطر رفض مرتجع — مالوش رفض', true); return; }
+  const left = retRejLeft340(r);
+  if(!(left > 0)){ toast('المرتجع ده اترفض كله قبل كده — مفيش حاجة فاضلة', true); return; }
+  _rrj340 = { retId };
+  const rej = Math.round((Number(r.qty) - left)*1000)/1000;
+  openModal(`
+    <h3>🚫 المورد رفض المرتجع — ${escNote(supName(r.supplierId))}</h3>
+    <div class="card" style="margin-bottom:10px;font-size:12.5px;line-height:1.9">
+      الصنف: <b>${escNote(r.name || '—')}</b>${r.purchaseNo ? ' · فاتورة <b>#'+escNote(r.purchaseNo)+'</b>' : ''}<br>
+      اترجع <b>${r.qty}</b> يوم ${fmtDate(r.date)} بسعر ${money(r.unitCost)} من «${escNote(whName(r.warehouseId) || r.warehouseName || '—')}»${rej > 0 ? ' · اترفض منه قبل كده <b>'+rej+'</b>' : ''} · <span style="color:var(--accent)">فاضل يترفض <b>${left}</b></span>
+    </div>
+    <div class="form-row"><label class="f-label">الكمية اللي المورد رفضها ورجعت لنا (الأقصى ${left})</label>
+      <input class="f" id="rrjQty" type="number" min="0" max="${left}" step="any" value="${left}" oninput="rrjRecalc340()"></div>
+    <div class="card" id="rrjPrev" style="margin-bottom:10px"></div>
+    <div class="form-row"><label class="f-label">السبب * (إلزامي)</label>
+      <input class="f" id="rrjReason" autocomplete="off" placeholder="مثال: المورد قال القطعة اتركبت · الكرتونة مفتوحة · مش من عنده"></div>
+    <div class="muted" style="font-size:11.5px;margin-bottom:8px">المرتجع القديم مابيتمسحش — الرفض بيتسجل سطر جديد بتاريخ النهارده، وبيظهر في كشف المورد وكارت الصنف.</div>
+    <button class="btn btn-accent" style="width:100%" onclick="saveRetReject340()">تأكيد — القطعة ترجع المخزن</button>
+  `);
+  rrjRecalc340();
+}
+function rrjRecalc340(){
+  const box = document.getElementById('rrjPrev'); if(!box || !_rrj340) return;
+  const r = (DB.supplierReturns || []).find(x=>x && x.id === _rrj340.retId);
+  const pl = rrjPlan340(r, parseFloat((document.getElementById('rrjQty') || {}).value) || 0);
+  if(pl.err){ box.innerHTML = `<span style="color:var(--danger);font-weight:700">⛔ ${escNote(pl.err)}</span>`; return; }
+  const side = b=>b > 0.005 ? 'المورد هيبقى ليه عندنا '+money(b) : (b < -0.005 ? 'هيفضل لينا عند المورد '+money(-b) : 'الحساب هيبقى صفر');
+  box.innerHTML = `
+    <div class="flex-between"><span>📦 القطعة هترجع «${escNote(whName(pl.wh) || '—')}»</span><span>${pl.part.qty} ⇐ <b>${Math.round((Number(pl.part.qty) + pl.q)*1000)/1000}</b></span></div>
+    <div class="flex-between"><span>قيمة الرفض (بسعر المرتجع)</span><b>${money(pl.v)}</b></div>
+    <div class="flex-between" style="border-top:1px dashed var(--border);margin-top:4px;padding-top:4px"><span>حساب المورد</span><span>${money(pl.balBefore)} ⇐ <b>${money(pl.balAfter)}</b></span></div>
+    <div style="font-weight:700;margin-top:4px">${side(pl.balAfter)}</div>
+    ${pl.cr > 0.005 ? `<div style="margin-top:6px;font-size:11.5px;color:var(--accent-2)">⚠️ المرتجع ده كان على فاتورة متسددة وعامل رصيد لينا عند المورد — الرفض بيشيل ${money(pl.cr)} منه. لو كنا استرجعنا الفلوس خلاص، المورد بيبقى ليه الفرق عندنا.</div>` : ''}`;
+}
+async function saveRetReject340(){
+  if(!can('sup.ret_reject')){ toast('مالكش صلاحية «المورد رفض المرتجع»', true); return; }
+  if(!_rrj340) return;
+  const retId = _rrj340.retId, findR = ()=>(DB.supplierReturns || []).find(x=>x && x.id === retId);
+  const q = Math.round((parseFloat((document.getElementById('rrjQty') || {}).value) || 0)*1000)/1000;
+  const why = ((document.getElementById('rrjReason') || {}).value || '').replace(/[<>]/g, '').trim();
+  const pre = rrjPlan340(findR(), q);
+  if(pre.err){ toast(pre.err, true); return; }
+  if(!why){ toast('اكتب السبب — إلزامي', true); return; }
+  const r0 = findR(), sn = supName(r0.supplierId);
+  const cl = await supFixClaim337('rrj-' + r0.id + '-' + pre.seq, '⏳ بدأ رفض مرتجع — ' + (r0.name || '—') + ' × ' + q + ' — ' + sn);
+  if(cl.off){ toast('رفض المرتجع محتاج نت عشان نتأكد إن محدش رفضه من جهاز تاني — جرّب تاني', true); return; }
+  if(cl.by){ toast('المرتجع ده اترفض من جهاز تاني' + (cl.by.actor ? ' (' + cl.by.actor + ' · ' + fmtDateTime(cl.by.date) + ')' : '') + ' — اعمل تحديث للبيانات. لو الرفض مش ظاهر بعد التحديث: صاحب المركز يظبطه بتسوية مخزن وتسوية رصيد', true); refreshContent(); return; }
+  /* ===== من هنا لحد الحفظ: مفيش await ===== */
+  const r = findR(), pl = rrjPlan340(r, q);   // السجلات ممكن اتبدّلت بالمزامنة وإحنا مستنيين
+  if(pl.err || pl.seq !== pre.seq){ toast(pl.err || 'المرتجع اتغيّر وإحنا بنحفظ — افتحه تاني', true); refreshContent(); return; }
+  const now = new Date().toISOString(), id = 'rrj-' + r.id + '-' + pl.seq;
+  pl.part.qty = Math.round((Number(pl.part.qty) + q)*1000)/1000;
+  const row = { id, rejectOf:r.id, supplierId:r.supplierId, partId:r.partId, name:r.name, qty:-q, unitCost:r.unitCost, total:-pl.v,
+    payableReduction:-pl.pr, creditAmount:-pl.cr, date:now, invoiceId:r.invoiceId || null, purchaseNo:r.purchaseNo || '',
+    warehouseId:pl.wh, warehouseName:whName(pl.wh), reason:'المورد رفض المرتجع', reasonNote:why, note:'🚫 المورد رفض المرتجع — ' + why, by:actorName() };
+  DB.supplierReturns.push(row);
+  pushStockMove({ id:'mvrj-' + r.id + '-' + pl.seq, partId:r.partId, type:'return', qty:-q, unitCost:r.unitCost, warehouseId:pl.wh, date:now,
+    note:'🚫 المورد رفض المرتجع — رجع المخزن — فاتورة #' + (r.purchaseNo || '—') + ' — ' + why, supplierId:r.supplierId, purchaseId:r.invoiceId || null, retId:id, rejectOf:r.id });
+  await Promise.all([saveKey('inventory', DB.inventory), saveKey('supplierReturns', DB.supplierReturns), saveKey('stockMoves', DB.stockMoves)]);
+  await logAction('🚫 المورد ' + sn + ' رفض المرتجع' + auditDetails([
+    ['الصنف', r.name || '—'], ['الكمية اللي رجعت المخزن', q], ['من مرتجع', r.qty + ' يوم ' + fmtDate(r.date)], ['الفاتورة', r.purchaseNo ? '#' + r.purchaseNo : '—'],
+    ['المخزن', whName(pl.wh)], ['القيمة', money(pl.v)], ['حساب المورد', money(pl.balBefore) + ' ← ' + money(pl.balAfter)], ['السبب', why]]));
+  notify('supplier_return', '🚫 المورد ' + sn + ' رفض مرتجع «' + (r.name || '—') + '» × ' + q + ' (' + money(pl.v) + ') — رجع المخزن وحسابه بقى ' + money(pl.balAfter),
+    { category:'financial', refType:'supplier', refId:r.supplierId, amount:pl.v });
+  closeModal(); toast('تم — القطعة رجعت «' + whName(pl.wh) + '» وحساب المورد بقى ' + money(pl.balAfter)); refreshContent();
+}
 /* ============ الملاحظة 69: مراجعة المحاسب والاعتماد المالي ============ */
 function openPurApprove(purchaseId){
   const p = DB.purchases.find(x=>x.id===purchaseId); if(!p){ toast('الفاتورة غير موجودة', true); return; }
@@ -20783,9 +20915,11 @@ function openPurPay269(p, sup, canFin){
     ${lowCap?`<div class="card" style="border-right:3px solid var(--accent-2);padding:8px 10px;margin-bottom:8px;font-size:11.5px">⚠️ حساب المورد كله عليه <b>${money(cap)}</b> بس (اتدفع له «على الحساب» قبل كده) — مش هينفع تدفع أكتر من كده.</div>`:''}
     ${paidBefore>0.005?`<div class="muted" style="font-size:11.5px;margin-bottom:8px">اتدفع عليها قبل كده ${money(paidBefore)} — لو مش هتدفع حاجة دلوقتي اكتب <b>0</b> والفاتورة هتتقفل من غير سداد جديد.</div>`:''}`;
   } else {
-    payBox = `<div class="muted" style="font-size:12.5px;margin-bottom:8px">${need > 0.005
-      ? 'حساب المورد مفيهوش مديونية علينا (اتسدد «على الحساب» قبل كده) — الاعتماد هيقفل الفاتورة من غير ما يتخصم أي فلوس.'
-      : 'مفيش متبقي على الفاتورة — الاعتماد هيقفلها بس، من غير ما يتخصم أي فلوس.'}</div>`;
+    /* م340: كانت بتتقفل «آجل» بصفر وخلاص — دلوقتي بتقول ليه، ولو الفلوس خرجت فعلاً فيه طريق تتسجل (دفعة مقدمة) */
+    const why340 = need > 0.005 ? 'حساب المورد مفيهوش مديونية علينا (اتسدد «على الحساب» قبل كده)'
+      : (returned > 0.005 ? 'الفاتورة <b>اترجعت</b> ('+money(returned)+') ومفيش عليها حاجة للمورد' : 'مفيش متبقي على الفاتورة');
+    payBox = `<div class="muted" style="font-size:12.5px;margin-bottom:8px">${why340} — الاعتماد هيقفلها من غير ما يتخصم أي فلوس.</div>`
+      + (need <= 0.005 && returned > 0.005 && paidBefore <= 0.005 ? purAdvBtn340(p, Math.round((Number(p.total) - paidBefore)*100)/100) : '');   /* مراجعة م340: «على الحساب» اتسجل قبل كده ⇐ مفيش زرار (دفع مرتين) */
   }
   openModal(`
     <div class="flex-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap"><h3 style="margin:0">💵 سداد فاتورة #${p.purchaseNo} — اعتماد مالي وإغلاق</h3>${purStatusTag(p)}</div>
@@ -20813,6 +20947,15 @@ function openPurPay269(p, sup, canFin){
   `, true);
 }
 /* م269: جملة الشرح تحت المبلغ والمصدر — بتقول هيتدفع كام ومنين، والباقي اللي هيفضل آجل */
+/* م340: «دفعت للمورد فعلاً؟» ⇐ شاشة «تسديد» بالمبلغ: دفعة على الحساب أكبر من المديونية = دفعة مقدمة (المورد يبقى عليه لينا) */
+function purAdvBtn340(p, amt){
+  amt = Math.round((Number(amt) || 0)*100)/100;
+  if(!(amt > 0.005) || !can('sup.pay') || !can('sup.pay_advance')) return '';
+  const sup = DB.suppliers.find(x=>x.id === p.supplierId);
+  if(supLedger(sup).some(e=>e && e.advPur === p.id)) return '';   /* مراجعة م340: اتسجلت دفعة مقدمة على الفاتورة دي قبل كده ⇐ مايتعرضش تاني */
+  return `<div class="card" style="border-right:3px solid var(--accent);padding:8px 10px;margin-bottom:8px;font-size:12px;line-height:1.8">💵 <b>دفعت للمورد فعلاً؟</b> الفلوس اللي خرجت لازم تتسجل — هتبقى <b>دفعة مقدمة</b> والمورد يبقى عليه لينا (يرجّعها فلوس أو تتخصم من فاتورة جاية).<br>`
+    + `<button class="btn btn-sm" style="margin-top:6px" onclick="closeModal();openSupplierPaymentModal('${p.supplierId}', {amount:${amt}, pur:'${p.id}'})">💵 سجّلها دفعة مقدمة (${money(amt)})</button></div>`;
+}
 function purPayHint269(pid){
   const p = DB.purchases.find(x=>x.id===pid), sel = document.getElementById('paSrcAcc'), hint = document.getElementById('paSrcHint');
   if(!p || !sel || !hint) return;
@@ -21129,9 +21272,14 @@ async function saveSupplierRefund(supplierId){
   notify('supplier_refund', 'استرداد رصيد '+money(amount)+' من المورد '+sup.name, { category:'financial', refType:'supplier', refId:sup.id, amount });
   closeModal(); toast('تم تسجيل الاسترداد'); refreshContent();
 }
-function openSupplierPaymentModal(supplierId){
+/* م340: preset = { amount, pur } جاي من شاشة سداد فاتورة اترجعت كلها (زرار «دفعت فعلاً؟ سجّلها دفعة مقدمة») · why اختياري */
+var _supAdvPur340 = null;
+function openSupplierPaymentModal(supplierId, preset){
   _supPayMode = 'general';   // م106: الافتراضي دايماً دفعة على الحساب
   const b = supplierBalance(supplierId);
+  preset = preset || {};
+  const advPur340 = preset.pur ? DB.purchases.find(x=>x.id === preset.pur && x.supplierId === supplierId) : null;   /* م340: جاي من شاشة سداد فاتورة اترجعت */
+  _supAdvPur340 = advPur340 ? advPur340.id : null;
   // فواتير مفتوحة (عليها متبقي) — للسداد المحدد (الملاحظة 69)
   const openInvs = DB.purchases.filter(p=>p.supplierId===supplierId)
     .map(p=>({ p, remaining: purchaseOutstanding(p) }))   /* م269 (مراجعة): بعد المرتجعات */
@@ -21172,8 +21320,11 @@ function openSupplierPaymentModal(supplierId){
     <div class="form-row" id="supDiscReasonRow" style="display:none"><label class="f-label">سبب الخصم * (إلزامي مع أي خصم)</label>
       <input class="f" id="supDiscReason" placeholder="مثال: خصم تسوية، خصم كمية، تعويض تأخير"></div>
     <div class="form-row"><label class="f-label">المبلغ المدفوع</label>
-      <input class="f" id="supPayAmt" type="number" min="0" step="any" value="${b.liability}" oninput="supPayRecalc(${b.liability})"></div>
+      <input class="f" id="supPayAmt" type="number" min="0" step="any" value="${preset.amount > 0 ? preset.amount : b.liability}" oninput="supPayRecalc(${b.liability})"></div>
     <div class="card" id="supPayPreview" style="margin-bottom:12px"></div>
+    <!-- م340: دفعة أكبر من اللي علينا (دفعة مقدمة) — بتظهر بس لما المبلغ يعدّي المديونية -->
+    <div class="form-row" id="supAdvRow" style="display:none"><label class="f-label">سبب الدفعة المقدمة * (إلزامي لما تدفع أكتر من المديونية)</label>
+      <input class="f" id="supAdvReason" autocomplete="off" value="${escAttr(preset.why || '')}" placeholder="${advPur340 ? escAttr('مثال: محمد دفعله قيمة فاتورة #'+advPur340.purchaseNo+' والقطعة كانت اترجعت') : 'مثال: دفعنا له قبل ما المرتجع يتسجل · دفعة مقدمة على بضاعة'}"></div>
     <div class="form-row"><label class="f-label">الدفع من</label>
       <select class="f" id="supPayAcc">${liveAccounts().map(a=>`<option value="${a.id}">${a.name} (${money(accBalance(a.id))})</option>`).join('')}${custodyPayOptionsHTML()}</select></div>
     <!-- م106: بيانات السند — بتظهر في كشف حساب المورد -->
@@ -21217,11 +21368,37 @@ function supPayRecalc(bal){
   if(row) row.style.display = disc>0 ? 'block' : 'none';
   const after = Math.round((bal - disc - pay)*100)/100;
   const box = document.getElementById('supPayPreview');
+  const adv = supAdvBlock340(bal, disc, pay, supPayMode());   /* م340 */
+  const advRow = document.getElementById('supAdvRow'); if(advRow) advRow.style.display = adv.over > 0.005 && !adv.err ? 'block' : 'none';
   if(box) box.innerHTML = `
     <div class="flex-between"><span class="muted">الرصيد قبل</span><span>${money(bal)}</span></div>
     ${disc>0?`<div class="flex-between"><span class="muted">− خصم من المورد</span><span>${money(disc)}</span></div>`:''}
     <div class="flex-between"><span class="muted">− المدفوع</span><span>${money(pay)}</span></div>
-    <div class="flex-between total-row" style="margin-top:6px;font-weight:800"><span>الرصيد بعد العملية</span><span style="${after<-0.005?'color:var(--danger)':''}">${money(after)}</span></div>`;
+    <div class="flex-between total-row" style="margin-top:6px;font-weight:800"><span>الرصيد بعد العملية</span><span style="${after<-0.005?'color:var(--danger)':''}">${money(after)}</span></div>${adv.html}`;
+}
+/* ============ م340: دفعة مقدمة للمورد (سيف 18/12 — المورد «عيد») ============
+   الحالة: بستم 800 اتشرى واترجع قبل ما يتدفع ⇐ حسابه صفر، ومحمد دفعله 800 فعلاً ⇐ «على الحساب» كانت بترفض
+   («أكبر من المديونية») وسداد الفاتورة كان بيقفلها آجل بصفر ⇐ الفلوس خرجت والسيستم مايعرفش.
+   دلوقتي: «دفعة على الحساب» بتقبل أكتر من المديونية بصلاحية sup.pay_advance + سبب ⇐ المورد يبقى عليه لينا الفرق
+   (نفس آلية م80: سطر payment على حساب المورد) ويتسوّى بـ«استرداد» (م69) أو بفاتورة جاية (الرصيد واحد).
+   الخصم لسه مايعدّيش المديونية، و«فواتير محددة» مافيهاش زيادة (الزيادة مالهاش فاتورة). */
+function supAdvErr340(liab, disc, pay, mode, why){
+  const b = supAdvBlock340(liab, disc, pay, mode);
+  if(!(b.over > 0.005)) return '';
+  if(b.err) return b.err;
+  return why ? '' : 'اكتب سبب الدفعة المقدمة — إلزامي لما تدفع أكتر من المديونية';
+}
+function supAdvBlock340(liab, disc, pay, mode){
+  const over = Math.round((disc + pay - liab)*100)/100;
+  if(!(over > 0.005)) return { over:0, err:'', html:'' };
+  let err = '';
+  if(disc > liab + 0.001) err = 'الخصم ('+money(disc)+') أكبر من المديونية علينا ('+money(liab)+') — الخصم مايعدّيش اللي علينا';
+  else if(mode === 'specific') err = 'الدفع أكتر من المديونية متاح في «دفعة على الحساب» بس — الزيادة مالهاش فاتورة تتسدد';
+  else if(!can('sup.pay_advance')) err = 'المبلغ أكبر من المديونية علينا ('+money(liab)+') — مالكش صلاحية «دفع للمورد أكتر من المديونية (دفعة مقدمة)»';
+  const html = `<div style="margin-top:8px;padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.8;border-right:3px solid ${err?'var(--danger)':'var(--accent-2)'};background:var(--surface-2)">`
+    + (err ? `⛔ ${err}` : `💵 <b>دفعة مقدمة:</b> هتدفع أكتر من المديونية بـ <b>${money(over)}</b> ⇐ المورد هيبقى عليه <b>${money(over)}</b> لينا (رصيد دائن).<br><span class="muted">بيتسوّى بـ«↩️ استرداد» لو رجّع الفلوس، أو بيتخصم لوحده من أول فاتورة جاية منه. اكتب السبب تحت.</span>`)
+    + `</div>`;
+  return { over, err, html };
 }
 async function saveSupplierPayment(supplierId){
   if(!can('sup.pay')){ toast('مالكش صلاحية سداد الموردين', true); return; }
@@ -21232,7 +21409,9 @@ async function saveSupplierPayment(supplierId){
   if(discAmt>0 && !discReason){ toast('اكتب سبب الخصم — إلزامي مع أي خصم', true); return; }
   if(amount<=0 && discAmt<=0){ toast('اكتب مبلغ صحيح', true); return; }
   const bal = supplierBalance(supplierId).liability;   // المديونية علينا (م69)
-  if(discAmt + amount > bal + 0.001){ toast('الخصم + المدفوع أكبر من المديونية علينا ('+money(bal)+')', true); return; }
+  /* م340: أكتر من المديونية = دفعة مقدمة — على الحساب بس، بالصلاحية والسبب (والخصم عمره ما يعدّي المديونية) */
+  const advWhy340 = ((document.getElementById('supAdvReason')||{}).value||'').replace(/[<>]/g, '').trim();
+  { const e340 = supAdvErr340(bal, discAmt, amount, supPayMode(), advWhy340); if(e340){ toast(e340, true); return; } }
   /* ============ م106: الفصل بين «دفعة على الحساب» و«فواتير محددة» ============
      قبل كده أي دفعة عامة كانت **بتتوزّع تلقائياً على أقدم الفواتير** وتعلّمها
      مسدّدة — من غير ما المحاسب يطلب. دلوقتي التوزيع مابيحصلش **إلا** لو
@@ -21271,8 +21450,9 @@ async function saveSupplierPayment(supplierId){
     const availCus = custodyAvailable(payCus);
     if(amount > availCus + 0.005){ toast('المتاح في العهدة #'+payCus.custodyNo+' '+money(availCus)+' بس', true); return; }
   }
-  { const bal2 = supplierBalance(supplierId).liability;   // المديونية ممكن اتغيّرت أثناء الانتظار (حجز الرقم / قراية العهدة) — م280: للحساب كمان مش للعهدة بس
-    if(discAmt + amount > bal2 + 0.001){ toast('الخصم + المدفوع أكبر من المديونية علينا ('+money(bal2)+')', true); return; } }
+  const bal2 = supplierBalance(supplierId).liability;   // المديونية ممكن اتغيّرت أثناء الانتظار (حجز الرقم / قراية العهدة) — م280: للحساب كمان مش للعهدة بس
+  { const e340 = supAdvErr340(bal2, discAmt, amount, mode, advWhy340); if(e340){ toast(e340, true); return; } }
+  const adv340 = Math.max(0, Math.round((discAmt + amount - bal2)*100)/100);   /* م340: الجزء اللي فوق المديونية (المورد هيبقى عليه لينا) */
   const payCusId = payCus ? payCus.id : null;
   const accSel = payCusId ? null : DB.finAccounts.find(a=>a.id===payFromRaw);   /* من عهدة ⇒ مفيش حركة على أي حساب (الفلوس خرجت يوم إصدار العهدة) */
   const payMethodName = payCus ? custodyPayLabel(payCus) : (accSel ? accSel.name : null);   /* طريقة الدفع في كشف المورد */
@@ -21322,8 +21502,9 @@ async function saveSupplierPayment(supplierId){
     if(openingPaid > 0.005){
       supObj.ledger = supObj.ledger || [];
       supObj.ledger.push({ id:uid('sled'), expId:expId337, kind:'payment', amount: openingPaid,
-        reason: mode==='general' ? 'سداد دفعة على الحساب'
+        reason: mode==='general' ? 'سداد دفعة على الحساب' + (adv340 > 0.005 ? ' — 💵 دفعة مقدمة (أكتر من المديونية بـ '+money(adv340)+'): '+advWhy340 : '')
           : 'سداد على الرصيد الافتتاحي (الباقي بعد سداد الفواتير)',
+        ...(adv340 > 0.005 ? Object.assign({ advance:adv340, advReason:advWhy340 }, _supAdvPur340 ? { advPur:_supAdvPur340 } : {}) : {}),
         method: payMethodName,
         voucherNo: voucherNo || null, notes: payNote || null,
         balanceBefore: balBefore,
@@ -21379,7 +21560,10 @@ async function saveSupplierPayment(supplierId){
   await logAction('سداد '+money(paidTotal)+' للمورد '+supNm+fromTxt
     +(paidInvoices.length?' — فواتير: '+paidInvoices.join(' · '):'')
     +(openingPaid>0.005?' — على الرصيد الافتتاحي: '+money(openingPaid):'')
-    +(closed269.length?' — اتقفلت (اتسدد عليها): '+closed269.join('، '):''));
+    +(closed269.length?' — اتقفلت (اتسدد عليها): '+closed269.join('، '):'')
+    +(adv340 > 0.005 ? ' — 💵 منها '+money(adv340)+' دفعة مقدمة (المورد بقى عليه لينا '+money(Math.max(0, -supplierBalance(supplierId).balance))+') — السبب: '+advWhy340 : ''));
+  if(adv340 > 0.005) pushNotif({ category:'financial', type:'supplier_pay', priority:'high', amount:adv340,
+    action:'💵 دفعة مقدمة للمورد '+supNm+': اتدفع '+money(paidTotal)+' وهو عليه لينا دلوقتي '+money(Math.max(0, -supplierBalance(supplierId).balance))+' — '+advWhy340, refType:'expense' });
   notify(selIds.length?'supplier_pay_specific':'supplier_pay', 'سداد '+money(paidTotal)+' للمورد '+supNm+(cusNow?' (من '+custodyPayLabel(cusNow)+')':'')+(selIds.length?' (فواتير محددة: '+paidInvoices.join(' · ')+')':''),
     { category:'financial', refType:'supplier', refId:supplierId, amount:paidTotal });
   /* م263: الحفظ دمج استخدامات جهاز تاني ⇒ لو السحب عدّى قيمة العهدة المالك يتبلّغ */
@@ -26566,7 +26750,7 @@ function accJournalMore309(post, ctx){
     if(!m || m.type === 'out_dup') return;
     const v = accMoveVal309(m), src = { t:'stockMove', id:m.id, no:'', label:'حركة مخزن' + (m.note ? ' — ' + m.note : '') }, wh = accWhCode309(m.warehouseId, m);
     const ps = (a, b, c)=>post(a, b, c.map(l=>(String(l.code).indexOf('1203:') === 0 ? Object.assign({ part:m.partId || null }, l) : l)));   /* سطر المخزن بيعرف الصنف (للتقييم J) */
-    if(!(v > 0) && m.type !== 'adjustment') return;
+    if(!(v > 0) && m.type !== 'adjustment' && !(m.type === 'return' && v < 0)) return;   /* م340: «رفض مرتجع» = return بالسالب ⇐ قيد عكسي */
     switch(m.type){
       case 'in':
         if(/افتتاح/.test(String(m.note || ''))){
@@ -26593,7 +26777,7 @@ function accJournalMore309(post, ctx){
         return; }
       case 'scrap': ps(src, m.date, [{ code:'5105', dr:v }, { code:wh, cr:v }]); return;
       case 'internal_use': { const e = expByMove.get(m.id); ps(src, m.date, [{ code:e ? expCoa309(e) : '59|cat:internal', dr:v, memo:'استهلاك داخلي' }, { code:wh, cr:v }]); return; }
-      case 'return': ps(src, m.date, [{ code:'2186', dr:v, memo:'مرتجع لمورد' }, { code:wh, cr:v }]); return;
+      case 'return': ps(src, m.date, v > 0 ? [{ code:'2186', dr:v, memo:'مرتجع لمورد' }, { code:wh, cr:v }] : [{ code:wh, dr:-v }, { code:'2186', cr:-v, memo:'المورد رفض المرتجع' }]); return;
       default: return;   /* paint_out / ext_part / ext_work: بند الأمر هو اللي بيشيل التكلفة */
     }
   });
@@ -26676,7 +26860,8 @@ function accJournalMore309(post, ctx){
     if(!r) return;
     const linkedExcluded = r.invoiceId && !counted.has(r.invoiceId) && (DB.purchases || []).some(x=>x && x.id === r.invoiceId);
     const a = accR2_309(r.total);
-    if(linkedExcluded || !(a > 0)) return;
+    if(linkedExcluded || !a) return;
+    if(a < 0){ post({ t:'supReturn', id:r.id, no:r.purchaseNo || '', label:'المورد رفض المرتجع' }, r.date, [{ code:'2186', dr:-a, memo:'المورد رفض المرتجع' }, { code:supByCode(r.supplierId), cr:-a }]); return; }   /* م340 */
     post({ t:'supReturn', id:r.id, no:r.purchaseNo || '', label:'مرتجع لمورد' }, r.date, [{ code:supByCode(r.supplierId), dr:a }, { code:'2186', cr:a, memo:'مرتجع لمورد' }]);
   });
 }
@@ -37510,7 +37695,7 @@ function stagnantParts(){
   for(const m of DB.stockMoves){
     /* م154: كل أنواع الخروج (صرف/هالك/تحويل/مرتجع) = حركة — نفس تعريف تقرير
        تحليل المخزون بالظبط، عشان رقم الكارت يطابق القايمة اللي بتتفتح */
-    if(!INV_OUT_TYPES.has(m.type) || !m.partId) continue;
+    if(!INV_OUT_TYPES.has(m.type) || !m.partId || Number(m.qty) < 0) continue;   /* م340: رفض المرتجع مش خروج */
     const t = new Date(m.date).getTime();
     const cur = lastOutMap.get(m.partId);
     if(cur===undefined || t>cur) lastOutMap.set(m.partId, t);
@@ -37540,7 +37725,7 @@ function lowStockParts(){ return activeInventory().filter(p=>(p.qty||0) <= (p.mi
 const INV_OUT_TYPES = STOCK_OUT_TYPES;
 /* كل حركات الصرف لصنف (من مخزنه هو — لأن partId بيحدد المخزن أصلاً) */
 function partOutMoves(partId){
-  return DB.stockMoves.filter(m=>m.partId===partId && INV_OUT_TYPES.has(m.type))
+  return DB.stockMoves.filter(m=>m.partId===partId && INV_OUT_TYPES.has(m.type) && !(Number(m.qty) < 0))   /* م340 */
     .sort((a,b)=>new Date(b.date)-new Date(a.date));
 }
 function partLastOut(partId){ const a = partOutMoves(partId); return a.length ? a[0].date : null; }
@@ -37561,6 +37746,7 @@ function _groupMovesByPart(){
   for(const m of DB.stockMoves){
     if(!m.partId) continue;
     if(INV_OUT_TYPES.has(m.type)){
+      if(Number(m.qty) < 0) continue;   /* م340: رفض المرتجع مش خروج */
       let a = outs.get(m.partId);
       if(!a){ a = []; outs.set(m.partId, a); }
       a.push(m);
@@ -37913,7 +38099,7 @@ function invMonCalc(rg, whId){
       const k = invMonKind(m.type);
       if(!k) return;
       any = true;
-      const q = k === 'adj' ? d : Math.abs(d), cost = +m.unitCost > 0 ? +m.unitCost : invMonCostAt(p, mt, ins);   // تسوية الجرد من غير تكلفة ⇐ بتكلفة الصنف وقتها
+      const q = k === 'adj' ? d : ((MOVE_SIGN[m.type] || 0) > 0 ? d : -d), cost =   /* م340 (مراجعة): رفض مرتجع = return بالسالب ⇐ بيتخصم من «مرتجع للمورد» */ +m.unitCost > 0 ? +m.unitCost : invMonCostAt(p, mt, ins);   // تسوية الجرد من غير تكلفة ⇐ بتكلفة الصنف وقتها
       r.q[k] += q; r.v[k] += q * cost;
       if(m.supplierId && (k === 'in' || k === 'sret')){
         const s = supRow(m.supplierId);
@@ -40198,7 +40384,7 @@ function setBusy(on){
 (function wrapExecutiveOps(){
   const opNames = ['saveNewCustomer','saveNewCar','saveNewJob','saveServiceRow','saveEditJobItem','saveExtItem',
     'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','toggleCatJobLink329','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
-    'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupPayFix337','saveSupplierReturn','savePurchaseInvoice',
+    'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupPayFix337','saveSupplierReturn','saveRetReject340','savePurchaseInvoice',
     'saveCustomerReturn','saveStockAdjustment','saveScrap','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
     'saveCannedService','saveCountProgress','submitCountForApproval','confirmCancelJob','saveInvoiceInfo','saveTaxWa','savePins','saveCenterName','saveNewStaff','toggleStaff','saveStaffPass','savePerms','saveFinAccount','renameFinAccount','saveOpeningBalance','saveFinTransfer','saveExternalDeposit','saveCustodySettle','saveExpenseCat',
     'saveNewEmployee','saveEmployeeEdit','saveLeaveRequest','saveAbsence','saveAdvance','saveExpAdvance','savePenalty','savePermit',
