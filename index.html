@@ -130,6 +130,7 @@ input,select,textarea{font-family:'Tajawal',sans-serif;}
 .nav-item svg{width:19px;height:19px;flex-shrink:0;}
 .nav-item:hover{background:var(--surface-2);color:var(--text);}
 .nav-item.active{background:var(--surface-3);color:var(--accent);}
+.nav-in343{margin:0 12px 8px 0;padding-right:6px;border-right:2px solid var(--border)}   /* م343 */
 .sidebar-foot{margin-top:auto;border-top:1px solid var(--border);padding-top:14px;}
 .role-tag{font-size:12px;color:var(--muted);margin-bottom:8px;}
 .logout-btn{width:100%;background:var(--surface-2);color:var(--text);padding:10px;border-radius:8px;font-size:13px;font-weight:700;}
@@ -2714,7 +2715,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v340';
+const APP_VERSION = 'v341';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -5094,6 +5095,38 @@ function logout(){
 }
 
 /* ======================= SHELL ======================= */
+/* ============ م343 (طلب سيف 21/12): القايمة الجانبية أقسام ============
+   «📒 الحسابات» (كانت م309) ومعاها الفواتير · «📦 المخزن والمشتريات». ترتيب عرض بس: كل شاشة بصلاحيتها زي ما هي،
+   والقسم بيظهر فيه الشاشات اللي الموظف ليه صلاحية عليها بس (ومفيش ولا واحدة ⇐ القسم نفسه مابيظهرش).
+   مقفولة لحد ما يدوس، وقسم الشاشة المفتوحة بيبقى مفتوح. قسم جديد؟ سطر هنا (مكانه = مكان أول شاشة فيه). */
+const NAV_GROUPS343 = [
+  { id:'stock', icon:'📦', label:'المخزن والمشتريات', tabs:['inventory','stockmoves','invanalysis','tools','suppliers'], sub:['newPurchase','inventoryCount'] },
+  { id:'acc', icon:'📒', label:'الحسابات', tabs:['invoices','accounts','finance','receivables','expenses'] },
+];
+var _navSt343 = {}, _navTab343 = '';   // اللي الموظف فتحه/قفله بإيده في الشاشة دي — بيرجع للأصل أول ما ينتقل لشاشة تانية
+function navOpen343(g){ return _navSt343[g.id] !== undefined ? _navSt343[g.id] : g.tabs.concat(g.sub || []).includes(currentTab); }
+/* من غير render(): الموظف ممكن يكون كاتب حاجة في الشاشة، والقايمة على الموبايل تفضل مفتوحة */
+function navToggle343(id){
+  const g = NAV_GROUPS343.find(x=>x.id === id), box = document.getElementById('navIn343_' + id), b = document.getElementById('navB343_' + id);
+  if(!g || !box || !b) return;
+  const open = _navSt343[id] = !navOpen343(g);
+  box.style.display = open ? '' : 'none';
+  b.setAttribute('aria-expanded', String(open));
+  const ar = document.getElementById('navAr343_' + id); if(ar) ar.textContent = open ? '▾' : '▸';
+}
+function navListHTML343(tabs, navMap){
+  if(_navTab343 !== currentTab){ _navTab343 = currentTab; _navSt343 = {}; }
+  const done = new Set();
+  return tabs.map(t=>{
+    const g = NAV_GROUPS343.find(x=>x.tabs.includes(t));
+    if(!g) return navMap[t];
+    if(done.has(g.id)) return '';
+    done.add(g.id);
+    const open = navOpen343(g);
+    return `<button class="nav-item nav-grp343" id="navB343_${g.id}" aria-expanded="${open}" onclick="navToggle343('${g.id}')"><span style="font-size:18px;line-height:1">${g.icon}</span><span style="flex:1">${g.label}</span><span id="navAr343_${g.id}">${open ? '▾' : '▸'}</span></button>`
+      + `<div class="nav-in343" id="navIn343_${g.id}"${open ? '' : ' style="display:none"'}>${g.tabs.filter(x=>tabs.includes(x)).map(x=>navMap[x]).join('')}</div>`;
+  }).join('');
+}
 function navItem(id, label, icon){
   return `<button class="nav-item ${currentTab===id?'active':''}" onclick="goTab('${id}')">${icon}<span>${label}</span></button>`;
 }
@@ -5565,7 +5598,7 @@ function shellHTML(){
       <img src="${LOGO}" alt="logo" style="width:74px;display:block;margin:0 auto 10px;border-radius:12px">
       <p class="brand" style="text-align:center">${DB.settings.centerName}</p>
       <p class="brand-sub" style="text-align:center">نظام إدارة المركز</p>
-      ${navListHTML309(tabs, navMap)}
+      ${navListHTML343(tabs, navMap)}
       <div class="sidebar-foot">
         <p class="role-tag">مسجل دخول: ${actorName()}</p>
         <div style="margin-bottom:8px">
@@ -26798,19 +26831,6 @@ function expLinkIndex329(opts){
    المواصفات: docs/superpowers/specs/2026-12-09-chart-of-accounts-design.md · الخطة: docs/superpowers/plans/2026-12-10-chart-of-accounts-phase1.md
    كل عملية في السيستم ⇐ قيد متوازن بيتحسب من المستند وقت فتح الشاشة (مفيش كتابة في مسارات الحفظ). صلاحية الشاشة «accounts»
    (صاحب المركز تلقائياً) · «acc.manage» لأي تعديل · أرقام الربح/التكلفة محتاجة «rep.profit» كمان. */
-const ACC_NAV309 = ['accounts', 'finance', 'receivables', 'expenses'];
-function accNavOpen309(){ try{ return localStorage.getItem('accNavOpen309') !== '0'; }catch(e){ return true; } }
-function accNavToggle309(){ try{ localStorage.setItem('accNavOpen309', accNavOpen309() ? '0' : '1'); }catch(e){} render(); }
-/* القايمة الجانبية: شاشات الحسابات تحت عنوان واحد «📒 الحسابات» (مكان أول واحدة فيهم) — كل شاشة بصلاحيتها زي ما هي */
-function navListHTML309(tabs, navMap){
-  const inG = ACC_NAV309.filter(t=>tabs.includes(t));
-  if(!inG.length) return tabs.map(t=>navMap[t]).join('');
-  const first = tabs.findIndex(t=>ACC_NAV309.includes(t));
-  const open = accNavOpen309() || inG.includes(currentTab);
-  const grp = `<div class="nav-group309"><button class="nav-item nav-grp309" onclick="accNavToggle309()" title="فتح/قفل قسم الحسابات">📒<span>الحسابات ${open ? '▾' : '▸'}</span></button>`
-    + (open ? `<div class="nav-grp309-in">${inG.map(t=>navMap[t]).join('')}</div>` : '') + `</div>`;
-  return tabs.map((t, i)=>i === first ? grp : (ACC_NAV309.includes(t) ? '' : navMap[t])).join('');
-}
 /* ---------- م309 Task 2: الشجرة (الأكواد الثابتة من المواصفات §6) + الأبناء المتغيرين + ربط أنواع المصروفات ----------
    شكل الكود: ثابت «1201» · ابن ديناميكي «1201:<id>» · بند مصروف تحت حسابه «<حساب>|cat:<نوع>». الأب بيتعرف من الكود نفسه (accParentOf309)
    فأي سطر بكود جديد بيتجمع صح حتى لو مش في القايمة. side: A أصول · L خصوم · E حقوق ملكية · R إيرادات · X مصروفات (من أول رقم). */
