@@ -272,7 +272,7 @@ button.rep-lg:hover{background:var(--surface-2)}
 .btn{background:var(--surface-2);color:var(--text);padding:10px 16px;border-radius:9px;font-size:13.5px;font-weight:700;border:1px solid var(--border);display:inline-flex;align-items:center;gap:6px;}
 .btn:hover{background:var(--surface-3);}
 .btn-accent{background:var(--accent);color:#241704;border:none;}
-.btn-accent:hover{filter:brightness(1.08);}
+.btn-accent:hover{background:var(--accent);filter:brightness(1.08);}
 .btn-danger{background:transparent;color:var(--danger);border:1px solid var(--danger);}
 .btn-danger:hover{background:var(--danger);color:#fff;}
 .btn-sm{padding:6px 11px;font-size:12px;border-radius:7px;}
@@ -3140,7 +3140,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v355';
+const APP_VERSION = 'v358';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3291,7 +3291,7 @@ const ACTION_GROUPS = [
     ['fin.expenses','تسجيل مصروفات'],
     ['exp.advance','سلفة الموظفين من شاشة المصروفات (تسجيل + تقارير)'],   /* م166 */
     ['fin.exp_delete','حذف مصروف (الفلوس بترجع لمصدرها)'],   /* م250 */
-    ['exp.ext_fix','مراجعة واعتماد تكلفة الشغل الخارجي + تصحيح بند خارجي'],   /* م341 · م354 */
+    ['exp.ext_fix','تأكيد سعر الشغل الخارجي + تصحيح بند خارجي'],   /* م341 · م354 */
     ['fin.manage','إدارة الخزنة والحسابات والتحويلات'],
     ['fin.partners','حسابات الشركاء (تمويل يترد · رد فلوس لشريك · إلغاء)'],   /* م333 */
     ['fin.adjust','تسوية رصيد حساب مالي'],
@@ -3434,7 +3434,7 @@ const PERM_INFO = {
   'bill.print':'طباعة الفاتورة وتحميلها كملف. عرض فقط.',
   'fin.expenses':'تسجيل مصروفات المركز. بتتخصم من الحساب المختار. وبتسمح كمان بإضافة صور (📷 صورة) على أي سطر في سجل المصروفات — مكافأة · سلفة · سداد مورد … — ما عدا المرتبات.',
   'exp.advance':'تسجيل سلف الموظفين من شاشة المصروفات (للمكودين وغير المكودين) وعرض تقارير السلفة. صلاحية مستقلة تماماً عن «الرواتب» — وworkflow السلف في الموارد البشرية زي ما هو مش بيتأثر.',   /* م166 */
-  'exp.ext_fix':'«🧾 مراجعة الشغل الخارجي» في شاشة المصروفات: الاستقبال بيكتب سعر تقديري، واللي معاه الصلاحية دي يراجعه ويكتب التكلفة الفعلية ويعتمدها ⇐ ساعتها بس الدين بينزل على المورد. وكمان من «🔩 بنود لسه ماتدفعتش» في شاشة المصروفات، أو من البند نفسه على أمر الشغل: لو قطعة أو أعمال خارجية اتكتبت على أمر الشغل بتكلفة غلط أو بمورد غلط، يصلحها من غير ما البند يتمسح. الأمر المفتوح تكلفة البند نفسها بتتعدل، والأمر المتفوتر الفاتورة مابتتلمسش والفرق بينزل في الربح يوم الدفع. بسبب إلزامي وإشعار لصاحب المركز. <b>بتغيّر أرباح — إدّيها لمين تثق فيه بس.</b>',   /* م341 */
+  'exp.ext_fix':'«🏭 الشغل الخارجي» في شاشة المصروفات: الاستقبال بيكتب سعر تقديري، واللي معاه الصلاحية دي يأكد السعر الفعلي ⇐ ساعتها بس الدين بينزل على المورد. ولو معاه كمان سداد الموردين بيأكد ويدفع بدوسة واحدة. وكمان من البند نفسه على أمر الشغل: لو قطعة أو أعمال خارجية اتكتبت على أمر الشغل بتكلفة غلط أو بمورد غلط، يصلحها من غير ما البند يتمسح. الأمر المفتوح تكلفة البند نفسها بتتعدل، والأمر المتفوتر الفاتورة مابتتلمسش والفرق بينزل في الربح يوم الدفع. بسبب إلزامي وإشعار لصاحب المركز. <b>بتغيّر أرباح — إدّيها لمين تثق فيه بس.</b>',   /* م341 */
   'fin.exp_delete':'حذف مصروف اتسجل بالغلط من شاشة «المصروفات» (لازم معاها الشاشة) — بسبب إلزامي. الفلوس بترجع للحساب اللي اتصرفت منه بسطر رجوع بتاريخ يوم الحذف، والسلفة بتتشال من ملف الموظف. المرتبات وسداد الموردين والاستهلاك الداخلي مابيتحذفوش من هنا. كل حذف بيتسجل وبيوصل إشعار لصاحب المركز.',   /* م250 */
   'fin.partners':'شاشة «👥 حسابات الشركاء» جوه الخزنة: إضافة شريك، تسجيل تمويل منه (فلوس هترجع له)، رد فلوسه من أي خزنة، وإلغاء حركة غلط بحركة عكسية. <b>حساسة — فلوس طالعة.</b>',
   'fin.manage':'إنشاء الحسابات والخزن والتحويلات والإيداعات بينها. <b>مابتديش</b> حق تسوية الأرصدة ولا أرشفة الحسابات — دول صلاحيتين منفصلتين.',
@@ -17018,7 +17018,7 @@ async function saveExtOutFromStock(){
   if(supplierId) saves.push(saveKey('purchases', DB.purchases));
   await Promise.all(saves);
   await logAction('قطعة غيار خارجية: '+name+' لأمر الشغل #'+job.jobNo+' — تكلفة '+money(qty*costPrice)+' / بيع '+money(qty*sellPrice)+' ('+(supplierId ? 'على حساب المورد '+supName(supplierId) : 'لسه ماتدفعش')+')');
-  toast('تم صرف القطعة الخارجية'+(supplierId ? ' وتسجيل المديونية على المورد' : ' — الحسابات هتلاقيها في «بنود لسه ماتدفعتش»'));
+  toast('تم صرف القطعة الخارجية'+(supplierId ? ' وتسجيل المديونية على المورد' : ' — الحسابات هتلاقيها في «🏭 الشغل الخارجي»'));
   document.getElementById('exName').value=''; document.getElementById('exNote').value='';
   document.getElementById('exQty').value='1'; document.getElementById('exCost').value='0'; document.getElementById('exSell').value='0';
   refreshContent();   /* م211: «اللي اتصرف على الأمر» يتحدث والأمر يفضل متثبّت */
@@ -18349,7 +18349,7 @@ function openExtItemModal(jobId, kind){
       <div class="form-row"><label class="f-label">سعر البيع للعميل (للوحدة)</label><input class="f" id="extSell" type="number" min="0" value="0"></div>
     </div>
     <div class="form-row"><label class="f-label">ملاحظات (اختياري)</label><input class="f" id="extNote"></div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">${isPart ? '💵 ' + EXT_PAY_HINT341 : '🧾 السعر ده تقديري: الحسابات هتراجعه وتعتمد التكلفة الفعلية، وقبل كده مفيش حاجة بتنزل على المورد.'}</div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">${isPart ? '💵 ' + EXT_PAY_HINT341 : '🧾 السعر ده تقديري: الحسابات بتأكده وهي بتدفع، وقبل كده مفيش حاجة بتنزل على المورد.'}</div>
     <div id="extDupBox341"></div>
     <button class="btn btn-accent" style="width:100%" onclick="saveExtItem('${jobId}','${kind}')">إضافة للفاتورة</button>
   `);
@@ -18472,7 +18472,7 @@ async function saveExtItem(jobId, kind){
   await saveKey('stockMoves', DB.stockMoves);
   await logAction(kindTxt+(workType ? ' ('+workType+')' : '')+': '+name+' لأمر الشغل #'+job.jobNo+' — تكلفة '+money(qty*costPrice)+' / بيع '+money(qty*sellPrice)+' ('+(isWork ? 'تقديري — المورد '+supName(supplierId)+' — مستني مراجعة الحسابات' : supplierId ? 'على حساب المورد '+supName(supplierId) : 'لسه ماتدفعش')+')');
   closeModal();
-  toast('تمت الإضافة'+(isWork ? ' — الحسابات هتراجع التكلفة وتعتمدها' : costPrice <= 0 ? ' — ⚠️ التكلفة لسه مش مكتوبة، الحسابات تكتبها من «✏️ تصحيح» على البند' : supplierId ? ' وتسجيل المديونية على المورد' : ' — الحسابات هتلاقيها في «بنود لسه ماتدفعتش»'));
+  toast('تمت الإضافة'+(isWork ? ' — الحسابات هتلاقيها في «🏭 الشغل الخارجي»' : costPrice <= 0 ? ' — ⚠️ التكلفة لسه مش مكتوبة، الحسابات تكتبها من «✏️ تصحيح» على البند' : supplierId ? ' وتسجيل المديونية على المورد' : ' — الحسابات هتلاقيها في «🏭 الشغل الخارجي»'));
   openJobDetail(jobId); refreshContent();
 }
 
@@ -21147,7 +21147,7 @@ function supViewHTML281(supplierId){
     </div>
     <div class="ch-acts">
       ${wa.length >= 8 ? `<a class="btn btn-sm" target="_blank" rel="noopener" href="https://wa.me/${wa}">💬 واتساب</a>` : ''}
-      ${b.liability>0 && can('sup.pay') ? `<button class="btn btn-sm btn-accent" onclick="openSupplierPaymentModal('${supplierId}')">💵 تسديد</button>`:''}
+      ${b.liability>0 && can('sup.pay') ? `<button class="btn btn-sm btn-accent" onclick="supPayOpen359('${supplierId}')">💵 تسديد</button>`:''}
       ${b.creditBalance>0 && can('sup.refund') ? `<button class="btn btn-sm" onclick="openSupplierRefundModal('${supplierId}')">↩️ استرداد (${money(b.creditBalance)})</button>`:''}
       ${can('sup.return')?`<button class="btn btn-sm" onclick="openSupplierReturnModal('${supplierId}')">${ICONS.plus} مرتجع</button>`:''}
       <button class="btn btn-sm" onclick="openSupReconModal('${supplierId}')">🤝 مطابقة مع كشف المورد</button>
@@ -22411,26 +22411,28 @@ function supAdvBlock340(liab, disc, pay, mode){
     + `</div>`;
   return { over, err, html };
 }
-async function saveSupplierPayment(supplierId){
+async function saveSupplierPayment(supplierId){ return supPaySave359(supplierId); }
+/* م359: q = { amount, per:{ رقم الفاتورة: المبلغ }, from, note } من شباك «ادفع» بتاع الشغل الخارجي · من غيرها ⇐ خانات شباك السداد */
+async function supPaySave359(supplierId, q){
   if(!can('sup.pay')){ toast('مالكش صلاحية سداد الموردين', true); return; }
-  let amount = Math.round((parseFloat(document.getElementById('supPayAmt').value)||0)*100)/100;   /* م269 (مراجعة): قرشين على الأقل — 0.001 كانت بتقفل فاتورة */
+  let amount = q ? q.amount : Math.round((parseFloat(document.getElementById('supPayAmt').value)||0)*100)/100;   /* م269 (مراجعة): قرشين على الأقل — 0.001 كانت بتقفل فاتورة */
   // الملاحظة 47: الخصم حركة محاسبية مستقلة — مابيعدّلش قيم الفواتير أبداً
-  const discAmt = Math.max(parseFloat((document.getElementById('supDiscAmt')||{}).value)||0, 0);
+  const discAmt = q ? 0 : Math.max(parseFloat((document.getElementById('supDiscAmt')||{}).value)||0, 0);
   const discReason = ((document.getElementById('supDiscReason')||{}).value||'').trim();
   if(discAmt>0 && !discReason){ toast('اكتب سبب الخصم — إلزامي مع أي خصم', true); return; }
   if(amount<=0 && discAmt<=0){ toast('اكتب مبلغ صحيح', true); return; }
   const bal = supplierBalance(supplierId).liability;   // المديونية علينا (م69)
   /* م340: أكتر من المديونية = دفعة مقدمة — على الحساب بس، بالصلاحية والسبب (والخصم عمره ما يعدّي المديونية) */
-  const advWhy340 = ((document.getElementById('supAdvReason')||{}).value||'').replace(/[<>]/g, '').trim();
-  { const e340 = supAdvErr340(bal, discAmt, amount, supPayMode(), advWhy340); if(e340){ toast(e340, true); return; } }
+  const advWhy340 = q ? '' : ((document.getElementById('supAdvReason')||{}).value||'').replace(/[<>]/g, '').trim();
+  { const e340 = supAdvErr340(bal, discAmt, amount, q ? 'specific' : supPayMode(), advWhy340); if(e340){ toast(e340, true); return; } }
   /* ============ م106: الفصل بين «دفعة على الحساب» و«فواتير محددة» ============
      قبل كده أي دفعة عامة كانت **بتتوزّع تلقائياً على أقدم الفواتير** وتعلّمها
      مسدّدة — من غير ما المحاسب يطلب. دلوقتي التوزيع مابيحصلش **إلا** لو
      اختار «سداد فواتير محددة» بنفسه واختار الفواتير.
      الحساب المحاسبي زي ما هو: الدفعة العامة بتتسجّل حركة على حساب المورد
      وبتتخصم من إجمالي رصيده (نفس آلية م80). */
-  const mode = supPayMode();
-  const selIds = mode==='specific'
+  const mode = q ? 'specific' : supPayMode();
+  const selIds = q ? Object.keys(q.per) : mode==='specific'
     ? [...document.querySelectorAll('.supPaySel:checked')].map(c=>c.value) : [];
   /* م263 (مراجعة): رفض «الفواتير المحددة» قبل أي كتابة — كان بعد كتابة الخصم فالرفض كان بيسيب خصم من غير سداد */
   if(amount>0 && mode==='specific'){
@@ -22438,9 +22440,9 @@ async function saveSupplierPayment(supplierId){
     if(!selIds.length){ toast('اختار فاتورة واحدة على الأقل — أو حوّل لـ«دفعة على الحساب»', true); return; }
   }
   /* كل قيم الشاشة بتتقرا هنا — قبل أي await (النافذة ممكن تتقفل أثناء الانتظار) */
-  const payFromRaw = String((document.getElementById('supPayAcc')||{}).value||'');
-  const voucherNo = ((document.getElementById('supPayVoucher')||{}).value||'').trim();
-  const payNote = ((document.getElementById('supPayNote')||{}).value||'').trim();
+  const payFromRaw = q ? q.from : String((document.getElementById('supPayAcc')||{}).value||'');
+  const voucherNo = q ? '' : ((document.getElementById('supPayVoucher')||{}).value||'').trim();
+  const payNote = q ? q.note : ((document.getElementById('supPayNote')||{}).value||'').trim();
   const paidTotal = amount;   // المبلغ المكتوب (قبل ما يتوزّع)
   const expNo280 = paidTotal > 0 ? await reserveExpNo() : null;   /* م280: قبل قراية العهدة من السيرفر وقبل أي تعديل */
   /* م263: الدفع من عهدة موظف (الخيار «cus:<id>» في «الدفع من») — نفس صلاحية السداد من حساب (sup.pay فوق).
@@ -22492,7 +22494,7 @@ async function saveSupplierPayment(supplierId){
         /* م269 (مراجعة مستقلة): المتبقي بعد المرتجعات المخصومة من الفاتورة (purchaseOutstanding) — كان بيدفع الإجمالي كله ⇒ المورد ياخد زيادة */
         const remaining = purchaseOutstanding(p);
         if(remaining<=0) continue;   // مسدَّدة بالكامل — مابتتسددش تاني
-        const toPay = Math.min(remaining, amount);
+        const toPay = Math.min(remaining, amount, q ? q.per[p.id] : Infinity);
         p.payments = p.payments || [];
         const spay = {id:uid('spay'), expId:expId337, amount:toPay, date:new Date().toISOString(), by:actorName()};   /* م281: نفس تفاصيل السداد العام */
         if(payMethodName) spay.method = payMethodName;
@@ -22579,8 +22581,9 @@ async function saveSupplierPayment(supplierId){
     { category:'financial', refType:'supplier', refId:supplierId, amount:paidTotal });
   /* م263: الحفظ دمج استخدامات جهاز تاني ⇒ لو السحب عدّى قيمة العهدة المالك يتبلّغ */
   if(cusNow){ const cn = DB.custodies.find(c=>c.id===payCusId) || cusNow; custodyCheckAlerts263(cn); }   /* سحب زيادة، أو العهدة اتقفلت من جهاز تاني أثناء الحفظ ⇒ المالك يتبلّغ */
-  closeModal(); toast('تم تسجيل الدفعة للمورد'+(accSel?' وخصمها من '+accSel.name:(cusNow?' من '+custodyPayLabel(cusNow):''))
+  closeModal(); toast(q ? '✅ اتدفع '+money(paidTotal)+' لـ '+supNm+fromTxt : 'تم تسجيل الدفعة للمورد'+(accSel?' وخصمها من '+accSel.name:(cusNow?' من '+custodyPayLabel(cusNow):''))
     +(closed269.length?' — واتقفلت '+closed269.length+' فاتورة اتسدد عليها':'')); refreshContent();
+  return true;
 }
 
 /* ---- الملاحظة 47: تسوية رصيد المورد (صاحب المركز فقط) — بتضيف حركة جديدة، عمرها ما تعدّل تاريخ ---- */
@@ -27443,7 +27446,7 @@ function operatingExpenses(list){ return (list||DB.expenses).filter(isOperatingE
    • شاشة المصروفات وإجماليها والخزنة مااتغيروش — الفلوس خرجت فعلاً. الربحية في شاشة التقارير بس (repStats/repMonthly/repDrillRows). */
 /* ============ م351 (سيف 25/12): ربح واحد — التكلفة بتتكتب مرة واحدة على أمر الشغل ============
    • البند الخارجي (قطعة/شغل) تكلفته بتتخصم مع الفاتورة، اتدفع أو لسه. الدفع بعد كده سداد دين مابيلمسش الربح:
-     على مورد ⇐ من صفحة المورد · من غير حساب ثابت ⇐ من «بنود لسه ماتدفعتش» (المصروف بيتربط لوحده).
+     على مورد ⇐ من صفحة المورد · من غير حساب ثابت ⇐ من «🏭 الشغل الخارجي» (المصروف بيتربط لوحده).
    • النوع اللي عليه «بيتربط بأوامر الشغل» (اعمال خارجية) مقفول في المصروف الجديد وتسوية العهدة — ده كان الباب التاني للخصم.
    ============ م348: مصروف واحد على كذا أمر (اختياري — أوبر · مغسلة) ============
    • المصروف بيتربط بأمر من غير بند كمان (jobOnly): بيخرج من المصاريف ويبقى تكلفة على الأمر، يوم الفاتورة أو يوم الدفع (الأبعد) — مفيش بند يتكرر معاه.
@@ -28130,7 +28133,7 @@ function accRecon309(){
   add('wip', 'أعمال تحت التنفيذ', B('1204'), (wipComputeCurrent() || {}).totalCost || 0, '1204');
   add('dep', 'عرابين العملاء', B('2102'), (DB.jobs || []).reduce((t, j)=>t + ((j && j.deposits) || []).filter(d=>d && d.status === 'open').reduce((a, d)=>a + (Number(d.amount) || 0), 0), 0), '2102');
   const pend354 = extPendSum354();
-  ACC_CLEARING309.forEach(c=>{ const w = c === '1283' && pend354 > 0; add('clr:' + c, ((ACC_BASE_MAP309.get(c) || {}).name || c) + (w ? ' — قصاد الشغل الخارجي المستني اعتماد' : ''), B(c), w ? accNat309(c, 0, pend354) : 0, c, 'clearing'); });   /* م354 */
+  ACC_CLEARING309.forEach(c=>{ const w = c === '1283' && pend354 > 0; add('clr:' + c, ((ACC_BASE_MAP309.get(c) || {}).name || c) + (w ? ' — قصاد الشغل الخارجي اللي سعره لسه تقديري' : ''), B(c), w ? accNat309(c, 0, pend354) : 0, c, 'clearing'); });   /* م354 */
   return rows;
 }
 /* المستندات ورا فرق حساب: الأيام اللي صافيها مش صفر (الوسيط المظبوط بيتقفل في نفس اليوم) — لحد 200 سطر */
@@ -28494,7 +28497,7 @@ function accTreeHTML309(){
     const v = vals.get(n.code) || 0, ch = (kids.get(n.code) || []).filter(k=>!hidden(k.code) && (Math.abs(vals.get(k.code) || 0) >= 0.005 || (ACC_BASE_MAP309.has(k.code) && depth < 1)));
     if(depth > 0 && Math.abs(v) < 0.005 && !ch.length && !ACC_BASE_MAP309.has(n.code)) return '';
     const open = accOpen309.has(n.code), hasK = ch.length > 0;
-    const w354 = n.code === '1283' ? extPendSum354() : 0, clr = w354 > 0 && Math.abs(v - accNat309('1283', 0, w354)) < 0.05 ? ' <span class="tag" style="font-size:9.5px">🧾 مستني اعتماد</span>' : ACC_CLEARING309.includes(n.code) ? (Math.abs(v) < 0.05 ? ' <span class="tag tag-paid" style="font-size:9.5px">✓ صفر</span>' : ' <span class="tag tag-partial" style="font-size:9.5px">محتاج مراجعة</span>') : '';
+    const w354 = n.code === '1283' ? extPendSum354() : 0, clr = w354 > 0 && Math.abs(v - accNat309('1283', 0, w354)) < 0.05 ? ' <span class="tag" style="font-size:9.5px">⏳ سعر تقديري</span>' : ACC_CLEARING309.includes(n.code) ? (Math.abs(v) < 0.05 ? ' <span class="tag tag-paid" style="font-size:9.5px">✓ صفر</span>' : ' <span class="tag tag-partial" style="font-size:9.5px">محتاج مراجعة</span>') : '';
     return `<div class="acc-row309" style="display:flex;justify-content:space-between;gap:8px;padding:5px 6px;border-bottom:1px solid var(--border);padding-right:${8 + depth * 18}px;${depth === 0 ? 'font-weight:800;font-size:14px' : ''}">
       <span>${hasK ? `<button class="btn btn-sm" style="padding:0 6px" onclick="accToggle309(${accJs309(n.code)})">${open ? '▾' : '▸'}</button>` : '<span style="display:inline-block;width:22px"></span>'}
         <span class="muted" style="font-size:11px">${_joEsc(accDisplayCode309(n, nodes))}</span> ${hasK ? _joEsc(n.name) : `<button type="button" class="lnk288" onclick="openAccLedger309(${accJs309(n.code)})">${_joEsc(n.name)}</button>`}${clr}</span>
@@ -28686,7 +28689,7 @@ function expPLAmt329(e, ix){
   const c = (ix || expLinkIndex329()).covered.get(e && e.id) || 0;
   return c ? Math.round((a - c) * 100) / 100 : a;   /* من غير ربط ⇐ المبلغ زي ما هو (من غير تقريب — عشان الإجمالي يفضل = شاشة المصروفات) */
 }
-function extClosedMsg351(cat){ return '«' + cat.name + '» مقفول: الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من صفحة المورد أو «🔩 بنود لسه ماتدفعتش». شغل المركز نفسه سجّله على «صيانة المركز»'; }
+function extClosedMsg351(cat){ return '«' + cat.name + '» مقفول: الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من «🏭 الشغل الخارجي». شغل المركز نفسه سجّله على «صيانة المركز»'; }
 function expCatOptionsHTML(selId){
   let html = `<option value="">— اختر نوع المصروف —</option>`;
   /* م154: المجموعات المخصوصة (م141) كانت أنواعها مش بتظهر هنا خالص —
@@ -28702,8 +28705,7 @@ function renderExpenses(){
   const tabsBar = `
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px">
     <button class="btn btn-sm ${expenseView==='list'?'btn-accent':''}" onclick="setExpenseView('list')">💸 قائمة المصروفات</button>
-    ${can('fin.expenses')?`<button class="btn btn-sm ${expenseView==='extdue'?'btn-accent':''}" onclick="setExpenseView('extdue')">🔩 بنود لسه ماتدفعتش${(()=>{ const n=extDueRows341().length; return n?' ('+n+')':''; })()}</button>`:''}
-    ${can('exp.ext_fix')?`<button class="btn btn-sm ${expenseView==='extrev'?'btn-accent':''}" onclick="setExpenseView('extrev')">🧾 مراجعة الشغل الخارجي${(()=>{ const n=extRevRows354().length; return n?' ('+n+')':''; })()}</button>`:''}
+    ${can('fin.expenses') || can('exp.ext_fix')?`<button class="btn btn-sm ${expenseView==='extdue'?'btn-accent':''}" onclick="setExpenseView('extdue')">🏭 الشغل الخارجي${(()=>{ const n=extTodo359(); return n?' ('+n+')':''; })()}</button>`:''}
     <button class="btn btn-sm ${expenseView==='categories'?'btn-accent':''}" onclick="setExpenseView('categories')">🏷️ أنواع المصروفات</button>
     <button class="btn btn-sm ${expenseView==='report'?'btn-accent':''}" onclick="setExpenseView('report')">📊 تقارير المصروفات</button>
     <button class="btn btn-sm ${expenseView==='custodies'?'btn-accent':''}" onclick="setExpenseView('custodies')">👛 العهد${(()=>{ const o=DB.custodies.filter(c=>c.status==='open').length; return o?' ('+o+')':''; })()}</button>
@@ -28711,8 +28713,7 @@ function renderExpenses(){
     ${canScreen('finance')?`<button class="btn btn-sm ${expenseView==='audit'?'btn-accent':''}" onclick="setExpenseView('audit')">🔎 مراجعة المصروفات</button>`:''}
   </div>`;
   let body;
-  if(expenseView==='extdue' && can('fin.expenses')) body = renderExtDue341();   /* م341 */
-  else if(expenseView==='extrev' && can('exp.ext_fix')) body = renderExtRev354();   /* م354 */
+  if(expenseView==='extdue' && (can('fin.expenses') || can('exp.ext_fix'))) body = renderExtDue341();   /* م341 · م359: شاشة واحدة */
   else if(expenseView==='categories') body = renderExpenseCategories();
   else if(expenseView==='report') body = renderExpenseReport();
   else if(expenseView==='custodies') body = renderCustodies();
@@ -29394,7 +29395,7 @@ function renderExpenseList(){
     <tbody id="expTableBody">${expRowsHTML()}</tbody></table>
   </div>`;
 }
-const EXT_CLOSED351 = 'مفيش نوع بالاسم ده — الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من صفحة المورد أو «بنود لسه ماتدفعتش» · شغل المركز نفسه ⇐ «صيانة المركز»';   /* م351 */
+const EXT_CLOSED351 = 'مفيش نوع بالاسم ده — الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من «🏭 الشغل الخارجي» · شغل المركز نفسه ⇐ «صيانة المركز»';   /* م351 */
 function openNewExpenseModal(){
   if(DB.expenseCategories.length===0){ toast('كوّد أنواع المصروفات الأول من تبويب "أنواع المصروفات"', true); setExpenseView('categories'); return; }
   const today = attDateStr(Date.now());
@@ -29409,7 +29410,7 @@ function openNewExpenseModal(){
       <div class="form-row"><label class="f-label">التاريخ</label><input class="f" id="expDate" type="date" value="${today}"></div>
       <div class="form-row"><label class="f-label">نوع المصروف</label><select class="f" id="expCatSel" data-ss data-ss-empty="${EXT_CLOSED351}" onchange="expCatChanged329()">${expCatOptionsHTML()}</select></div>
     </div>
-    <div class="muted" style="font-size:12px;margin:-4px 0 10px">🔧 شغل خارجي على عربية؟ مايتسجلش من هنا — بيتكتب على أمر الشغل ويتدفع من صفحة المورد أو من <a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="closeModal();setExpenseView('extdue')">🔩 بنود لسه ماتدفعتش</a>. شغل للمركز نفسه (دهان، نقاشة) ⇐ «صيانة المركز».</div>
+    <div class="muted" style="font-size:12px;margin:-4px 0 10px">🔧 شغل خارجي على عربية؟ مايتسجلش من هنا — بيتكتب على أمر الشغل ويتدفع من <a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="closeModal();setExpenseView('extdue')">🏭 الشغل الخارجي</a>. شغل للمركز نفسه (دهان، نقاشة) ⇐ «صيانة المركز».</div>
     <div class="form-row"><label class="f-label">وصف المصروف</label><input class="f" id="expDesc" placeholder="مثال: فاتورة كهرباء شهر يوليو" oninput="xlSugRefresh341()"></div>
     <div class="grid g2">
       <div class="form-row"><label class="f-label">المبلغ</label><input class="f" id="expAmt" type="number" min="0" oninput="xlSugRefresh341();xlLeft348()"></div>
@@ -29685,13 +29686,13 @@ async function unlinkExpJob329(expId){
    المشكلة: الاستقبال/المخزن بيكتب القطعة أو الأعمال الخارجية على الأمر (تكلفة بتتخصم من الربح)، والحسابات بتكتب نفس الفلوس مصروف
    من الأول ⇐ لو اتنسى الربط (م329) بتتخصم مرتين. و«طريقة السداد» كان بيختارها اللي بيكتب البند: مورد + «كاش» ⇐ فاتورة مدفوعة ومفيش فلوس خرجت.
    القواعد:
-   • اللي بيكتب البند بيختار الجهة بس: مورد ⇐ دين على حسابه (يتسدد من صفحة المورد) · من غير مورد ⇐ «🔩 بنود لسه ماتدفعتش» (من EXT_DUE_FROM341 وطالع — الجديد بس).
+   • اللي بيكتب البند بيختار الجهة بس: مورد ⇐ دين على حسابه (م359: الشغل بيتدفع من «🏭 الشغل الخارجي») · من غير مورد ⇐ نفس الشاشة (من EXT_DUE_FROM341 وطالع — الجديد بس).
    • الدفع من اللستة: بند أو أكتر مرة واحدة ⇐ مصروف مربوط لكل بند (المعادلات كلها زي م329) وحركة خزنة واحدة بالإجمالي، أو استخدام واحد على العهدة.
    • المبلغ مختلف عن المسجل: أقل ⇐ «دفعة» أو «ده المبلغ الصح» · أكتر ⇐ «ده المبلغ الصح». التصحيح بصلاحية exp.ext_fix + سبب + إشعار:
      الأمر مفتوح ⇐ تكلفة البند نفسها بتتعدل · متفوتر ⇐ الفاتورة والبند مايتلمسوش، والمصروف عليه extFinal ⇐ الفرق (±) بينزل في الربح يوم الدفع (expLinkIndex329).
    • البند اللي اتدفع مايتمسحش من الأمر · واللي ماتدفعش فاتورة المورد بتتلغي معاه (بتتصفّر ومكتوب عليها مين وليه). */
 const EXT_DUE_FROM341 = '2026-12-20';
-const EXT_PAY_HINT341 = 'مورد متسجل ⇐ المبلغ بينزل دين على حسابه. من غير مورد أو حساب ثابت ⇐ بينزل للحسابات في «بنود لسه ماتدفعتش».';
+const EXT_PAY_HINT341 = 'مورد متسجل ⇐ المبلغ بينزل دين على حسابه. من غير مورد أو حساب ثابت ⇐ بينزل للحسابات في «🏭 الشغل الخارجي».';
 var _xlTwin341 = '', _extDupOk341 = '';
 var _xd341 = { sel:new Set(), q:'', zero:false, old:false };
 var _xp341 = null, _xf341 = null;
@@ -29804,32 +29805,38 @@ function oldTwinHTML351(r, byAmt){
   return '<div class="muted" style="font-size:11px">بند قديم</div>' + (e ? `<div style="font-size:12px;color:var(--danger);font-weight:700">⚠️ شكله اتدفع: مصروف #${_joEsc(e.expNo || '—')} يوم ${fmtDate(e.date)} بنفس المبلغ ونفس العربية — اربطه بدل ما تدفع تاني ${expLinkBtn329(e)}</div>` : '');
 }
 function extDueRowsHTML341(){
-  const all = extDueRows341({ zero:_xd341.zero, sup:true, old:_xd341.old }), keep = new Set(all.filter(r=>!r.sup).map(r=>extKey341(r.job, r.item)));
+  const exp = can('fin.expenses'), fix = can('exp.ext_fix'), pay = extCanPay359(), hit = r=>extDueMatch341(r, _xd341.q);
+  const all = exp ? extDueRows341({ zero:_xd341.zero, sup:true, old:_xd341.old }) : [], keep = new Set(all.filter(r=>!r.sup).map(r=>extKey341(r.job, r.item)));
   [..._xd341.sel].forEach(k=>{ if(!keep.has(k)) _xd341.sel.delete(k); });
-  const fix = can('exp.ext_fix'), hit = all.filter(r=>(!r.old || _xd341.q.trim()) && extDueMatch341(r, _xd341.q)), byAmt = _xd341.old ? oldExpByAmt351() : null;
-  const row = r=>{
-    const car = extCar341(r.job), cust = DB.customers.find(c=>c.id === r.job.customerId) || {}, key = extKey341(r.job, r.item), k = _joEsc(key);
-    return `<tr>
-      <td style="width:38px">${r.sup ? '' : `<input type="checkbox" style="width:20px;height:20px" ${_xd341.sel.has(key) ? 'checked' : ''} onchange="xdToggle341('${k}',this.checked)">`}</td>
-      <td><b>${_joEsc(r.item.name || '—')}</b> <span class="muted" style="font-size:11px">(${kindLabel(r.item)})</span>${r.sup ? `<div style="font-size:11.5px">🏭 ${_joEsc(supName(r.sup))}</div>` : ''}${r.old ? oldTwinHTML351(r, byAmt) : ''}</td>
-      <td style="white-space:nowrap"><a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openJobDetail('${_joEsc(r.job.id)}')">#${_joEsc(r.job.jobNo)}</a> · ${_joEsc(car.plate || '—')}<div class="muted" style="font-size:11.5px">${_joEsc(carLabel(car))}${cust.name ? ' — ' + _joEsc(cust.name) : ''}</div></td>
-      <td class="muted" style="font-size:12px">${fmtDateTime(r.item.addedAt || r.job.receivedAt)}${r.item.addedByName ? '<br>' + _joEsc(r.item.addedByName) : ''}</td>
-      <td style="font-weight:800;white-space:nowrap">${r.cost <= 0.005 ? '<span style="color:var(--danger)">التكلفة مش مكتوبة</span>' : money(r.rem)}${r.paid > 0.005 ? `<div class="muted" style="font-size:11px;font-weight:400">اتدفع ${money(r.paid)} من ${money(r.cost)}</div>` : ''}</td>
-      <td style="white-space:nowrap">${r.sup ? (canScreen('suppliers') ? `<button class="btn btn-sm" onclick="openSupplierDetail('${_joEsc(r.sup)}')">📒 صفحة المورد</button>` : '') : `<button class="btn btn-sm btn-accent" onclick="openExtPay341(['${k}'])">💵 ادفع</button>`}${fix ? ` <button class="btn btn-sm" onclick="openExtFix341('${_joEsc(r.job.id)}','${_joEsc(r.item.id)}')">✏️ تصحيح</button>` : ''}</td></tr>`;
-  };
-  const table = (rows, none)=>`<div class="card" style="margin-bottom:16px;overflow-x:auto"><table><thead><tr><th></th><th>البند</th><th>أمر الشغل</th><th>اتكتب</th><th>المطلوب</th><th></th></tr></thead><tbody>${rows.length ? rows.map(row).join('') : `<tr><td colspan="6" class="empty">${none}</td></tr>`}</tbody></table></div>`;
-  const s = hit.filter(r=>r.sup);
-  return table(hit.filter(r=>!r.sup), _xd341.q.trim() ? 'مفيش بند بالبحث ده' : '✅ مفيش بنود مستنية دفع')
-    + (s.length ? `<div class="section-head"><h3>📒 على حساب موردين — بتتسدد من صفحة المورد (${s.length})</h3></div>` + table(s, '') : '');
+  /* (1) كل ورشة وتحتها شغلها */
+  const G = new Map();
+  extOpen359().filter(hit).forEach(r=>{ if(!G.has(r.sup)) G.set(r.sup, []); G.get(r.sup).push(r); });
+  const sum = L=>_r2_207(L.reduce((t, r)=>t + r.rem, 0));
+  const groups = [...G].map(([sup, L])=>({ sup, L, t:sum(L) })).sort((a, b)=>b.t - a.t).map(g=>{
+    const can1 = g.L.filter(r=>r.rem > 0.005 && pay && (r.pur || fix));
+    return xgCard359(`🏭 ${canScreen('suppliers') ? `<a style="cursor:pointer" onclick="openSupplierDetail('${_joEsc(g.sup)}')">${_joEsc(supName(g.sup))}</a>` : _joEsc(supName(g.sup))}`, g.t,
+      can1.length > 1 ? `<button class="btn btn-sm" onclick="openExtGo359([${can1.map(r=>"'" + _joEsc(r.key) + "'").join(',')}])">ادفع الكل</button>` : '',
+      g.L.map(r=>xgLine359(r, { tag:r.pur ? '<span class="tag tag-partial" style="font-size:10.5px">السعر متأكد</span>' : '',
+        note:!r.pur ? (r.rem > 0.005 ? 'تقديري' : '') : r.pur.total - r.rem > 0.005 ? 'الباقي من ' + money(r.pur.total) : '', btn:extGoBtn359(r) })).join(''));
+  }).join('');
+  /* (2) بنود من غير مورد — بتتدفع مصروف مربوط بالأمر */
+  const byAmt = _xd341.old ? oldExpByAmt351() : null, free = all.filter(r=>!r.sup && (!r.old || _xd341.q.trim()) && hit(r));
+  const noSup = free.length ? xgCard359('🔧 من غير مورد', sum(free), '', '<div id="xdBar341">' + extDueBarHTML341() + '</div>' + free.map(r=>{
+    const k = _joEsc(extKey341(r.job, r.item));
+    return xgLine359(r, { check:`<input type="checkbox" aria-label="علّم عليه" style="width:20px;height:20px;flex:none" ${_xd341.sel.has(extKey341(r.job, r.item)) ? 'checked' : ''} onchange="xdToggle341('${k}',this.checked)">`, extra:r.old ? oldTwinHTML351(r, byAmt) : '',
+      note:r.paid > 0.005 ? 'الباقي من ' + money(r.cost) : '', btn:`<button class="btn btn-sm btn-accent" onclick="openExtPay341(['${k}'])">💵 ادفع</button>` }); }).join('')) : '';
+  /* (3) قطع خارجية على حساب مورد قطع غيار — بتتسدد مع حسابه زي أي قطعة */
+  const parts = all.filter(r=>r.sup && r.item.kind === 'ext_part' && hit(r));
+  const onAcc = parts.length ? `<details class="card" style="margin-bottom:14px;padding:10px 16px"><summary style="cursor:pointer;font-size:13px">🔩 قطع خارجية على حساب موردين (${parts.length}) — ${money(sum(parts))} · بتتسدد مع حساب المورد</summary>${parts.map(r=>xgLine359(r, { extra:`<div style="font-size:12px">${_joEsc(supName(r.sup))}</div>`,
+    btn:canScreen('suppliers') ? `<button class="btn btn-sm" onclick="openSupplierDetail('${_joEsc(r.sup)}')">📒 صفحة المورد</button>` : '' })).join('')}</details>` : '';
+  return groups + noSup + (groups || noSup ? '' : `<div class="card empty" style="margin-bottom:14px">${_xd341.q.trim() ? 'مفيش بند بالبحث ده' : '✅ مفيش حاجة مستنية دفع'}</div>`) + onAcc;
 }
 function extDueBarHTML341(){
-  const L = extDueRows341({ zero:_xd341.zero, old:_xd341.old }), all = L.filter(r=>!r.old), sel = L.filter(r=>_xd341.sel.has(extKey341(r.job, r.item))), sum = l=>money(l.reduce((s, r)=>s + r.rem, 0));
-  return `<div class="flex-between" style="gap:10px;flex-wrap:wrap"><span><b>${all.length}</b> بند مستني دفع · <b>${sum(all)}</b></span>
-    ${sel.length ? `<span><button class="btn btn-accent" onclick="openExtPay341()">💵 ادفع المحدد (${sel.length}) — ${sum(sel)}</button> <button class="btn btn-sm" onclick="_xd341.sel.clear();xdRefresh341()">✕ شيل التحديد</button></span>` : '<span class="muted" style="font-size:12.5px">علّم على بند أو أكتر وادفعهم مرة واحدة</span>'}</div>`;
+  const sel = extDueRows341({ zero:_xd341.zero, old:_xd341.old }).filter(r=>_xd341.sel.has(extKey341(r.job, r.item)));
+  return sel.length ? `<div style="display:flex;gap:8px;flex-wrap:wrap;padding-bottom:10px"><button class="btn btn-sm btn-accent" onclick="openExtPay341()">💵 ادفع المحدد (${sel.length}) — ${money(sel.reduce((s, r)=>s + r.rem, 0))}</button><button class="btn btn-sm" onclick="_xd341.sel.clear();xdRefresh341()">✕ شيل التحديد</button></div>` : '';
 }
 function xdRefresh341(){
   const b = document.getElementById('xdRows341'); if(b) b.innerHTML = extDueRowsHTML341();
-  const t = document.getElementById('xdBar341'); if(t) t.innerHTML = extDueBarHTML341();
 }
 function xdToggle341(k, on){ if(on) _xd341.sel.add(k); else _xd341.sel.delete(k); const t = document.getElementById('xdBar341'); if(t) t.innerHTML = extDueBarHTML341(); }
 /* مصروفات جديدة من نوع مربوط بالأوامر ولسه من غير بند */
@@ -29846,15 +29853,79 @@ function extWaitHTML341(){
     return `<tr><td style="white-space:nowrap">#${_joEsc(e.expNo || '—')}<div class="muted" style="font-size:11.5px">${fmtDate(e.date)}</div></td><td>${_joEsc(e.description || e.note || e.category || '')}${expLinkTagHTML329(e)}${tw ? `<div style="font-size:12px;color:var(--success)">💡 شكله بند «${_joEsc(tw.item.name || '')}» على أمر #${_joEsc(tw.job.jobNo)}</div>` : ''}</td><td style="font-weight:800;white-space:nowrap">${money(e.amount)}</td><td>${expLinkBtn329(e)}</td></tr>`; }).join('')}</tbody></table></div>`;
 }
 function renderExtDue341(){
-  return `<div class="section-head"><h3>🔩 قطع وأعمال خارجية لسه ماتدفعتش</h3></div>
-  <div class="muted" style="margin:-6px 0 12px;font-size:12.5px">البنود اللي اتكتبت على أوامر الشغل من غير مورد. ادفعها من هنا ⇐ المصروف بيتسجل مربوط لوحده ومايتخصمش من الربح مرتين. (من ${fmtDate(EXT_DUE_FROM341)} وطالع)</div>
-  <div class="card" style="margin-bottom:12px"><div class="form-row" style="margin-bottom:8px"><label class="f-label">🔍 رقم الأمر · اللوحة · اسم البند · العميل · المبلغ</label>
+  const exp = can('fin.expenses');
+  return `<div class="section-head"><h3>🏭 الشغل الخارجي</h3></div>
+  <div class="card" style="margin-bottom:14px;padding:12px 16px"><div class="form-row" style="margin:0"><label class="f-label">🔍 اللوحة · رقم الأمر · اسم الشغل · الورشة · العميل · المبلغ</label>
     <input class="f" id="xdQ341" value="${escAttr(_xd341.q)}" placeholder="مثال: 4618 · خراطة · 1705" oninput="_xd341.q=this.value;xdRefresh341()"></div>
-    <label style="font-size:12.5px;cursor:pointer"><input type="checkbox" ${_xd341.zero ? 'checked' : ''} onchange="_xd341.zero=this.checked;xdRefresh341()"> اعرض كمان البنود اللي تكلفتها مش مكتوبة</label>
-    <label style="font-size:12.5px;cursor:pointer;display:block;margin-top:6px"><input type="checkbox" ${_xd341.old ? 'checked' : ''} onchange="_xd341.old=this.checked;xdRefresh341()"> دوّر كمان في البنود القديمة (قبل ${fmtDate(EXT_DUE_FROM341)}) — ممكن تكون اتدفعت من غير ما تتربط، فاتأكد الأول</label></div>
-  <div class="card" id="xdBar341" style="margin-bottom:12px;padding:10px 14px;font-size:13.5px">${extDueBarHTML341()}</div>
+    <details style="margin-top:8px;font-size:12.5px" ${_xd341.zero || _xd341.old ? 'open' : ''}><summary class="muted" style="cursor:pointer">عرض أكتر</summary>
+      ${xcSee354() ? `<button class="btn btn-sm" style="margin-top:8px" onclick="expFilters={q:'',type:'ext_cost',preset:'all',from:'',to:''};setExpenseView('list')">🏭 كل الشغل الخارجي (واللي اتدفع كمان)</button>` : ''}
+      ${exp ? `<label style="cursor:pointer;display:block;margin-top:8px"><input type="checkbox" ${_xd341.zero ? 'checked' : ''} onchange="_xd341.zero=this.checked;xdRefresh341()"> البنود اللي تكلفتها مش مكتوبة</label>
+      <label style="cursor:pointer;display:block;margin-top:6px"><input type="checkbox" ${_xd341.old ? 'checked' : ''} onchange="_xd341.old=this.checked;xdRefresh341()"> دوّر كمان في البنود القديمة (قبل ${fmtDate(EXT_DUE_FROM341)}) — ممكن تكون اتدفعت من غير ما تتربط، فاتأكد الأول</label>` : ''}</details></div>
   <div id="xdRows341">${extDueRowsHTML341()}</div>
-  ${extWaitHTML341()}`;
+  ${extPaidTodayHTML359()}
+  ${exp ? extWaitHTML341() : ''}`;
+}
+/* ============ م359 (سيف 26/12): 🏭 الشغل الخارجي — شاشة واحدة وزرار واحد «ادفع» ============
+   سيف: «الموضوع في عك: مراجعة واعتماد وسداد كلي وسداد فاتورة». 54 من 62 شغلانة بتتدفع في نفس يوم كتابتها ⇐ الدفع هو الطبيعي، و«بعدين» هو الاستثناء.
+   • شباك واحد: كام؟ ومن فين؟ ⇐ «تم الدفع» = تأكيد السعر + الدين على المورد + سداده، من غير خطوة في النص · «لسه مادفعتش» = تأكيد السعر والدين بس.
+   • الحسابات زي م354 بالظبط ونفس الدوال: extApprove359 (الاعتماد) · extFixDo359 (تصحيح سعر متأكد) · supPaySave359 (السداد على الفاتورة نفسها).
+   • الصلاحيات زي ما هي: تأكيد أو تغيير السعر exp.ext_fix · الدفع sup.pay + sup.pay_specific · اللي من غير مورد fin.expenses. */
+var _xg359 = null;
+const XG_SRC359 = 'ms_ext_src359';   /* آخر خزنة اتدفع منها على الجهاز ده — بتتختار لوحدها المرة الجاية ومكتوبة على الزرار */
+function extCanPay359(){ return can('sup.pay') && can('sup.pay_specific'); }
+function xgSrcSet359(id){ try{ const v = localStorage.getItem(XG_SRC359), e = document.getElementById(id); if(e && v && DB.finAccounts.some(a=>a.id === v && !a.archived)) e.value = v; }catch(e){} }
+function xgSrcKeep359(v){ try{ if(v && v.indexOf('cus:') !== 0) localStorage.setItem(XG_SRC359, v); }catch(e){} }
+/* كل شغلانة على مورد ولسه ماتدفعتش: pur = null ⇐ سعرها تقديري لسه · غير كده ⇐ الباقي عليها بعد السداد العام (purLeft354) */
+function extOpen359(){
+  const byId = new Map(DB.purchases.map(p=>[p.id, p])), ctx = new Map(), out = [];
+  DB.jobs.forEach(job=>{
+    if(!job || job.status === 'ملغاة') return;
+    (job.items || []).forEach(item=>{
+      if(!item || item.kind !== 'ext_work' || !item.supplierId) return;
+      const at = String(item.addedAt || job.receivedAt || ''), base = { key:extKey341(job, item), job, item, at };
+      if(item.est354 !== undefined && item.purchaseId && !byId.has(item.purchaseId)){ out.push(Object.assign(base, { sup:item.supplierId, pur:null, rem:_r2_207(item.est354) })); return; }
+      const p = item.purchaseId ? byId.get(item.purchaseId) : extPur341(job, item);
+      if(!p || !p.extKind || p.voided341 || !(purchaseOutstanding(p) > 0.01)) return;
+      if(!ctx.has(p.supplierId)) ctx.set(p.supplierId, supCtx281(p.supplierId));
+      const rem = purCountsInDebt(p) ? _r2_207(purLeft354(p, ctx.get(p.supplierId))) : 0;
+      if(rem > 0.01) out.push(Object.assign(base, { sup:p.supplierId, pur:p, rem }));
+    });
+  });
+  return out.sort((a, b)=>String(a.at).localeCompare(String(b.at)));
+}
+/* العدد على التاب = اللي الموظف ده يقدر يعمل فيه حاجة */
+function extTodo359(){
+  const fix = can('exp.ext_fix'), pay = extCanPay359();
+  return (fix || pay ? extOpen359().filter(r=>r.pur ? pay : fix).length : 0) + (can('fin.expenses') ? extDueRows341().length : 0);
+}
+function xgCard359(title, total, btn, body){
+  return `<div class="card" style="margin-bottom:14px;padding:12px 16px"><div class="flex-between" style="gap:10px;flex-wrap:wrap;padding-bottom:10px"><b style="font-size:15px;min-width:0">${title}</b><span style="display:flex;gap:10px;align-items:center;margin-inline-start:auto"><b style="white-space:nowrap">${money(total)}</b>${btn}</span></div>${body}</div>`;
+}
+function xgLine359(r, o){
+  const car = extCar341(r.job), cust = DB.customers.find(c=>c.id === r.job.customerId) || {}, type = extTypeOf351(r.item.workType);
+  return `<div class="flex-between" style="gap:8px 12px;flex-wrap:wrap;border-top:1px solid var(--border);padding:10px 0">
+    <div style="flex:1 1 220px;min-width:0;display:flex;gap:10px;align-items:flex-start">${o.check || ''}<div style="min-width:0"><b>${_joEsc(r.item.name || '—')}</b> ${r.item.kind === 'ext_part' ? '<span class="muted" style="font-size:11px">(قطعة خارجية)</span>' : ''}${o.tag || ''}
+      <div class="muted" style="font-size:12px;line-height:1.7"><a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openJobDetail('${_joEsc(r.job.id)}')">أمر #${_joEsc(r.job.jobNo)}</a> · ${_joEsc(car.plate || '—')} · ${_joEsc(carLabel(car))}${cust.name ? ' — ' + _joEsc(cust.name) : ''}<br>${type ? _joEsc(type) + ' · ' : ''}كتبه ${_joEsc(r.item.addedByName || '—')} · ${fmtDateTime(r.item.addedAt || r.job.receivedAt)}${r.item.note ? ' · ' + _joEsc(r.item.note) : ''}</div>${o.extra || ''}</div></div>
+    <div style="display:flex;gap:10px;align-items:center;margin-inline-start:auto"><div style="text-align:end"><b style="white-space:nowrap">${r.rem > 0.005 ? money(r.rem) : '<span style="color:var(--danger)">السعر مش مكتوب</span>'}</b>${o.note ? `<div class="muted" style="font-size:11px">${o.note}</div>` : ''}</div>${o.btn}</div></div>`;
+}
+/* الزرار الواحد: نفسه في الشاشة وعلى أمر الشغل وفي قايمة المصروفات */
+function extGoBtn359(r){
+  const fix = can('exp.ext_fix'), go = t=>`<button class="btn btn-sm btn-accent" onclick="openExtGo359(['${_joEsc(r.key)}'])">${t}</button>`;
+  if(!r.pur) return !fix ? '<span class="muted" style="font-size:12px">الحسابات هتأكد السعر</span>' : go(extCanPay359() ? '💵 ادفع' : '✅ أكّد السعر');
+  return extCanPay359() ? go('💵 ادفع') : fix ? `<button class="btn btn-sm" onclick="openExtFix341('${_joEsc(r.job.id)}','${_joEsc(r.item.id)}')">✏️ تصحيح</button>` : '';
+}
+/* ✓ اللي اتدفع النهارده — عشان اللي دفع يتأكد إنها اتسجلت */
+function extPaidTodayHTML359(){
+  const day = attDateStr(Date.now()), is = d=>!!d && attDateStr(d) === day, out = [];
+  if(extCanPay359() || can('exp.ext_fix')) DB.purchases.forEach(p=>{
+    if(!p || p.extKind !== 'ext_work') return;
+    const L = (p.payments || []).filter(x=>extRealPay341(x) && is(x.date)), t = _r2_207(L.reduce((s, x)=>s + (Number(x.amount) || 0), 0));
+    if(t > 0.005) out.push({ t:extPurTxt354(p) + ' · ' + supName(p.supplierId), amt:t, from:L[L.length - 1].method || '', at:L[L.length - 1].date });
+  });
+  if(can('fin.expenses')) DB.expenses.forEach(e=>{ if(e && e.jobLink && e.jobLink.itemId && Number(e.amount) > 0.005 && is(e.date)) out.push({ t:'🔧 ' + (e.description || ''), amt:Number(e.amount), from:e.payAccount || '', at:e.date }); });
+  if(!out.length) return '';
+  out.sort((a, b)=>String(b.at).localeCompare(String(a.at)));
+  return `<details class="card" style="margin-bottom:14px;padding:12px 16px" open><summary style="cursor:pointer;font-weight:700">✓ اتدفع النهارده (${out.length}) — ${money(out.reduce((s, x)=>s + x.amt, 0))}</summary>${out.map(x=>`<div class="flex-between" style="gap:4px 12px;flex-wrap:wrap;border-top:1px solid var(--border);padding:8px 0;margin-top:8px;font-size:13px"><span style="flex:1 1 220px;min-width:0">${_joEsc(x.t)}</span><span style="margin-inline-start:auto"><b>${money(x.amt)}</b>${x.from ? ' <span class="muted" style="font-size:12px">من ' + _joEsc(x.from) + '</span>' : ''}</span></div>`).join('')}</details>`;
 }
 /* ---------- 💡 اقتراح البند من وصف المصروف ----------
    أرقام لوحة العربية أو «#رقم الأمر» في الوصف ⇐ البنود اللي لسه ماتدفعتش على العربية دي، ونفس المبلغ الأول. مابيربطش لوحده — الموظف بيأكد. */
@@ -29872,8 +29943,8 @@ function xlSuggest341(text, amount, rows){
 function xlSugHTML341(text, amount){
   const list = xlSuggest341(text, amount);
   if(!list.length) return '';
-  return `<div style="border:1px solid var(--success);border-radius:10px;padding:8px 10px;margin-bottom:8px"><b style="font-size:13px">💡 بنود لسه ماتدفعتش على نفس العربية — هو ده؟</b>${list.map(r=>r.sup
-    ? `<div class="muted" style="font-size:12.5px;padding:6px 0;border-top:1px solid var(--border)">🏭 ${_joEsc(r.item.name || '')} — أمر #${_joEsc(r.job.jobNo)} · ${money(r.rem)} — على حساب المورد «${_joEsc(supName(r.sup))}» (بيتسدد من صفحة المورد)</div>`
+  return `<div style="border:1px solid var(--success);border-radius:10px;padding:8px 10px;margin-bottom:8px"><b style="font-size:13px">💡 بند لسه ماتدفعش على نفس العربية — هو ده؟</b>${list.map(r=>r.sup
+    ? `<div class="muted" style="font-size:12.5px;padding:6px 0;border-top:1px solid var(--border)">🏭 ${_joEsc(r.item.name || '')} — أمر #${_joEsc(r.job.jobNo)} · ${money(r.rem)} — على حساب المورد «${_joEsc(supName(r.sup))}» (${r.item.kind === 'ext_work' ? 'ادفعه من «🏭 الشغل الخارجي»' : 'بيتسدد من صفحة المورد'})</div>`
     : `<div style="display:flex;justify-content:space-between;gap:8px;align-items:center;font-size:13px;padding:6px 0;border-top:1px solid var(--border)"><span>${_joEsc(r.item.name || '')} — أمر #${_joEsc(r.job.jobNo)} · <b>${money(r.rem)}</b>${r.exact ? ' <span class="tag tag-paid" style="font-size:10px">نفس المبلغ</span>' : ''}</span><button class="btn btn-sm btn-accent" onclick="xl329Pick('${_joEsc(r.job.id)}','${_joEsc(r.item.id)}')">✓ أيوه هو ده</button></div>`).join('')}</div>`;
 }
 function xlSugRefresh341(){
@@ -29887,7 +29958,7 @@ function xlTwinOk341(text, amount, boxId){
   const sig = tw ? extKey341(tw.job, tw.item) + '|' + amount : '';
   if(!tw || _xlTwin341 === sig){ _xlTwin341 = ''; return true; }
   _xlTwin341 = sig;
-  const msg = `⚠️ نفس العربية ونفس المبلغ مكتوبين على أمر #${_joEsc(tw.job.jobNo)}: «${_joEsc(tw.item.name || '')}» — لو هي نفس الفلوس هتتحسب مرتين. ${tw.sup ? 'البند ده على حساب المورد «' + _joEsc(supName(tw.sup)) + '» — سدده من صفحة المورد.' : 'ادفعه من «🔩 بنود لسه ماتدفعتش».'}`;
+  const msg = `⚠️ نفس العربية ونفس المبلغ مكتوبين على أمر #${_joEsc(tw.job.jobNo)}: «${_joEsc(tw.item.name || '')}» — لو هي نفس الفلوس هتتحسب مرتين. ${tw.sup ? 'البند ده على حساب المورد «' + _joEsc(supName(tw.sup)) + '» — ' + (tw.item.kind === 'ext_work' ? 'ادفعه من «🏭 الشغل الخارجي».' : 'سدده من صفحة المورد.') : 'ادفعه من «🏭 الشغل الخارجي».'}`;
   const box = document.getElementById(boxId);
   if(box) box.innerHTML = `<div class="ow275">${msg}<br><b>لو فلوس تانية فعلاً — دوس الزرار تاني.</b></div>`;
   else toast(msg + ' لو فلوس تانية فعلاً دوس تاني', true);
@@ -29910,20 +29981,20 @@ function openExtPay341(keys){
     ${rows.map((r, i)=>{ const t = extItem341(r.jobId, r.itemId), car = extCar341(t.job), cost = jobLinkCost329(t.item);
       return `<div class="card" style="padding:10px 12px;margin-bottom:8px"><div style="font-size:13.5px"><b>${_joEsc(t.item.name || '—')}</b> — أمر #${_joEsc(t.job.jobNo)} · ${_joEsc(car.plate || '—')} <span class="muted" style="font-size:12px">${_joEsc(carLabel(car))}${isJobClosed(t.job) ? ' · متفوتر' : ''}</span></div>
         <div class="muted" style="font-size:12px;margin:3px 0 6px">المسجل على الأمر ${money(cost)}${Math.abs(cost - r.rem) > 0.005 ? ' · الباقي ' + money(r.rem) : ''}</div>
-        <div class="grid g2"><div class="form-row" style="margin:0"><label class="f-label">المبلغ اللي هيتدفع</label><input class="f" id="xpAmt341_${i}" type="number" min="0" step="any" value="${r.rem || ''}" oninput="xpRecalc341()"></div>
-        <div class="form-row" style="margin:0;display:none" id="xpKBox341_${i}"><label class="f-label">المبلغ أقل من المسجل</label><select class="f" id="xpK341_${i}" onchange="xpRecalc341()"><option value="">— اختار —</option><option value="part">دي دفعة والباقي لسه علينا</option>${fix ? '<option value="final">ده المبلغ الصح (التكلفة غلط)</option>' : ''}</select></div></div>
+        <div class="grid g2"><div class="form-row" style="margin:0"><label class="f-label">كام؟</label><input class="f" id="xpAmt341_${i}" type="number" min="0" step="any" value="${r.rem || ''}" oninput="xpRecalc341()"></div>
+        <div class="form-row" style="margin:0;display:none" id="xpKBox341_${i}"><label class="f-label">المبلغ أقل من المسجل</label><select class="f" id="xpK341_${i}" onchange="xpRecalc341()"><option value="">— اختار —</option><option value="part">دي دفعة والباقي لسه علينا</option>${fix ? '<option value="final">ده السعر النهائي</option>' : ''}</select></div></div>
         <div id="xpMsg341_${i}" style="font-size:12px;margin-top:5px"></div></div>`; }).join('')}
-    <div class="form-row" id="xpWhyBox341" style="display:none"><label class="f-label">سبب تغيير التكلفة (إلزامي) <span style="color:var(--danger)">*</span></label><input class="f" id="xpWhy341" placeholder="مثال: الخراط زوّد السعر"></div>
-    <div class="grid g2">
-      <div class="form-row"><label class="f-label">الدفع من</label><select class="f" id="xpSrc341"><option value="">— اختار الحساب أو العهدة —</option>${accOptsHTML275()}${custodyPayOptionsHTML()}</select></div>
+    <div class="form-row" id="xpWhyBox341" style="display:none"><label class="f-label">ليه؟ (كلمتين)</label><input class="f" id="xpWhy341" placeholder="مثال: الخراط زوّد السعر"></div>
+    <div class="form-row"><label class="f-label">من فين؟</label><select class="f" id="xpSrc341" onchange="xpRecalc341()"><option value="">— اختار الخزنة أو العهدة —</option>${accOptsHTML275()}${custodyPayOptionsHTML()}</select></div>
+    <details style="margin-bottom:12px"><summary style="cursor:pointer;font-size:13px;color:var(--accent)">تفاصيل (التاريخ · صورة الفاتورة · ملاحظات)</summary><div style="padding-top:10px">
       <div class="form-row"><label class="f-label">التاريخ</label><input class="f" id="xpDate341" type="date" value="${attDateStr(Date.now())}"></div>
-    </div>
     <div class="form-row" ${cats.length > 1 ? '' : 'style="display:none"'}><label class="f-label">نوع المصروف</label><select class="f" id="xpCat341">${cats.map(c=>`<option value="${escAttr(c.id)}" ${c === dflt ? 'selected' : ''}>${_joEsc(c.name)}</option>`).join('')}</select></div>
     <div class="form-row"><label class="f-label">📷 صورة الفاتورة (اختياري — لحد صورتين)</label><div id="expPhotos">${expPhotosHTML()}</div></div>
     <div class="form-row"><label class="f-label">ملاحظات (اختياري)</label><input class="f" id="xpNotes341"></div>
+      ${fix && rows.length === 1 ? `<button class="btn btn-sm" onclick="openExtFix341('${_joEsc(rows[0].jobId)}','${_joEsc(rows[0].itemId)}')">✏️ البند على مورد أو سعره غلط</button>` : ''}</div></details>
     <div id="xpWarn341"></div>
-    <button class="btn btn-accent" id="xpSaveBtn341" style="width:100%" onclick="saveExtPay341()">💵 دفع</button>`);
-  xpRecalc341();
+    <button class="btn btn-accent" id="xpSaveBtn341" style="width:100%" onclick="saveExtPay341()">✅ تم الدفع</button>`);
+  xgSrcSet359('xpSrc341'); xpRecalc341();
 }
 /* exact = زي المسجل · part = دفعة · final = المبلغ الفعلي مختلف عن المسجل · '' = أقل ولسه مااختارش */
 function xpRead341(){
@@ -29945,9 +30016,10 @@ function xpRecalc341(){
       : isJobClosed(t.job) ? `<span style="color:#b45309">الأمر متفوتر ⇐ الفاتورة مش هتتلمس، والفرق ${money(Math.abs(diff))}${diff > 0 ? ' هيتخصم من الربح' : ' هيرجع للربح'} بتاريخ الدفع</span>`
       : `<span style="color:#b45309">تكلفة البند على الأمر هتتعدل لـ ${money(_r2_207(jobLinkCost329(t.item) + diff))}</span>`;
   });
-  show('xpWhyBox341', fix && L.some(l=>l.kind === 'final'));
-  const b = document.getElementById('xpSaveBtn341'); if(b) b.textContent = '💵 دفع ' + money(L.reduce((s, l)=>s + l.amt, 0));
+  show('xpWhyBox341', fix && L.some(xpNeedWhy359));
+  const b = document.getElementById('xpSaveBtn341'), acc = DB.finAccounts.find(a=>a.id === (document.getElementById('xpSrc341') || {}).value); if(b) b.textContent = L.every(l=>l.kind === 'final' && !(l.amt > 0)) ? '✅ قفل من غير دفع' : '✅ تم الدفع — ' + money(L.reduce((s, l)=>s + l.amt, 0)) + (acc ? ' من ' + acc.name : '');
 }
+function xpNeedWhy359(l){ return l.kind === 'final' && (!(l.amt > 0) || (l.amt > l.rem && l.rem > 0.005)); }   /* م359: السبب لو السعر زاد أو بقى صفر بس */
 /* جهاز تاني دفع نفس البند دلوقتي؟ سطوره بتدخل الذاكرة قبل ما نحسب الباقي. النت واقع ⇐ بنكمل باللي على الجهاز (زي أي مصروف) */
 async function extPaidSync341(itemId){
   if(!sb || typeof sb.from !== 'function') return;
@@ -29979,21 +30051,22 @@ function extFixNotif341(job, item, was, now, why, extra){
     notify('sell_below_cost', '⚠️ بيع تحت التكلفة في أمر #' + job.jobNo + ' — «' + (item.name || '') + '» التكلفة بقت ' + money(now) + ' والبيع ' + money(sell) + ' — راجع السعر قبل الفاتورة',
       { category:'jobs', refType:'job', refId:job.id, refNo:job.jobNo, amount:_r2_207(now - sell) });
 }
-async function saveExtPay341(){
+async function saveExtPay341(){ return extPaySave357(); }
+async function extPaySave357(){
   if(!can('fin.expenses')){ toast('مالكش صلاحية تسجيل المصروفات', true); return; }
   if(!_xp341) return;
   const st = _xp341, v = id=>String((document.getElementById(id) || {}).value || '').trim(), L = xpRead341();
   const nameOf = l=>{ const t = extItem341(l.jobId, l.itemId); return '«' + ((t && t.item.name) || 'البند') + '»'; };
   for(const l of L){
-    if(l.kind === ''){ toast(nameOf(l) + ': المبلغ أقل من المسجل — اختار «دي دفعة» ولا «ده المبلغ الصح»', true); return; }
+    if(l.kind === ''){ toast(nameOf(l) + ': المبلغ أقل من المسجل — اختار «دي دفعة» ولا «ده السعر النهائي»', true); return; }
     if(l.amt < 0 || (!(l.amt > 0) && l.kind !== 'final')){ toast(nameOf(l) + ': اكتب المبلغ', true); return; }
-    if(l.kind === 'final' && !can('exp.ext_fix')){ toast(nameOf(l) + ': المبلغ مختلف عن المسجل على الأمر — محتاج صلاحية «تصحيح بند خارجي»', true); return; }
+    if(l.kind === 'final' && !can('exp.ext_fix')){ toast(nameOf(l) + ': المبلغ مختلف عن المسجل على الأمر — محتاج صلاحية «تأكيد سعر الشغل الخارجي»', true); return; }
   }
   const why = v('xpWhy341').replace(/[<>]/g, '');
-  if(L.some(l=>l.kind === 'final') && !why){ toast('اكتب سبب تغيير التكلفة', true); return; }
+  if(L.some(xpNeedWhy359) && !why){ toast('اكتب السبب في كلمتين', true); return; }
   const cat = DB.expenseCategories.find(c=>c.id === v('xpCat341'));
   if(!cat || !catJobLinkable329(cat)){ toast('اختار نوع المصروف', true); return; }
-  const total = _r2_207(L.reduce((s, l)=>s + l.amt, 0)), src = v('xpSrc341'), cusId = src.indexOf('cus:') === 0 ? src.slice(4) : '';
+  const total = _r2_207(L.reduce((s, l)=>s + l.amt, 0)), src = total > 0 ? v('xpSrc341') : '', cusId = src.indexOf('cus:') === 0 ? src.slice(4) : '';
   const acc = cusId ? null : DB.finAccounts.find(a=>a.id === src && !a.archived);
   if(total > 0 && !cusId && !acc){ toast('اختار الفلوس هتخرج منين', true); return; }
   if(acc && total > 0 && !overdrawOk275(acc, total, 'xpWarn341')) return;
@@ -30004,7 +30077,7 @@ async function saveExtPay341(){
   let photos = [];
   if(_expPh && _expPh.photos.length){
     if(_expPh.photos.length > EXP_MAX_PHOTOS){ toast('أقصى حاجة صورتين — شيل صورة', true); return; }
-    try{ photos = await expUploadAll(st.id0, st.nos[0], document.getElementById('xpSaveBtn341'), '💵 دفع ' + money(total)); }
+    try{ photos = await expUploadAll(st.id0, st.nos[0], document.getElementById('xpSaveBtn341'), '✅ تم الدفع — ' + money(total)); }
     catch(err){ toast(expUploadErrText(err, ' — الدفع مااتسجلش والفلوس ماتخصمتش. جرّب تاني أو شيل الصورة'), true); return; }
   }
   const [rd] = await Promise.all([cusId ? custodyServerRow263(cusId) : null].concat(L.map(l=>extPaidSync341(l.itemId)),
@@ -30034,6 +30107,7 @@ async function saveExtPay341(){
     let fix = null;
     if(l.kind === 'final'){
       fix = { was:jobLinkCost329(item), now:_r2_207(l.paid + l.amt), reason:why, by, at:now, invoiced:closed };
+      fix.reason = why || xgWhy359(fix.now, fix.was);
       if(!closed) extSetCost341(job, item, fix.now);
       fixes.push({ job, item, fix });
     }
@@ -30062,35 +30136,36 @@ async function saveExtPay341(){
   }
   made.forEach(e=>expAnomAfterSave276(DB.expenses.find(x=>x.id === e.id)));
   await logAction('💵 ' + what + ' — ' + money(total) + (from ? ' من ' + from : '') + ' (' + L.map((l, i)=>(made.some(e=>e.expNo === st.nos[i]) ? 'مصروف #' + st.nos[i] + ' ' : '') + '«' + (l.t.item.name || '') + '» أمر #' + l.t.job.jobNo + ' ' + money(l.amt) + (l.kind === 'part' ? ' (دفعة)' : '')).join(' · ') + ')'
-    + fixes.map(f=>' — ✏️ تكلفة «' + (f.item.name || '') + '» كانت ' + money(f.fix.was) + ' ← بقت ' + money(f.fix.now) + (f.fix.invoiced ? ' (الأمر متفوتر — الفرق نزل في الربح يوم الدفع)' : '')).join('') + (fixes.length ? ' — السبب: ' + why : ''));
-  fixes.forEach(f=>extFixNotif341(f.job, f.item, f.fix.was, f.fix.now, why, f.fix.invoiced ? ' (بعد الفاتورة — الفرق نزل في الربح)' : ''));
+    + fixes.map(f=>' — ✏️ تكلفة «' + (f.item.name || '') + '» كانت ' + money(f.fix.was) + ' ← بقت ' + money(f.fix.now) + (f.fix.invoiced ? ' (الأمر متفوتر — الفرق نزل في الربح يوم الدفع)' : '')).join('') + (fixes.length ? ' — السبب: ' + (why || fixes[0].fix.reason) : ''));
+  fixes.forEach(f=>extFixNotif341(f.job, f.item, f.fix.was, f.fix.now, f.fix.reason, f.fix.invoiced ? ' (بعد الفاتورة — الفرق نزل في الربح)' : ''));
   if(total >= (DB.settings.largeExpenseThreshold || 20000)) pushNotif({ category:'financial', type:'large_expense', priority:total >= 50000 ? 'critical' : 'high', amount:total, action:'مصروف كبير: ' + what, refType:'expense' });
-  _xd341.sel.clear();
-  closeModal(); toast(total > 0 ? 'اتدفع ' + money(total) + (from ? ' من ' + from : '') + ' واتربط بأوامر الشغل' : 'اتصححت تكلفة البند'); refreshContent();
+  _xd341.sel.clear(); if(acc && total > 0) xgSrcKeep359(acc.id);
+  closeModal(); toast(total > 0 ? '✅ اتدفع ' + money(total) + (from ? ' من ' + from : '') + ' واتربط بأوامر الشغل' : 'اتصححت تكلفة البند'); refreshContent();
 }
 /* ---------- ✏️ تصحيح بند قبل الدفع: التكلفة و/أو المورد ---------- */
 function openExtFix341(jobId, itemId){
   if(!can('exp.ext_fix')){ toast('مالكش صلاحية «تصحيح بند خارجي»', true); return; }
   const t = extItem341(jobId, itemId);
   if(!t || t.job.status === 'ملغاة'){ toast('البند ده مابقاش على الأمر', true); refreshContent(); return; }
-  if(extPend354(t.job, t.item)) return openExtRev354(jobId, itemId);   /* م354: لسه مااتعتمدش */
-  const { job, item } = t, cost = extCost341(job, item), sid = extSup341(job, item);
+  if(extPend354(t.job, t.item)) return openExtGo359([extKey341(t.job, t.item)]);   /* م354: سعره لسه مااتأكدش */
+  const { job, item } = t, cost = extCost341(job, item), sid = extSup341(job, item), closed = isJobClosed(job), pay357 = closed && !sid;
   _xf341 = { jobId, itemId, cost, sup:sid };
   openModal(`<h3>✏️ تصحيح بند خارجي</h3>
-    <div class="card" style="padding:10px 12px;margin-bottom:10px;font-size:13.5px"><b>${_joEsc(item.name || '—')}</b> — أمر #${_joEsc(job.jobNo)} · ${_joEsc(extCar341(job).plate || '—')}${isJobClosed(job) ? ' · <span style="color:#b45309">متفوتر</span>' : ''}</div>
+    <div class="card" style="padding:10px 12px;margin-bottom:10px;font-size:13.5px"><b>${_joEsc(item.name || '—')}</b> — أمر #${_joEsc(job.jobNo)} · ${_joEsc(extCar341(job).plate || '—')}${closed ? ' · <span style="color:#b45309">متفوتر</span>' : ''}</div>
     <div class="form-row"><label class="f-label">التكلفة الصح${Number(item.qty) !== 1 ? ' (إجمالي الكمية ' + _joEsc(item.qty) + ')' : ''}</label><input class="f" id="xfCost341" type="number" min="0" step="any" value="${cost}"></div>
-    <div class="form-row"><label class="f-label">الجهة / المورد</label><select class="f" id="xfSup341" ${SUP_SS282} data-ss-blank>${item.est354 === undefined ? '<option value="">— من غير مورد (الحسابات هتدفعه) —</option>' + supplierOptions(sid) : extSupOpts354(sid)}</select></div>
-    <div class="form-row"><label class="f-label">السبب (إلزامي) <span style="color:var(--danger)">*</span></label><input class="f" id="xfWhy341" placeholder="مثال: المورد اتختار غلط"></div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">سعر البيع للعميل مش هيتغير${isJobClosed(job) ? ' والفاتورة مش هتتلمس — فرق التكلفة هينزل في الربح النهارده' : ' — لو محتاج يتغير عدّله من أمر الشغل'}.</div>
+    ${pay357 ? '<input type="hidden" id="xfSup341" value="">' : `<div class="form-row"><label class="f-label">الجهة / المورد</label><select class="f" id="xfSup341" ${SUP_SS282} data-ss-blank>${item.est354 === undefined ? (closed ? '' : '<option value="">— من غير مورد (الحسابات هتدفعه) —</option>') + supplierOptions(sid) : extSupOpts354(sid)}</select></div>`}
+    <div class="form-row"><label class="f-label">السبب (إلزامي) <span style="color:var(--danger)">*</span></label><input class="f" id="xfWhy341" placeholder="${pay357 ? 'مثال: اتظبطت مع المورد ومش هندفع' : 'مثال: المورد اتختار غلط'}"></div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">سعر البيع للعميل مش هيتغير${pay357 ? ' والفاتورة مش هتتلمس.<br>مش هتدفعه خالص؟ اكتب 0 والسبب ⇐ البند هيتقفل وتكلفته ترجع للربح.<br>مبلغ تاني؟ هيفتحلك شباك الدفع والمبلغ مكتوب' : closed ? ' والفاتورة مش هتتلمس — فرق التكلفة هينزل في الربح النهارده' : ' — لو محتاج يتغير عدّله من أمر الشغل'}.</div>
     <button class="btn btn-accent" style="width:100%" onclick="saveExtFix341()">حفظ التصحيح</button>`);
 }
-async function saveExtFix341(){
+async function saveExtFix341(){ return extFixDo359(); }
+async function extFixDo359(q){   /* م359: q = { cost, sup, why } من شباك «ادفع» */
   if(!can('exp.ext_fix')){ toast('مالكش صلاحية «تصحيح بند خارجي»', true); return; }
   if(!_xf341) return;
   const st = _xf341, v = id=>String((document.getElementById(id) || {}).value || '').trim();
-  const cost = _r2_207(v('xfCost341')), sup = v('xfSup341') || null, why = v('xfWhy341').replace(/[<>]/g, '');
+  const cost = q ? q.cost : _r2_207(v('xfCost341')), sup = q ? q.sup : v('xfSup341') || null, why = q ? q.why : v('xfWhy341').replace(/[<>]/g, '');
   if(!why){ toast('اكتب السبب', true); return; }
-  if(v('xfCost341') === '' || cost < 0){ toast('اكتب التكلفة الصح', true); return; }
+  if((!q && v('xfCost341') === '') || cost < 0){ toast('اكتب التكلفة الصح', true); return; }
   const dCost = Math.abs(cost - st.cost) > 0.005, dSup = (sup || '') !== st.sup;
   if(!dCost && !dSup){ toast('مفيش حاجة اتغيرت', true); return; }
   if(sup && !DB.suppliers.some(s=>s.id === sup)){ toast('المورد ده مش موجود', true); return; }
@@ -30112,7 +30187,7 @@ async function saveExtFix341(){
   if(dCost && g && g.settled){ toast('البند ده اتدفع بمبلغه الفعلي خلاص', true); return; }
   /* بنود الأمر المتفوتر مقفولة على كل الأجهزة (م260) ⇐ اللي ينفع بعد الفاتورة: فاتورة المورد نفسها (المورد و/أو إجماليها)، وفرق التكلفة سطر في المصروفات من غير فلوس (extAdj) ينزل في الربح النهارده */
   if(closed && st.sup && !jobItemOnCredit329(item)){ toast('البند ده متسجل «كاش» من نسخة قديمة والأمر متفوتر — مايتصححش من هنا', true); return; }
-  if(closed && dCost && !(old && sup)){ toast('الأمر متفوتر — اكتب المبلغ الفعلي وانت بتدفع البند، والفرق هينزل في الربح يوم الدفع', true); return; }
+  if(closed && dCost && !sup && !st.sup) return extFixPay357(extKey341(job, item), _r2_207(cost - paid), why);
   if(closed && dCost && !adjCat){ toast('مفيش نوع مصروف اسمه «اعمال خارجية»', true); return; }
   if(closed && !(old && sup)){ toast('الأمر متفوتر — بنوده مقفولة، فالبند مايتحولش ' + (sup ? 'لمورد' : 'من مورد لدفع مباشر') + ' دلوقتي', true); return; }
   _xf341 = null;
@@ -30143,7 +30218,19 @@ async function saveExtFix341(){
   if(dCost) extFixNotif341(job, item, st.cost, cost, why, supTxt + (closed ? ' (بعد الفاتورة — الفرق نزل في الربح)' : ''));
   else pushNotif({ category:'financial', type:'ext_cost_fix', priority:'medium', amount:cost, reason:why, refType:'job', refId:job.id, refNo:job.jobNo, action:'✏️ تصحيح بند خارجي «' + (item.name || '') + '» على أمر #' + job.jobNo + supTxt });
   const cr354 = old && sup && paid > cost + 0.005 ? _r2_207(paid - cost) : 0;   /* م354: اتدفع أكتر من التكلفة الجديدة ⇐ رصيد لينا عند المورد (supplierBalance لوحده) */
+  if(q) return true;
   closeModal(); toast('اتصحح البند' + (cr354 ? ' — اتدفع زيادة ' + money(cr354) + ' ⇐ رصيد لينا عند ' + supName(sup) : '')); refreshContent();
+}
+/* م357 (سيف — أمر #1840): متفوتر ومن غير مورد ⇐ الفرق بيتسجل من شباك الدفع نفسه (left = الصح − اللي اتدفع). صفر = مفيش فلوس هتخرج ⇐ بيتقفل على طول */
+function extFixPay357(key, left, why){
+  _xf341 = _xp341 = null;
+  openExtPay341([key]);
+  if(!_xp341) return;   /* مالوش صلاحية المصروفات أو مفيش نوع مصروف — الرسالة ظهرت */
+  const set = (id, x)=>{ document.getElementById(id).value = x; };
+  set('xpAmt341_0', left); set('xpK341_0', 'final'); set('xpWhy341', why);
+  xpRecalc341();
+  if(left < 0.005) return extPaySave357();   /* مش saveExtPay341: إحنا جوه عملية التصحيح وقفل الحفظ ماسك */
+  toast('التكلفة هتتصلح لما تدفع من الشباك ده');
 }
 /* ============ م354 (سيف 25/12): 🧾 مراجعة الشغل الخارجي — شغلانة واحدة = تكلفة واحدة على الأمر = دين واحد على المورد = سداد أو أكتر ============
    • الاستقبال بيكتب سعر تقديري (it.est354) ومورد باسمه ⇐ البند شايل رقم فاتورة المورد (purchaseId) من غير ما الفاتورة تتعمل ⇐ مفيش دين.
@@ -30224,88 +30311,176 @@ async function extSupMake354(x){
 function extRevTag354(job, it){
   const i = it.kind === 'ext_work' && (job.items || []).find(x=>x && x.id === it.id);   /* المتفوتر بيعرض سطور الفاتورة */
   if(!i || i.est354 === undefined) return '';
-  if(extPend354(job, i)) return `<div style="font-size:11px;color:#b45309;margin-top:2px">⏳ التكلفة مستنية مراجعة الحسابات${can('exp.ext_fix') && job.status !== 'ملغاة' ? ` <button class="btn btn-sm" style="font-size:11px" onclick="openExtRev354('${_joEsc(job.id)}','${_joEsc(i.id)}')">🧾 راجع واعتمد</button>` : ''}</div>`;
+  if(extPend354(job, i)) return `<div style="font-size:11px;color:#b45309;margin-top:2px">⏳ سعر تقديري — لسه ماتدفعش${can('exp.ext_fix') && job.status !== 'ملغاة' ? ' ' + extGoBtn359({ key:extKey341(job, i), pur:null }) : ''}</div>`;
   const p = extPur341(job, i), diff = p && (can('rep.profit') || can('exp.ext_fix')) && Math.abs(p.total - i.est354) > 0.005;
-  return p ? `<div style="font-size:11px;color:var(--success);margin-top:2px">✅ الحسابات اعتمدت التكلفة${diff ? `: المعتمد ${money(p.total)} (التقديري ${money(i.est354)})` : ''}</div>` : '';
+  return p ? `<div style="font-size:11px;color:var(--success);margin-top:2px">✅ السعر متأكد${diff ? `: ${money(p.total)} (التقديري ${money(i.est354)})` : ''}${job.status !== 'ملغاة' ? ' ' + extPayBtn356(p) : ''}</div>` : '';
 }
-/* ---------- اللستة ---------- */
-function renderExtRev354(){
-  const L = extRevRows354();
-  return `<div class="section-head"><h3>🧾 شغل خارجي مستني مراجعة الحسابات</h3><button class="btn btn-sm" onclick="expFilters={q:'',type:'ext_cost',preset:'all',from:'',to:''};setExpenseView('list')">🏭 كل الشغل الخارجي</button></div>
-  <div class="muted" style="margin:-6px 0 12px;font-size:12.5px">الاستقبال كتب سعر تقديري. راجع الشغل، اكتب التكلفة الفعلية، واعتمد ⇐ ساعتها بس الدين بينزل على المورد وتقدر تسدده.</div>
-  <div class="card" style="overflow-x:auto"><table><thead><tr><th>الشغل</th><th>أمر الشغل</th><th>المورد</th><th>كتبه</th><th>التقديري</th><th>البيع للعميل</th><th></th></tr></thead><tbody>${L.length ? L.map(({ job, item })=>{
-    const car = extCar341(job), cust = DB.customers.find(c=>c.id === job.customerId) || {};
-    return `<tr><td><b>${_joEsc(item.name || '—')}</b><div class="muted" style="font-size:11.5px">${_joEsc(extTypeOf351(item.workType) || '')}${item.note ? ' · ' + _joEsc(item.note) : ''}</div></td>
-      <td><a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openJobDetail('${_joEsc(job.id)}')">#${_joEsc(job.jobNo)}</a> · ${_joEsc(car.plate || '—')}${isJobClosed(job) ? ' <span class="tag tag-partial" style="font-size:10px">متفوتر</span>' : ''}<div class="muted" style="font-size:11.5px">${_joEsc(carLabel(car))}${cust.name ? ' — ' + _joEsc(cust.name) : ''}</div></td>
-      <td>${_joEsc(supName(item.supplierId))}</td>
-      <td class="muted" style="font-size:12px">${_joEsc(item.addedByName || '—')}<br>${fmtDateTime(item.addedAt)}</td>
-      <td style="font-weight:800;white-space:nowrap">${item.est354 > 0.005 ? money(item.est354) : '<span style="color:var(--danger)">مش مكتوب</span>'}</td>
-      <td style="white-space:nowrap">${money((Number(item.qty) || 0) * (Number(item.unitPrice) || 0))}</td>
-      <td><button class="btn btn-sm btn-accent" onclick="openExtRev354('${_joEsc(job.id)}','${_joEsc(item.id)}')">🧾 راجع واعتمد</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="empty">✅ مفيش شغل خارجي مستني مراجعة</td></tr>'}</tbody></table></div>`;
+/* ---------- م359: 💵 شباك «ادفع» — كام؟ ومن فين؟ ---------- */
+const EXT_REV_NO354 = 'مالكش صلاحية «تأكيد سعر الشغل الخارجي»';
+function openExtGo359(keys){
+  const all = extOpen359(), rows = (keys || []).map(k=>all.find(r=>r.key === k)).filter(Boolean), fix = can('exp.ext_fix'), pay = extCanPay359();
+  if(!rows.length || rows.some(r=>r.sup !== rows[0].sup)){ toast('الشغل ده اتدفع أو اتشال من الأمر خلاص', true); refreshContent(); return; }
+  if(!fix && rows.some(r=>!r.pur)){ toast(EXT_REV_NO354, true); return; }
+  if(!pay && (rows.length > 1 || rows[0].pur)){ toast('مالكش صلاحية سداد الموردين', true); return; }
+  const one = rows.length === 1 ? rows[0] : null, rev = !!one && !one.pur, sup = rows[0].sup, who = _joEsc(supName(sup));
+  _xg359 = { rows, sup }; _overOk275 = '';
+  if(rev) _purPh = { pid:one.item.purchaseId, photos:[], back:'' };
+  const head = r=>{ const car = extCar341(r.job); return `<b>${_joEsc(r.item.name || '—')}</b> <span class="muted">(${_joEsc(extTypeOf351(r.item.workType) || 'أعمال خارجية')})</span><br>أمر #${_joEsc(r.job.jobNo)} · ${_joEsc(car.plate || '—')} · ${_joEsc(carLabel(car))}${isJobClosed(r.job) ? ' · <span style="color:#b45309">متفوتر</span>' : ''}`; };
+  const src = pay ? `<div class="form-row" id="xgSrcBox359" style="margin:0"><label class="f-label">من فين؟</label><select class="f" id="xgSrc359" onchange="xgCalc359()"><option value="">— اختار الخزنة أو العهدة —</option>${accOptsHTML275()}${custodyPayOptionsHTML()}</select></div>` : '';
+  const more = (rev ? extSupFieldHTML354(sup) + `<div class="form-row"><label class="f-label">📷 صورة فاتورة المورد (اختياري)</label><div id="purPhotos">${purPhotosPickHTML('m')}</div></div>` : '')
+    + (pay ? '<div class="form-row"><label class="f-label">ملاحظة (اختياري)</label><input class="f" id="xgNote359"></div>' : '')
+    + (one && one.pur && fix ? `<button class="btn btn-sm" onclick="openExtFix341('${_joEsc(one.job.id)}','${_joEsc(one.item.id)}')">✏️ المورد أو السعر غلط</button> ` : '')
+    + (pay && !rev ? `<button class="btn btn-sm" onclick="openSupplierPaymentModal('${_joEsc(sup)}')">خصم أو مبلغ على الحساب</button>` : '');
+  openModal(`<h3>${pay ? '💵 ادفع لـ ' + who : '✅ أكّد سعر الشغل'}</h3>
+    ${one ? `<div class="card" style="padding:10px 12px;margin-bottom:12px;font-size:13.5px;line-height:1.9">${head(one)}<br>العميل: ${_joEsc((DB.customers.find(c=>c.id === one.job.customerId) || {}).name || '—')} · البيع للعميل: <b>${money((Number(one.item.qty) || 0) * (Number(one.item.unitPrice) || 0))}</b>
+      <br>${rev ? `السعر التقديري: <b>${one.rem > 0.005 ? money(one.rem) : 'مش مكتوب'}</b>` : `السعر المتأكد: <b>${money(one.pur.total)}</b>${one.pur.total - one.rem > 0.005 ? ' · الباقي <b>' + money(one.rem) + '</b>' : ''}`} · ${who}<br><span class="muted">كتبه ${_joEsc(one.item.addedByName || '—')} · ${fmtDateTime(one.item.addedAt || one.job.receivedAt)}${one.item.note ? ' · ' + _joEsc(one.item.note) : ''}</span></div>
+    <div class="grid g2" style="margin-bottom:10px"><div class="form-row" style="margin:0"><label class="f-label">كام؟</label><input class="f" id="xrCost354" type="number" min="0" step="any" inputmode="decimal" value="${one.rem > 0.005 ? one.rem : ''}" oninput="xgCalc359()"></div>${src}</div>
+    <div class="form-row" id="xgLess359" style="display:none"><label class="f-label">المبلغ أقل من المكتوب (${money(one.rem)})</label><select class="f" id="xgK359" onchange="xgCalc359()"><option value="">— اختار —</option><option value="final">ده السعر النهائي</option><option value="part">دي دفعة والباقي لسه علينا</option></select></div>
+    <div class="form-row" id="xgWhyBox359" style="display:none"><label class="f-label">ليه؟ (كلمتين)</label><input class="f" id="xrWhy354" placeholder="مثال: الشغل طلع أكتر من المتوقع"></div>`
+    : `<div class="card" style="padding:4px 12px;margin-bottom:12px;font-size:13.5px">${rows.map((r, i)=>`<div class="flex-between" style="gap:10px;padding:8px 0${i ? ';border-top:1px solid var(--border)' : ''}"><span style="min-width:0;line-height:1.7">${head(r)}</span><b style="white-space:nowrap">${money(r.rem)}</b></div>`).join('')}</div>
+    <div style="margin-bottom:10px">${src}</div><div class="muted" style="font-size:12px;margin-bottom:10px">شغلانة سعرها اتغير؟ ادفعها لوحدها.</div>`}
+    <div id="xgMsg359" class="muted" style="font-size:12.5px;margin-bottom:10px"></div>
+    ${more ? `<details style="margin-bottom:12px" onchange="xgCalc359()"><summary style="cursor:pointer;font-size:13px;color:var(--accent)">تفاصيل${rev ? ' (المورد · صورة الفاتورة' + (pay ? ' · ملاحظة' : '') + ')' : ''}</summary><div style="padding-top:10px">${more}</div></details>` : ''}
+    <div id="xgWarn359"></div>
+    ${pay ? '<button class="btn btn-accent" id="xrGo354" style="width:100%" onclick="saveExtGo359()">✅ تم الدفع</button>' : '<button class="btn btn-accent" id="xrGo354" style="width:100%" onclick="saveExtGo359(true)">✅ أكّد السعر</button>'}
+    ${pay && rev ? '<button class="btn" id="xgLater359" style="width:100%;margin-top:8px" onclick="saveExtGo359(true)">لسه مادفعتش — سجّلها علينا</button>' : ''}`);
+  xgSrcSet359('xgSrc359'); xgCalc359();
 }
-/* ---------- شباك الاعتماد ---------- */
-var _xr354 = null;
-const EXT_REV_NO354 = 'مالكش صلاحية «مراجعة واعتماد تكلفة الشغل الخارجي»';
-function openExtRev354(jobId, itemId){
-  if(!can('exp.ext_fix')){ toast(EXT_REV_NO354, true); return; }
-  const t = extItem341(jobId, itemId);
-  if(!t || t.job.status === 'ملغاة' || !extPend354(t.job, t.item)){ toast('الشغل ده اتعتمد أو اتشال من الأمر خلاص', true); refreshContent(); return; }
-  const { job, item } = t, car = extCar341(job), closed = isJobClosed(job), sell = (Number(item.qty) || 0) * (Number(item.unitPrice) || 0);
-  _xr354 = { jobId, itemId, est:item.est354, sup:item.supplierId };
-  _purPh = { pid:item.purchaseId, photos:[], back:'' };
-  openModal(`<h3>🧾 مراجعة شغل خارجي</h3>
-    <div class="card" style="padding:10px 12px;margin-bottom:12px;font-size:13.5px;line-height:1.9"><b>${_joEsc(item.name || '—')}</b> <span class="muted">(${_joEsc(extTypeOf351(item.workType) || 'أعمال خارجية')})</span><br>أمر #${_joEsc(job.jobNo)} · ${_joEsc(car.plate || '—')} · ${_joEsc(carLabel(car))}${closed ? ' · <span style="color:#b45309">متفوتر</span>' : ''}<br>العميل: ${_joEsc((DB.customers.find(c=>c.id === job.customerId) || {}).name || '—')}
-      <br>السعر التقديري: <b>${item.est354 > 0.005 ? money(item.est354) : 'مش مكتوب'}</b> · البيع للعميل: <b>${money(sell)}</b><br><span class="muted">كتبه ${_joEsc(item.addedByName || '—')} · ${fmtDateTime(item.addedAt)}${item.note ? ' · ' + _joEsc(item.note) : ''}</span></div>
-    <div class="form-row"><label class="f-label">التكلفة الفعلية <span style="color:var(--danger)">*</span></label><input class="f" id="xrCost354" type="number" min="0" step="any" value="${item.est354 > 0.005 ? item.est354 : ''}"></div>
-    ${extSupFieldHTML354(item.supplierId)}
-    <div class="form-row"><label class="f-label">السبب (إلزامي لو غيّرت السعر أو المورد)</label><input class="f" id="xrWhy354" placeholder="مثال: الشغل طلع أكتر من المتوقع"></div>
-    <div class="form-row"><label class="f-label">📷 صورة فاتورة المورد (اختياري)</label><div id="purPhotos">${purPhotosPickHTML('m')}</div></div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">بعد الاعتماد المبلغ بينزل دين على المورد. سعر البيع للعميل مش هيتغير${closed ? '، والفرق عن التقديري هينزل في الربح النهارده' : ''}.</div>
-    <button class="btn btn-accent" id="xrGo354" style="width:100%" onclick="saveExtRev354()">✅ اعتماد التكلفة</button>`);
+/* لكل شغلانة: pay = اللي بيتدفع دلوقتي · cost = السعر النهائي (إجمالي فاتورة المورد) · out = اللي هيخرج فعلاً (لينا رصيد عنده ⇐ بيتخصم الأول) */
+function xgRead359(later){
+  const st = _xg359, v = id=>String((document.getElementById(id) || {}).value || '').trim(), fix = can('exp.ext_fix');
+  let who = { id:st.sup };
+  const L = st.rows.length > 1 ? st.rows.map(r=>({ r, pay:r.rem, cost:r.pur ? r.pur.total : r.rem })) : st.rows.map(r=>{
+    if(!r.pur) who = extSupRead354();
+    const raw = v('xrCost354'), amt = _r2_207(raw), d = _r2_207(amt - r.rem), base = r.pur ? r.pur.total : r.rem, less = amt > 0 && d < -0.005, k = fix ? v('xgK359') || (later ? 'final' : '') : 'part';
+    const l = { r, pay:amt, less, zero:raw !== '' && amt === 0, up:d > 0.005 && r.rem > 0.005, cost:Math.abs(d) < 0.005 || (less && k === 'part') ? base : _r2_207(base + d) };
+    l.err = raw === '' || !(amt >= 0) || (l.zero && !fix) ? 'اكتب المبلغ' : r.pur && !fix && l.up ? 'المبلغ أكبر من السعر المتأكد — محتاج صلاحية «تأكيد سعر الشغل الخارجي»' : less && !k ? 'المبلغ أقل من المكتوب — اختار: ده السعر النهائي ولا دي دفعة؟' : who.err || '';
+    l.why = v('xrWhy354').replace(/[<>]/g, '');
+    if(!l.err && !l.why && (l.up || l.zero)) l.err = l.zero ? 'مش هتدفع حاجة؟ اكتب السبب في كلمتين' : 'السعر زاد عن المكتوب — اكتب السبب في كلمتين';
+    l.why = l.why || xgWhy359(l.cost, base);
+    return l;
+  });
+  let credit = who.id ? supplierBalance(who.id).creditBalance : 0;
+  L.credit = credit; L.who = who;
+  L.forEach(l=>{ const c = l.r.pur ? 0 : Math.min(credit, l.cost); credit = _r2_207(credit - c); l.out = Math.max(0, Math.min(l.pay, _r2_207(l.cost - c))) || 0; });
+  L.out = _r2_207(L.reduce((s, l)=>s + l.out, 0));
+  return L;
 }
-async function saveExtRev354(){
-  if(!can('exp.ext_fix')){ toast(EXT_REV_NO354, true); return; }
-  const st = _xr354; if(!st) return;
-  const v = id=>String((document.getElementById(id) || {}).value || '').trim(), cost = _r2_207(v('xrCost354')), why = v('xrWhy354').replace(/[<>]/g, ''), who = extSupRead354(), ph = _purPh;
-  if(v('xrCost354') === '' || !(cost >= 0)){ toast('اكتب التكلفة الفعلية', true); return; }
-  if(who.err){ toast(who.err, true); return; }
-  const dCost = Math.abs(cost - st.est) > 0.005, dSup = who.id !== st.sup, adjCat = extAdjCat354();
-  if(!why && (dCost || dSup || !(cost > 0))){ toast(cost > 0 ? 'السعر أو المورد اتغير عن اللي مكتوب — اكتب السبب' : 'التكلفة صفر — اكتب السبب', true); return; }
-  const gone = ()=>{ _xr354 = null; toast('الشغل ده اتعتمد أو اتشال من جهاز تاني', true); closeModal(); refreshContent(); };
-  const now0 = ()=>{ const t = extItem341(st.jobId, st.itemId); return t && t.job.status !== 'ملغاة' && extPend354(t.job, t.item) ? t : null; };
-  const t0 = now0(); if(!t0) return gone();
-  const [, seen] = await Promise.all([jobInvoicedOnServer(st.jobId), extPurSync341(t0.item.purchaseId), extPurSync341(st.jobId, 'jobs')]);
-  if(_xr354 !== st) return;
-  if(!seen){ toast('الاعتماد محتاج نت — عشان نتأكد إن محدش اعتمده من جهاز تاني. جرّب تاني', true); return; }
-  const t1 = now0(); if(!t1) return gone();
-  if(dCost && isJobClosed(t1.job) && !adjCat){ toast('مفيش نوع مصروف اسمه «اعمال خارجية»', true); return; }
-  if(ph && ph.photos.length){
-    try{ await purUploadAll(ph.photos, 'pur/' + t1.item.purchaseId, who.id || st.sup, document.getElementById('xrGo354'), '✅ اعتماد التكلفة'); }
-    catch(err){ toast(expUploadErrText(err, ''), true); return; }
-    if(ph.photos.some(x=>!x.up)){ toast('اتضافت صورة وإحنا بنرفع — دوس «اعتماد» تاني', true); return; }
+/* السبب مطلوب بس لو السعر زاد أو بقى صفر — غير كده بيتكتب لوحده في السجل */
+function xgWhy359(now, was){ return Math.abs(now - was) < 0.005 ? '' : was <= 0.005 ? 'السعر ماكانش مكتوب' : now < was ? 'السعر النهائي أقل من المكتوب' : ''; }
+function xgCalc359(){
+  const st = _xg359, b = document.getElementById('xrGo354'); if(!st || !b) return;
+  const show = (id, on)=>{ const x = document.getElementById(id); if(x) x.style.display = on ? '' : 'none'; }, L = xgRead359(), l = L[0], src = document.getElementById('xgSrc359'), fix = can('exp.ext_fix'), msg = [];
+  if(st.rows.length === 1){
+    show('xgLess359', l.less && fix); show('xgWhyBox359', l.up || l.zero); show('xgLater359', !l.zero);
+    if(l.less && Math.abs(l.cost - (l.r.pur ? l.r.pur.total : l.r.rem)) < 0.005) msg.push('هيفضل علينا ' + money(_r2_207(l.r.rem - l.pay)) + ' لنفس الشغلانة');
+    if(isJobClosed(l.r.job) && Math.abs(l.cost - (l.r.pur ? l.r.pur.total : l.r.rem)) > 0.005) msg.push('الأمر متفوتر: فاتورة العميل مش هتتلمس، وفرق السعر هينزل في الربح النهارده');
   }
-  const purNo = await reserveNo('purchaseNo', DB.purchases, 'purchaseNo'), adjNo = dCost && isJobClosed(t1.job) ? (await reserveExpNos(1))[0] : null;
-  const sup = who.id || (await extSupMake354(who)).id;
+  const cov = L.credit > 0.005 && L.some(x=>!x.r.pur) && src;
+  if(cov) msg.push('لينا ' + money(L.credit) + ' عند ' + _joEsc(supName(L.who.id)) + ' ⇐ ' + (L.out > 0.005 ? 'هيخرج من الخزنة ' + money(L.out) + ' بس' : 'مفيش فلوس هتخرج'));
+  show('xgSrcBox359', !(st.rows.length === 1 && l.zero) && !(cov && !(L.out > 0.005)));
+  const m = document.getElementById('xgMsg359'); if(m) m.innerHTML = msg.join('<br>');
+  if(!src) return;
+  const acc = src.value.indexOf('cus:') === 0 ? custodyPayLabel(DB.custodies.find(c=>'cus:' + c.id === src.value) || {}) : (DB.finAccounts.find(a=>a.id === src.value) || {}).name;
+  b.textContent = st.rows.length === 1 && l.zero ? '✅ قفل من غير دفع' : !(L.out > 0.005) ? (cov ? '✅ تمام — من رصيدنا عنده' : '✅ تم الدفع') : '✅ تم الدفع — ' + money(L.out) + (acc ? ' من ' + acc : '');
+}
+/* later = تأكيد السعر والدين بس */
+async function saveExtGo359(later){
+  const st = _xg359; if(!st) return;
+  xgCalc359();   /* المورد ممكن يكون اتغير من التفاصيل ⇐ خانة الخزنة لازم تكون ظاهرة قبل ما نطلبها */
+  const L = xgRead359(later), bad = L.find(l=>l.err), fix = can('exp.ext_fix'), v = id=>String((document.getElementById(id) || {}).value || '').trim();
+  if(bad){ toast(bad.err, true); return; }
+  if(!fix && L.some(l=>!l.r.pur || Math.abs(l.cost - l.r.pur.total) > 0.005)){ toast(EXT_REV_NO354, true); return; }
+  const src = v('xgSrc359'), note = v('xgNote359').replace(/[<>]/g, ''), due = later ? 0 : L.out, stop = m=>{ _xg359 = null; closeModal(); toast(m, true); refreshContent(); };
+  if(!later && !extCanPay359()){ toast('مالكش صلاحية سداد الموردين', true); return; }
+  if(due > 0.005){   /* الفلوس بتتراجع قبل ما أي حاجة تتسجل */
+    const cus = src.indexOf('cus:') === 0 ? DB.custodies.find(c=>c.id === src.slice(4)) : null, acc = DB.finAccounts.find(a=>a.id === src && !a.archived);
+    if(!cus && !acc){ toast('اختار الفلوس خرجت منين', true); return; }
+    if(acc && !overdrawOk275(acc, due, 'xgWarn359')) return;
+    if(cus){
+      const rd = await custodyServerRow263(cus.id);
+      if(_xg359 !== st) return;
+      if(!rd.ok){ toast('الدفع من العهدة محتاج نت عشان نتأكد إنها لسه مفتوحة — جرّب تاني أو اختار حساب', true); return; }
+      const c = DB.custodies.find(x=>x.id === cus.id) || cus;
+      if(rd.data) custodyAdoptServer263(c, rd.data);
+      if(c.status !== 'open'){ toast('العهدة دي اتقفلت — اختار حساب أو عهدة تانية', true); return; }
+      if(due > custodyAvailable(c) + 0.005){ toast('المتاح في ' + custodyPayLabel(c) + ' ' + money(custodyAvailable(c)) + ' بس', true); return; }
+    }
+  }
+  const rev = L.filter(l=>!l.r.pur), inv = L.filter(l=>l.r.pur), find = id=>DB.purchases.find(p=>p.id === id);
+  if(inv.length){   /* جهاز تاني دفع نفس الشغلانة دلوقتي؟ (النت فاصل ⇐ بنكمل باللي على الجهاز زي أي سداد) */
+    await Promise.all(inv.map(l=>extPurSync341(l.r.pur.id)));
+    if(_xg359 !== st) return;
+    if(inv.some(l=>{ const p = find(l.r.pur.id); return !p || Math.abs(purLeft354(p) - l.r.rem) > 0.005; })) return stop('الشغل ده اتدفع أو سعره اتغير من جهاز تاني — راجع اللستة');
+  }
+  if(rev.length){
+    const ids = await extApprove359(rev.map(l=>({ jobId:l.r.job.id, itemId:l.r.item.id, est:l.r.rem, sup:l.r.item.supplierId, cost:l.cost, who:L.who, why:l.why, ph:st.rows.length === 1 ? _purPh : null })), ()=>_xg359 === st, stop);
+    if(!ids) return;
+    rev.forEach((l, i)=>{ l.pid = ids[i]; });
+  }
+  let priced = rev.length > 0;
+  for(const l of inv){
+    l.pid = l.r.pur.id;
+    if(Math.abs(l.cost - find(l.pid).total) < 0.005) continue;
+    _xf341 = { jobId:l.r.job.id, itemId:l.r.item.id, cost:_r2_207(find(l.pid).total), sup:l.r.sup };
+    if(!(await extFixDo359({ cost:l.cost, sup:l.r.sup, why:l.why }))){ _xf341 = null; return; }
+    priced = true;
+  }
+  const per = {}; let amount = 0;
+  if(!later) L.forEach(l=>{ const p = find(l.pid), a = p ? _r2_207(Math.min(l.pay, purLeft354(p))) : 0; if(a > 0.01){ per[p.id] = a; amount = _r2_207(amount + a); } });
+  const sup = (find(L[0].pid) || {}).supplierId, total = _r2_207(L.reduce((s, l)=>s + l.cost, 0));
+  _xg359 = null;
+  if(amount > 0.01){
+    if(await supPaySave359(sup, { amount, per, from:src, note })) xgSrcKeep359(src);
+    else { closeModal(); refreshContent(); if(priced) toast('السعر اتأكد بس الدفع ماتسجلش — دوس «ادفع» تاني على نفس الشغلانة', true); }
+    return;
+  }
+  closeModal(); toast(!(total > 0) ? 'اتقفلت من غير دفع — مفيش دين على المورد' : later ? 'السعر اتأكد — ' + money(total) + ' بقت علينا لـ ' + supName(sup) : '✅ اتغطت من رصيدنا عند ' + supName(sup) + ' — مفيش فلوس خرجت'); refreshContent();
+}
+/* تأكيد السعر (م354): بيعمل فاتورة المورد بالرقم المحجوز على البند ⇐ دين واحد. L = [{ jobId, itemId, est, sup, cost, who, why, ph }] ⇐ أرقام الفواتير، أو null ومفيش حاجة اتسجلت */
+async function extApprove359(L, alive, stop){
+  if(!can('exp.ext_fix')){ toast(EXT_REV_NO354, true); return null; }
+  const now0 = x=>{ const t = extItem341(x.jobId, x.itemId); return t && t.job.status !== 'ملغاة' && extPend354(t.job, t.item) ? t : null; };
+  const gone = ()=>{ stop('الشغل ده سعره اتأكد أو اتشال من جهاز تاني'); return null; }, diff = x=>Math.abs(x.cost - x.est) > 0.005, adjCat = extAdjCat354();
+  if(!L.every(now0)) return gone();
+  const [seen] = await Promise.all([Promise.all(L.map(x=>extPurSync341(now0(x).item.purchaseId)))].concat([...new Set(L.map(x=>x.jobId))].flatMap(id=>[jobInvoicedOnServer(id), extPurSync341(id, 'jobs')])));
+  if(!alive()) return null;
+  if(!seen.every(Boolean)){ toast('محتاج نت — عشان نتأكد إن محدش دفع الشغل ده من جهاز تاني. جرّب تاني', true); return null; }
+  if(!L.every(now0)) return gone();
+  const adjs = ()=>L.filter(x=>diff(x) && isJobClosed(now0(x).job));
+  if(adjs().length && !adjCat){ toast('مفيش نوع مصروف اسمه «اعمال خارجية»', true); return null; }
+  for(const x of L) if(x.ph && x.ph.photos.length){
+    try{ await purUploadAll(x.ph.photos, 'pur/' + now0(x).item.purchaseId, x.who.id || x.sup, document.getElementById('xrGo354'), '✅ تم الدفع'); }
+    catch(err){ toast(expUploadErrText(err, ''), true); return null; }
+    if(x.ph.photos.some(p=>!p.up)){ toast('اتضافت صورة وإحنا بنرفع — دوس تاني', true); return null; }
+  }
+  const nos = [];
+  for(const x of L) nos.push(await reserveNo('purchaseNo', DB.purchases.concat(nos.map(n=>({ purchaseNo:n }))), 'purchaseNo'));
+  if(!alive()) return null;
+  if(!L.every(now0)) return gone();
+  const adjNos = await reserveExpNos(adjs().length), who = L[0].who, sup = who.id || (await extSupMake354(who)).id;
   /* ===== مفيش await لحد الحفظ ===== */
-  if(_xr354 !== st) return;
-  const t = now0(); if(!t) return gone();
-  const { job, item } = t, closed = isJobClosed(job), adj = closed && dCost;
-  if(adj && !adjCat){ toast('مفيش نوع مصروف اسمه «اعمال خارجية»', true); return; }
-  _xr354 = null;
-  const mvs = jobItemMoves(job, item).filter(m=>!m.voided);
-  if(!closed){ if(dCost) extSetCost341(job, item, cost); item.supplierId = sup; }
-  mvs.forEach(m=>{ m.supplierId = sup; });
-  const pur = { id:item.purchaseId, purchaseNo:purNo, supplierId:sup, date:new Date().toISOString(), paymentMethod:'آجل', note:kindLabelFull(item) + ' — أمر شغل #' + job.jobNo,
-    items:[{ partId:null, name:item.name, qty:item.qty, unitCost:cost / (Number(item.qty) || 1) }], total:cost, payments:[], jobId:job.id, extKind:'ext_work', createdBy:item.addedByName || actorName() };
-  if(ph && ph.photos.length) pur.photos = ph.photos.map(x=>x.up);
-  extAppr354(pur, st.est, cost, dSup ? [{ field:'المورد', before:supName(st.sup), after:supName(sup) }] : [], why);
-  DB.purchases.push(pur);
-  if(adj) extAdjAdd354(job, item, pur.id, st.est, cost, why, adjNo, adjCat, 'expadj-' + pur.id.replace('_', '-'));   /* رقم ثابت ⇐ جهازين في نفس اللحظة = فرق واحد */
-  await Promise.all([saveKey('purchases'), saveKey('stockMoves')].concat(closed ? [] : [saveKey('jobs')], adj ? [saveKey('expenses')] : []));
-  const supTxt = dSup ? ' — المورد: كان ' + supName(st.sup) + ' ← بقى ' + supName(sup) : '';
-  await logAction('✅ اعتماد شغل خارجي «' + (item.name || '') + '» على أمر #' + job.jobNo + ' — ' + money(cost) + ' على ' + supName(sup) + (dCost ? ' (التقديري كان ' + money(st.est) + ')' : '') + supTxt + (why ? ' — السبب: ' + why : ''));
-  if(dCost) extFixNotif341(job, item, st.est, cost, why, supTxt + (closed ? ' (بعد الفاتورة — الفرق نزل في الربح)' : ''));
-  closeModal(); toast(cost > 0 ? 'اتعتمد — ' + money(cost) + ' بقت علينا لـ ' + supName(sup) : 'اتعتمد بصفر — مفيش دين على المورد'); refreshContent();
+  if(!alive()) return null;
+  if(!L.every(now0)) return gone();
+  if(adjs().length > adjNos.length || (adjs().length && !adjCat)) return gone();   /* اتفوتر من جهاز تاني في نفس اللحظة */
+  const done = L.map((x, i)=>{
+    const { job, item } = now0(x), closed = isJobClosed(job), dCost = diff(x), adj = closed && dCost, dSup = sup !== x.sup;
+    const mvs = jobItemMoves(job, item).filter(m=>!m.voided);
+    if(!closed){ if(dCost) extSetCost341(job, item, x.cost); item.supplierId = sup; }
+    mvs.forEach(m=>{ m.supplierId = sup; });
+    const pur = { id:item.purchaseId, purchaseNo:nos[i], supplierId:sup, date:new Date().toISOString(), paymentMethod:'آجل', note:kindLabelFull(item) + ' — أمر شغل #' + job.jobNo,
+      items:[{ partId:null, name:item.name, qty:item.qty, unitCost:x.cost / (Number(item.qty) || 1) }], total:x.cost, payments:[], jobId:job.id, extKind:'ext_work', createdBy:item.addedByName || actorName() };
+    if(x.ph && x.ph.photos.length) pur.photos = x.ph.photos.map(p=>p.up);
+    extAppr354(pur, x.est, x.cost, dSup ? [{ field:'المورد', before:supName(x.sup), after:supName(sup) }] : [], x.why);
+    return { x, job, item, closed, dCost, adj, pur, supTxt:dSup ? ' — المورد: كان ' + supName(x.sup) + ' ← بقى ' + supName(sup) : '' };
+  });
+  done.forEach(d=>{ DB.purchases.push(d.pur); if(d.adj) extAdjAdd354(d.job, d.item, d.pur.id, d.x.est, d.x.cost, d.x.why, adjNos.shift(), adjCat, 'expadj-' + d.pur.id.replace('_', '-')); });   /* رقم ثابت ⇐ جهازين في نفس اللحظة = فرق واحد */
+  await Promise.all([saveKey('purchases'), saveKey('stockMoves')].concat(done.some(d=>!d.closed) ? [saveKey('jobs')] : [], done.some(d=>d.adj) ? [saveKey('expenses')] : []));
+  for(const d of done){
+    await logAction('✅ تأكيد سعر شغل خارجي «' + (d.item.name || '') + '» على أمر #' + d.job.jobNo + ' — ' + money(d.x.cost) + ' على ' + supName(sup) + (d.dCost ? ' (التقديري كان ' + money(d.x.est) + ')' : '') + d.supTxt + (d.x.why ? ' — السبب: ' + d.x.why : ''));
+    if(d.dCost) extFixNotif341(d.job, d.item, d.x.est, d.x.cost, d.x.why, d.supTxt + (d.closed ? ' (بعد الفاتورة — الفرق نزل في الربح)' : ''));
+  }
+  return done.map(d=>d.pur.id);
 }
 /* ---------- فاتورة المورد ---------- */
 function extPurTxt354(p){   /* الشغل · الأمر · اللوحة · العميل */
@@ -30316,8 +30491,14 @@ function extPurTxt354(p){   /* الشغل · الأمر · اللوحة · ال�
 function purLeft354(p, ctx){ const o = purchaseOutstanding(p); return purCountsInDebt(p) && o > 0.005 ? Math.min(o, (ctx || supCtx281(p.supplierId)).fifoOf(p.id)) : o; }
 /* م356: زي زرار فواتير المخزن — بنفس صلاحيات شاشة التسديد */
 function extPayBtn356(p, on){
-  return p.extKind && can('sup.pay') && can('sup.pay_specific') && purCountsInDebt(p) && purLeft354(p) > 0.01
-    ? `<button class="btn btn-sm btn-accent" onclick="${(on || (c=>c))(`openSupplierPaymentModal('${p.supplierId}',{inv:'${p.id}'})`)}">💵 سداد</button>` : '';
+  if(!p.extKind || !extCanPay359() || !purCountsInDebt(p) || !(purLeft354(p) > 0.01)) return '';
+  const job = p.extKind === 'ext_work' && DB.jobs.find(j=>j.id === p.jobId && j.status !== 'ملغاة'), it = job && (job.items || []).find(i=>i && i.kind === 'ext_work' && extPur341(job, i) === p);
+  return `<button class="btn btn-sm btn-accent" onclick="${(on || (c=>c))(it ? `openExtGo359(['${_joEsc(extKey341(job, it))}'])` : `openSupplierPaymentModal('${p.supplierId}',{inv:'${p.id}'})`)}">💵 ${it ? 'ادفع' : 'سداد'}</button>`;
+}
+/* «💵 تسديد» في صفحة المورد: كل اللي عليه شغل خارجي ⇐ نفس شباك «ادفع» · عليه قطع أو رصيد ⇐ شباك الموردين زي ما هو */
+function supPayOpen359(id){
+  const L = extCanPay359() ? extOpen359().filter(r=>r.sup === id && r.pur) : [], t = L.reduce((s, r)=>s + r.rem, 0);
+  return L.length && Math.abs(t - supplierBalance(id).liability) < 0.01 ? openExtGo359(L.map(r=>r.key)) : openSupplierPaymentModal(id);
 }
 function purPayState354(p, left){
   const out = purchaseOutstanding(p), paid = (p.payments || []).reduce((s, x)=>s + x.amount, 0);
@@ -30351,21 +30532,21 @@ function xcRowHTML354(r, ix){
       <td>${_joEsc(r.it.name || '—')}<div class="muted" style="font-size:11.5px"><a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openJobDetail('${_joEsc(r.job.id)}')">أمر #${_joEsc(r.job.jobNo)}</a> · ${_joEsc(r.car.plate || '—')}${r.cust ? ' · ' + _joEsc(r.cust) : ''}</div></td>
       <td style="font-weight:800">${money(r.cost)}<div class="muted" style="font-size:10.5px;font-weight:400">مش داخلة في الإجمالي${est}${r.pay === 'part' ? ' · الباقي ' + money(r.left) : ''}</div></td>
       <td><span class="muted" style="font-size:11px">المورد:</span> ${_joEsc(r.who)}</td>
-      <td style="font-size:12px"><b>${_joEsc(r.it.addedByName || '—')}</b><div class="muted" style="font-size:11px">${fmtDateTime(r.at)}${r.pur && r.pur.appr354 ? '<br>اعتمده ' + _joEsc(r.pur.appr354.by) : ''}</div></td>
+      <td style="font-size:12px"><b>${_joEsc(r.it.addedByName || '—')}</b><div class="muted" style="font-size:11px">${fmtDateTime(r.at)}${r.pur && r.pur.appr354 ? '<br>أكّد السعر ' + _joEsc(r.pur.appr354.by) : ''}</div></td>
       <td class="muted" style="font-size:12px">${_joEsc(why || r.it.note || '—')}</td>
-      <td style="white-space:nowrap">${r.pay === 'rev' ? (can('exp.ext_fix') ? `<button class="btn btn-sm btn-accent" onclick="openExtRev354('${_joEsc(r.job.id)}','${_joEsc(r.it.id)}')">🧾 راجع واعتمد</button>` : '') : (r.pur ? `<button class="btn btn-sm" onclick="openPurchaseView('${_joEsc(r.pur.id)}')">🔗 الفاتورة${n ? ' 📷' : ''}</button>` : '') + extFixBtn341(r.job, r.it, ix)}</td>
+      <td style="white-space:nowrap">${r.pay === 'rev' ? (can('exp.ext_fix') ? extGoBtn359({ key:extKey341(r.job, r.it), pur:null }) : '') : (r.pur ? `<button class="btn btn-sm" onclick="openPurchaseView('${_joEsc(r.pur.id)}')">🔗 الفاتورة${n ? ' 📷' : ''}</button> ` : '') + ((r.pur && extPayBtn356(r.pur)) || extFixBtn341(r.job, r.it, ix))}</td>
     </tr>`;
 }
 function xcSummaryHTML354(){
   const L = xcRows354(); if(!L.length) return '';
   const sum = (F, g)=>money(_r2_207(L.filter(F).reduce((s, r)=>s + g(r), 0))), ok = r=>r.pay !== 'rev';
-  return `🏭 <b>شغل خارجي على الأوامر:</b> <b>${sum(()=>true, r=>r.cost)}</b> (عدده ${L.length}) &nbsp;·&nbsp; مستني اعتماد: ${sum(r=>!ok(r), r=>r.cost)} &nbsp;·&nbsp; اتدفع: ${sum(ok, r=>r.cost - r.left)} &nbsp;·&nbsp; لسه علينا: <b>${sum(ok, r=>r.left)}</b>
+  return `🏭 <b>شغل خارجي على الأوامر:</b> <b>${sum(()=>true, r=>r.cost)}</b> (عدده ${L.length}) &nbsp;·&nbsp; سعره تقديري: ${sum(r=>!ok(r), r=>r.cost)} &nbsp;·&nbsp; اتدفع: ${sum(ok, r=>r.cost - r.left)} &nbsp;·&nbsp; لسه علينا: <b>${sum(ok, r=>r.left)}</b>
     <div class="muted" style="font-size:12px;margin-top:4px">للعلم بس: متحسب في ربح الأوامر ومش داخل في إجمالي المصروفات.</div>`;
 }
 function xcFiltersHTML354(){
   const f = expFilters, opt = (v, l, cur)=>`<option value="${escAttr(v)}" ${v === (cur || '') ? 'selected' : ''}>${_joEsc(l)}</option>`;
   const whos = [...new Set(DB.jobs.flatMap(j=>(j && j.items || []).filter(i=>i && i.est354 !== undefined).map(i=>supName(extSup341(j, i)))))].sort(cmpAr);
-  return `<div class="form-row"><label class="f-label">حالة الشغل الخارجي</label><select class="f" onchange="expFilters.ext=this.value;refreshExpTable()">${opt('', 'الكل', f.ext)}${opt('rev', '🧾 مستني اعتماد', f.ext)}${opt('due', '⏳ معتمد ولسه ماتدفعش (كله أو جزء)', f.ext)}${opt('paid', '✓ اتدفع', f.ext)}</select></div>
+  return `<div class="form-row"><label class="f-label">حالة الشغل الخارجي</label><select class="f" onchange="expFilters.ext=this.value;refreshExpTable()">${opt('', 'الكل', f.ext)}${opt('rev', '⏳ لسه ماتدفعش — سعره تقديري', f.ext)}${opt('due', '⏳ لسه ماتدفعش — سعره متأكد', f.ext)}${opt('paid', '✓ اتدفع', f.ext)}</select></div>
       <div class="form-row"><label class="f-label">المورد</label><select class="f" onchange="expFilters.who=this.value;refreshExpTable()">${opt('', 'الكل', f.who)}${whos.map(x=>opt(x, x, f.who)).join('')}</select></div>`;
 }
 /* ============ م249: 📷 صور فاتورة المصروف في «مخزن الصور» (نفس مكان صور التعليقات الفنية) ============
@@ -30701,7 +30882,7 @@ function renderExpenseCategories(){
   <div class="section-head"><h3>أنواع المصروفات (${DB.expenseCategories.length})</h3>
     ${can('fin.expenses')?`<button class="btn btn-accent" onclick="openNewExpenseCatModal()">${ICONS.plus} نوع مصروف جديد</button>`:''}</div>
   <div class="muted" style="margin-bottom:14px;font-size:13px">كوّد هنا كل أنواع المصروفات اللي بتصرفها في المركز، عشان تظهر كاختيار جاهز وقت تسجيل أي مصروف وتتجمّع في التقارير.</div>
-  <div class="muted" style="margin:-6px 0 14px;font-size:12.5px">🔒 «اعمال خارجية» مابيتسجلش بالإيد: الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من صفحة المورد أو من «🔩 بنود لسه ماتدفعتش». شغل المركز نفسه (دهان، نقاشة) ⇐ «صيانة المركز». باقي الأنواع (غير المرتبات والسلف) تقدر تربط مصروفها بأمر شغل أو توزعه على كذا أمر — اختياري.</div>
+  <div class="muted" style="margin:-6px 0 14px;font-size:12.5px">🔒 «اعمال خارجية» مابيتسجلش بالإيد: الشغل الخارجي على عربية بيتكتب على أمر الشغل ويتدفع من «🏭 الشغل الخارجي». شغل المركز نفسه (دهان، نقاشة) ⇐ «صيانة المركز». باقي الأنواع (غير المرتبات والسلف) تقدر تربط مصروفها بأمر شغل أو توزعه على كذا أمر — اختياري.</div>
   ${allExpenseGroups().map(g=>{   /* م141: المجموعات المخصوصة بتظهر برضه */
     const cats = DB.expenseCategories.filter(c=>c.group===g).sort(cmpName);
     return `<div class="card" style="margin-bottom:14px">
@@ -31685,7 +31866,7 @@ function renderRepSummary(ctx){
 /* ============ م351: 🏭 الشغل الخارجي — كل بند «أعمال خارجية» على أوامر الشغل: إمتى · عربية مين · نوعه · مين عمله · بكام · اتدفع ولا لأ ============
    قراءة بس. التاريخ = يوم ما البند اتكتب (القديم اللي من غير تاريخ ⇐ يوم دخول العربية). التكلفة والربح بـ rep.profit. */
 var _xw351 = { q:'', type:'', who:'', pay:'' };
-const XW_PAY351 = { rev:['🧾 مستني اعتماد', 'tag-partial'], paid:['✓ اتدفع', 'tag-paid'], part:['اتدفع جزء', 'tag-partial'], due:['⏳ لسه ماتدفعش', 'tag-unpaid'], nocost:['التكلفة مش مكتوبة', 'tag-cancel'], old:['قديم — مش معروف', ''] };
+const XW_PAY351 = { rev:['⏳ سعره تقديري', 'tag-partial'], paid:['✓ اتدفع', 'tag-paid'], part:['اتدفع جزء', 'tag-partial'], due:['⏳ لسه ماتدفعش', 'tag-unpaid'], nocost:['التكلفة مش مكتوبة', 'tag-cancel'], old:['قديم — مش معروف', ''] };
 function xwRows351(range, pick){   /* م354: pick = بنود معيّنة بس */
   const ix = expLinkIndex329(), fifo = new Map(), cars = new Map(DB.cars.map(c=>[c.id, c])), custs = new Map(DB.customers.map(c=>[c.id, c])), out = [];
   const supLeft = (sid, pid)=>{ if(!fifo.has(sid)) fifo.set(sid, new Map(supAging(sid).items.filter(x=>x.pid).map(x=>[x.pid, x.amt]))); return fifo.get(sid).get(pid) || 0; };   /* دفعة على الحساب بتتوزع على الأقدم */
@@ -31756,7 +31937,7 @@ function renderExtWork351(range){
     <div class="grid g3">
       <div class="form-row"><label class="f-label">نوع الشغل</label><select class="f" onchange="xwSet351('type',this.value)">${opt('', 'كل الأنواع', _xw351.type)}${extTypes351(true).map(x=>opt(x.name, x.name, _xw351.type)).join('')}${opt('-', XW_NOTYPE351, _xw351.type)}</select></div>
       <div class="form-row"><label class="f-label">مين عمله</label><select class="f" data-ss data-ss-blank data-ss-ph="🔎 اكتب الاسم…" data-ss-empty="مفيش حد بالاسم ده في الفترة دي" onchange="xwSet351('who',this.value)">${opt('', 'الكل', _xw351.who)}${whos.map(w=>opt(w, w, _xw351.who)).join('')}</select></div>
-      <div class="form-row"><label class="f-label">الدفع</label><select class="f" onchange="xwSet351('pay',this.value)">${opt('', 'الكل', _xw351.pay)}${opt('rev', '🧾 مستني اعتماد', _xw351.pay)}${opt('due', 'لسه ماتدفعش (كله أو جزء)', _xw351.pay)}${opt('paid', 'اتدفع', _xw351.pay)}${opt('nocost', 'التكلفة مش مكتوبة', _xw351.pay)}${opt('old', 'قديم — مش معروف', _xw351.pay)}</select></div>
+      <div class="form-row"><label class="f-label">الدفع</label><select class="f" onchange="xwSet351('pay',this.value)">${opt('', 'الكل', _xw351.pay)}${opt('rev', '⏳ لسه ماتدفعش — سعره تقديري', _xw351.pay)}${opt('due', 'لسه ماتدفعش (كله أو جزء)', _xw351.pay)}${opt('paid', 'اتدفع', _xw351.pay)}${opt('nocost', 'التكلفة مش مكتوبة', _xw351.pay)}${opt('old', 'قديم — مش معروف', _xw351.pay)}</select></div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" onclick="exportExtWorkXLSX351()">⬇ Excel</button>${isOwnerSession() ? '<button class="btn btn-sm" onclick="openExtTypes351()">⚙️ أنواع الشغل</button>' : ''}</div>
   </div>
@@ -42510,7 +42691,7 @@ async function _leftOver344(J, e){
 }
 (function wrapExecutiveOps(){
   const opNames = ['saveNewCustomer','saveNewCar','saveNewJob','saveServiceRow','saveEditJobItem','saveExtItem',
-    'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','saveExtPay341','saveExtFix341','saveExpNoJob341','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
+    'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','saveExtPay341','saveExtGo359','saveExtFix341','saveExpNoJob341','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
     'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupPayFix337','saveSupplierReturn','saveRetReject340','savePurchaseInvoice',
     'saveCustomerReturn','saveStockAdjustment','saveScrap','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
     'saveCannedService','saveCountProgress','submitCountForApproval','confirmCancelJob','saveInvoiceInfo','saveTaxWa','savePins','saveCenterName','saveNewStaff','toggleStaff','saveStaffPass','savePerms','saveFinAccount','renameFinAccount','saveOpeningBalance','saveFinTransfer','saveExternalDeposit','saveCustodySettle','saveExpenseCat',
