@@ -581,6 +581,7 @@ html[data-touch] .content{animation:pgIn .18s ease-out}
   table.rt td::before{content:attr(data-label);float:right;margin-left:12px;color:var(--muted);font-size:12px;font-weight:800;text-align:right;max-width:46%}
   table.rt td[data-label=""]::before{display:none}
   table.rt td[data-label=""]{text-align:right}
+  #expTableBody td[data-label=""]{white-space:normal!important}   /* م352: زراير صف السداد كانت بتتقص على الموبايل */
   table.rt td.rt-full{text-align:center}
   table.rt td .btn{margin:2px}
 }
@@ -3136,7 +3137,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v350';
+const APP_VERSION = 'v351';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -29162,6 +29163,19 @@ let expFilters = { q:'', type:'', preset:'all', from:'', to:'' };
 let expShowLimit = 100;   /* م229: كانت 250 */
 function expShowMore(){ expShowLimit += 100; const b=document.getElementById('expTableBody'); if(b) b.innerHTML = expRowsHTML(); }
 const EXP_DATE_PRESETS = [['all','الكل'],['today','اليوم'],['this_week','هذا الأسبوع'],['this_month','هذا الشهر'],['last_month','الشهر الماضي'],['custom','فترة مخصوصة']];
+/* ============ م352 (سيف 25/12: «عايز أعرف ده سداد مورد ولا ده قطع غيار») ============
+   سداد مورد راح لفاتورة شغل خارجي ⇐ «🏭 شغل خارجي · أمر #… · اسم الشغل» في الشاشة والبحث والـ Excel. من الفواتير المربوطة بالسطر نفسه بس
+   («دفعة على الحساب» مالهاش فاتورة ⇐ من غير علامة). عرض بس — مفيش حاجة بتتسجل. */
+function extPaidText352(e){
+  if(!e || (!e.purchaseId && !e.purchasePaid)) return '';
+  const L = (e.purchaseId ? [{ purchaseId:e.purchaseId }] : e.purchasePaid).map(x=>({ x, p:DB.purchases.find(p=>p.id === x.purchaseId) })).filter(o=>o.p && o.p.extKind === 'ext_work');
+  if(!L.length) return '';
+  /* الجزء اللي راح للشغل: من تفصيل السداد، أو من الدفعة المكتوبة على الفاتورة (الباقي ممكن يكون على الرصيد القديم) */
+  const amt = _r2_207(L.reduce((t, o)=>{ const y = (o.p.payments || []).find(q=>q.expId === e.id) || e; return t + Math.abs(Number(o.x.amount === undefined ? y.amount : o.x.amount) || 0); }, 0));
+  const p = L[0].p, job = DB.jobs.find(j=>j.id === p.jobId), name = ((p.items || [])[0] || {}).name;
+  return '🏭 ' + (amt < Math.abs(Number(e.amount) || 0) - 0.005 ? 'منه ' + money(amt) + ' ' : '') + 'شغل خارجي' + (L.length > 1 ? ' (' + L.length + ')' : (job ? ' · أمر #' + job.jobNo : '') + (name ? ' · ' + name : ''));
+}
+function extPaidTag352(e){ const t = extPaidText352(e); return t ? `<div style="font-size:10.5px;margin-top:3px;white-space:normal"><span class="tag" style="font-size:10.5px;white-space:normal">${_joEsc(t)}</span></div>` : ''; }
 /* كومة البحث: كل نص ليه علاقة بالعملية — الوصف والأسماء والأرقام والحساب والملاحظات */
 function expSearchHay(e){
   const sup = e.supplierId ? (DB.suppliers.find(s=>s.id===e.supplierId)||{}).name : '';
@@ -29170,6 +29184,7 @@ function expSearchHay(e){
     e.payAccount, supFixAcc337(e), sup, emp, e.recordedBy, e.actor,
     e.expNo?('#'+e.expNo+' '+e.expNo):'', e.purchaseNo?('#'+e.purchaseNo+' '+e.purchaseNo):'',
     ...(e.purchasePaid||[]).map(x=>'#'+x.purchaseNo+' '+x.purchaseNo),   /* م270 */
+    extPaidText352(e),
     ...expLinks348(e).map(x=>'#'+x.link.jobNo+' '+x.link.jobNo+' '+(x.link.itemName||''))   /* م348 */
   ].filter(Boolean).join(' ').toLowerCase();
 }
@@ -29263,7 +29278,7 @@ function expRowsHTML(){
       <td style="white-space:nowrap">${fmtDate(e.date)}</td>
       <td>${e.expNo?'#'+e.expNo:'—'}</td>
       <td style="white-space:nowrap"><span class="tag" style="font-size:11px">${def.icon} ${def.label}</span>${def.locked?` <span class="muted" title="عملية مولّدة تلقائياً — التعديل من مصدرها بس" style="font-size:10px">🔒</span>`:''}</td>
-      <td>${e.category||'—'}${expLinkTagHTML329(e, ix329)}</td>
+      <td>${e.category||'—'}${expLinkTagHTML329(e, ix329)}${extPaidTag352(e)}</td>
       <td class="muted">${isOperatingExpense(e)?expGroupOf(e):'—'}</td>
       <td class="muted">${escNote(e.description||e.note||'—')}</td>
       <td style="font-weight:800${e.corrOf ? ';color:var(--danger)' : ''}">${money(e.amount)}</td>
@@ -30252,7 +30267,7 @@ function expensesCSVContent(){
     tot += +e.amount || 0;
     /* م329: عمود لوحده في الآخر (مش جوه «النوع») عشان التجميع بالنوع في الإكسيل يفضل شغال — مراجعة م329 */
     const st329 = expLinkState329(e);
-    const lk329 = !st329 ? '' : e.jobSplit ? '🔗 متوزع: ' + linkText348(e) : st329.s === 'linked' ? '🔗 مربوط بأمر #' + st329.job.jobNo + ' (' + (st329.item ? st329.item.name || '' : 'من غير بند') + ')'
+    const lk329 = !st329 ? extPaidText352(e) : e.jobSplit ? '🔗 متوزع: ' + linkText348(e) : st329.s === 'linked' ? '🔗 مربوط بأمر #' + st329.job.jobNo + ' (' + (st329.item ? st329.item.name || '' : 'من غير بند') + ')'
       : st329.s === 'nojob' ? 'مش على أمر شغل — ' + (e.noJob.reason || '') : st329.s === 'wait' ? 'مستني البند يتكتب على الأمر'   /* م341 */
       : 'غير مربوط' + (st329.s === 'lost' && e.jobLinkLost ? ' (كان مربوط بأمر #' + (e.jobLinkLost.jobNo || '—') + ' والبند اتمسح)' : st329.s === 'gone' ? ' (البند مابقاش على الأمر)' : '');
     rows.push([fmtDate(e.date), e.expNo ? '#'+e.expNo : '', expTxnDef(e).label, e.category||'', isOperatingExpense(e) ? expGroupOf(e) : '',
@@ -30541,8 +30556,9 @@ function renderExpenseReport(){
   ${Math.abs(supPaid125)>0.005?`<div class="card" style="margin-bottom:20px;padding:10px 14px;font-size:12.5px">
     <b>حركات خزنة في نفس الفترة (خارج إجمالي المصروفات):</b>
     🧾 سداد موردين كاش: <b>${money(supPaid125)}</b>
-    <span class="muted">— تكلفة القطع بتتحسب في الربحية</span>
+    <span class="muted">— تكلفة القطع والشغل الخارجي بتتحسب في الربحية</span>
   </div>`:''}
+  ${extWorkNote352(range)}
   <div class="grid g2" style="margin-bottom:22px">
     ${stat(money(thisM),'مصروفات هذا الشهر')}
     ${stat((diff>=0?'▲ +':'▼ ')+money(Math.abs(diff)),'الفرق عن الشهر الماضي ('+money(lastM)+')', diff>0)}
@@ -31450,6 +31466,19 @@ function xwByType351(rows){
   return [...m].map(([type, L])=>Object.assign({ type }, xwSum351(L))).sort((a, b)=>(a.type === '-' ? 1 : 0) - (b.type === '-' ? 1 : 0) || b.sell - a.sell);
 }
 const XW_NOTYPE351 = 'من غير نوع (بنود قديمة)';
+/* م352: سطر الشغل الخارجي في «📊 تقارير المصروفات» — نفس رقم «اتكلفنا» في التقرير لنفس الفترة، بره إجمالي المصروفات. التكلفة بـ rep.profit زي التقرير. */
+function extWorkNote352(range){
+  const L = can('rep.profit') ? xwRows351(range) : [];
+  if(!L.length) return '';
+  const cost = who=>money(xwSum351(L.filter(r=>who === undefined || (r.who === NO_ACC351) === who)).cost);
+  return `<div class="card" style="margin-bottom:20px;padding:10px 14px;font-size:12.5px"><b>🏭 الشغل الخارجي على العربيات في نفس الفترة:</b> <b>${cost()}</b> (عددها ${L.length}) — على موردين <b>${cost(false)}</b> · ${NO_ACC351} <b>${cost(true)}</b>
+    <span class="muted">— للعلم بس ومابيتجمعش على الإجمالي، تكلفته متحسبة في ربح الأوامر. اللي اتدفع منه ${NO_ACC351} ظاهر تحت في «اعمال خارجية».</span>
+    ${canScreen('reports') && can('rep.financial') ? '<button class="btn btn-sm" style="margin-top:6px" onclick="xwOpen352()">🏭 التفاصيل</button>' : ''}</div>`;
+}
+function xwOpen352(){
+  repPeriod = { preset:expensePeriod.preset, from:expensePeriod.from, to:expensePeriod.to }; repView = 'extwork'; _xw351 = { q:'', type:'', who:'', pay:'' };
+  goTab('reports');
+}
 function xwOutHTML351(){
   const rows = xwRows351(repRange(repPeriod)), L = rows.filter(r=>xwMatch351(r, _xw351)), t = xwSum351(L), pc = can('rep.profit'), types = xwByType351(rows), CAP = 300;
   _xwT351 = types.map(x=>x.type);
