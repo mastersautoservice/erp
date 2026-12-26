@@ -2606,7 +2606,9 @@ async function _mergeConcurrentAdditions(key, t, ups, shadow, nextShadow, again 
     if(!rem){ if(_markGone344(key, u.data, base) && nextShadow) nextShadow.set(u.id, JSON.stringify(u.data)); return; }
     const invJ = invByJob && invByJob.get(u.id);
     const pre260 = invJ ? JSON.parse(JSON.stringify(u.data)) : null;   /* م260: نسخة الجهاز قبل الدمج العادي — عشان نعرف الموظف عدّل ولا النسخة بس قديمة */
+    const was360 = NO_F360[key] && u.data[NO_F360[key][0]];
     let changed = _mergeRow344(key, u.data, rem, base, n344, _mine344(key, u.id), !invJ);
+    noMoved360(key, u.data, was360);
     /* م260: الأمر المتفوتر على السيرفر ⇒ الحالة والبنود من صف السيرفر (بعد الدمج العادي فوق) */
     if(invJ){
       const pr = _protectInvoicedJob260(u.data, rem, base, invJ, pre260);
@@ -2697,6 +2699,7 @@ function _takeSrv344(key, o, baseStr, d){
   const st = window._opJournal && window._opJournal.start && window._opJournal.start.get(key), clean = st && st.has(o.id) && !window._opJournal.after.has(key + '|' + o.id) && st.get(o.id) === JSON.stringify(o);   // عملية شغالة ولسه مالمستش السطر ده (ولا اتسجّل عشان شغل قبلها)
   const keep = key === 'inventory' ? _invKeep305(o, baseStr, d) : 0;   /* م305: صرف لسه ماوصلش القاعدة ⇐ بيتحط فوق رقمها الجديد (كان بيتمسح فالخصم يضيع) */
   let m = d;
+  const was360 = NO_F360[key] && o[NO_F360[key][0]];
   if(_dirty344(key, o.id, o) || _sent344.has(key + '|' + o.id)){
     const base = baseStr ? JSON.parse(baseStr) : null;
     if(base && MERGE_SUBARRAYS[key]){
@@ -2711,6 +2714,7 @@ function _takeSrv344(key, o, baseStr, d){
   }
   _into344(o, m); _sent344.delete(key + '|' + o.id);
   if(keep && _n305(o.qty) !== null) o.qty = _r305(o.qty + keep);
+  noMoved360(key, o, was360);
   if(clean) st.set(o.id, JSON.stringify(o));   /* م344: لو العملية اترفضت ترجع للنسخة دي، مش للي قبل تحديث الجهاز التاني (كان مرتجعه وملاحظته بيتمسحوا) */
 }
 /* رصيد الصنف وعلامات القاعدة عليه بتيجي من القاعدة دايماً (واللي لسه ماوصلش بيتحط فوقه برقم العملية — م305) */
@@ -3140,7 +3144,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v358';
+const APP_VERSION = 'v359';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3703,13 +3707,35 @@ async function reserveNo(counter, list, field){
   (list||[]).forEach(x=>{ const n = parseInt(x[field],10); if(!isNaN(n) && n>mx) mx = n; });
   const n = await reserveNoRaw(counter, mx);
   /* م345: السيرفر ماردش ⇐ فاتورة الشراء بتاخد رقم محلي **بعلامة الجهاز** (11977-K4). يوم 8/12/2026 جهازين من غير سيرفر خدوا نفس الرقم 11977 */
-  return String(n || (mx+1)).padStart(4,'0') + (!n && counter === 'purchaseNo' ? '-' + devTag345() : '');
+  return String(n || (mx+1)).padStart(4,'0') + (!n && NO_TAG360.has(counter) ? '-' + devTag345() : '');
+}
+/* ============ م360: الرقم مايتكررش — القاعدة هي الحَكم (db/تحديث-م360-منع-تكرار-الأرقام.sql) ============
+   حادثة أمر #1651 (8/12/2026): جهاز الاستقبال النت عنده وقع فحسب الرقم لوحده، والأمر وصل القاعدة بعد 7 دقايق ونص —
+   وفي النص القاعدة ادّت نفس الرقم لجهاز تاني. دلوقتي السجل اللي بيوصل برقم متاخد القاعدة بتديله رقم جديد (وبتحفظ القديم في noWas).
+   هنا: الجهاز اللي كان شايف الرقم القديم بيقول للموظف، وبيصلّح نسخة الرقم المكتوبة على مقايسات الأمر. */
+/* النت واقع ⇐ الرقم بعلامة الجهاز من أول لحظة ومابيتغيّرش: ورق مع العميل (فاتورة · تصريح خروج · إيصال عربون) · وفاتورة الشراء · والعهدة (الحسابات بتعرف فلوسها من رقمها — accCustodyByNote309) */
+const NO_TAG360 = new Set(['purchaseNo', 'invNo', 'exitPermitNo', 'custodyNo']);
+const NO_F360 = { jobs:['jobNo', 'أمر الشغل'], invoices:['invNo', 'الفاتورة'], purchases:['purchaseNo', 'فاتورة الشراء'], expenses:['expNo', 'المصروف'], repairEstimates:['estNo', 'المقايسة / طلب الصرف'],
+  inventoryCounts:['countNo', 'الجرد'], custodies:['custodyNo', 'العهدة'], employees:['empNo', 'الموظف'], leaveRequests:['reqNo', 'طلب الإجازة'], permits:['permitNo', 'إذن الموظف'] };
+function noMoved360(key, r, was){
+  const f = NO_F360[key];
+  if(!f || !was || !r.noWas || r[f[0]] === was) return;
+  if(key === 'jobs'){
+    const L = DB.repairEstimates.filter(e=>e.jobId === r.id && e.jobNo === was);
+    L.forEach(e=>{ e.jobNo = r.jobNo; });
+    if(L.length) setTimeout(()=>{ saveKey('repairEstimates').catch(()=>{}); }, 0);
+  }
+  toast('🔢 ' + f[1] + ' #' + was + ' بقى #' + r[f[0]] + ' — الرقم القديم كان متاخد على جهاز تاني. لو طبعت ورقة بالرقم القديم اطبعها من جديد', true, 20000);
+}
+function noTag360(j){
+  const t = j.noWas ? 'كان #' + _joEsc(j.noWas) : !(_shadow.jobs && _shadow.jobs.has(j.id)) ? 'رقم مؤقت لحد ما النت يرجع' : '';
+  return t ? ` <span style="font-size:12px;font-weight:600;opacity:.75">(${t})</span>` : '';
 }
 /* أرقام إيصالات العربون أرقام صحيحة (مش نص متصفّر) — نسخة رقمية */
 async function reserveDepositNo(){
   const local = nextDepositNo();
   const n = await reserveNoRaw('depNo', local - 1);
-  return n || local;
+  return n || local + '-' + devTag345();   /* م360 */
 }
 function defaultWhId(){ return DB.warehouses.length ? DB.warehouses[0].id : null; }
 function partWhId(p){ return p.warehouseId || defaultWhId(); }
@@ -5246,14 +5272,14 @@ const ICONS = {
 };
 
 /* ======================= TOAST ======================= */
-function toast(msg, isErr){
+function toast(msg, isErr, ms){
   let wrap = document.getElementById('toastWrap');
   if(!wrap){ wrap=document.createElement('div'); wrap.id='toastWrap'; wrap.className='toast-wrap'; document.body.appendChild(wrap); }
   const t = document.createElement('div');
   t.className = 'toast'+(isErr?' err':'');
   t.textContent = msg;
   wrap.appendChild(t);
-  setTimeout(()=>t.remove(), 3200);
+  setTimeout(()=>t.remove(), ms || 3200);
 }
 
 /* ======================= MODAL ======================= */
@@ -7370,7 +7396,7 @@ function ticketCard(job, q){
         <div class="ticket-plate">${hlPlate286(car.plate||'—', q)}</div>
         <div class="ticket-car">${hl286(carLabel(car), q)} · ${hl286(cust.name||'', q)}</div>
         ${q ? hlWhy286(q, [job.jobNo, car.plate, carLabel(car), cust.name, job.status], [['التليفون', cust.phone], ['تليفون تاني', cust.phone2], ['الشاسيه', car.vin], ['اللون', car.color],
-          ['الفني', job.technician], ['المسؤول', job.responsibleName], ['ملاحظات', job.notes], ['النوع', cust.custType]]) : ''}
+          ['الفني', job.technician], ['المسؤول', job.responsibleName], ['ملاحظات', job.notes], ['النوع', cust.custType], ['رقمه القديم', job.noWas]]) : ''}
         ${jobOpenDeposit(job)?`<div class="ticket-car" style="color:var(--accent);font-weight:700">💰 عربون: ${money(jobOpenDeposit(job).amount)}</div>`:''}
         <div class="ticket-car" style="margin-top:4px;color:var(--accent-2)">
           فُتح: ${fmtDateTime(job.receivedAt)}
@@ -7775,7 +7801,7 @@ async function saveNewJob(carId){
   await saveKey('jobs', DB.jobs);
   await logAction('إنشاء أمر شغل #'+job.jobNo+' — '+car.plate + (ciLines.length || ciPhotos.length ? ' · 🚗 استلام: ' + ciCountTxt(ciLines.length, 'ملاحظة', 'ملاحظات') + ' · ' + ciCountTxt(ciPhotos.length, 'صورة', 'صور') : ''));
   _ciEd = null;
-  closeModal(); toast('تم إنشاء أمر الشغل #'+job.jobNo);
+  closeModal(); toast('تم إنشاء أمر الشغل #'+job.jobNo + (_shadow.jobs && _shadow.jobs.has(job.id) ? '' : ' — النت واقع: الرقم مؤقت وممكن يتغيّر لوحده أول ما النت يرجع'), false, _shadow.jobs && _shadow.jobs.has(job.id) ? 0 : 8000);
   currentTab='jobs'; render();
 }
 
@@ -7869,7 +7895,7 @@ function jobDetailHTML(jobId){
   const total = lines264.reduce((s,it)=>s+it.qty*it.unitPrice,0);
   const hasInvoice = DB.invoices.some(i=>i.jobId===job.id && !i.cancelled);
   return `
-  <h3>أمر شغل #${job.jobNo} — ${car.plate||'—'}</h3>
+  <h3>أمر شغل #${job.jobNo}${noTag360(job)} — ${car.plate||'—'}</h3>
   <div class="muted" style="font-size:13px;margin-bottom:6px">${cust.name||'—'} · ${cust.phone||'—'} · ${carLabel(car)}${job.odometer?' · العداد: '+job.odometer+' كم':''}</div>
   <div style="font-size:12.5px;margin-bottom:14px;color:var(--accent-2)">
     📅 دخول السيارة: ${fmtDateTime(job.receivedAt)}
@@ -8632,7 +8658,7 @@ function brandedJobHTML(job){
       <img src="${LOGO}" alt="logo">
     </div>
     <div class="binv-meta">
-      <div><div class="lbl">أمر الشغل #</div><div class="val">${job.jobNo}</div></div>
+      <div><div class="lbl">أمر الشغل #</div><div class="val">${job.jobNo}${noTag360(job)}</div></div>
       <div><div class="lbl">تاريخ الدخول</div><div class="val">${fmtDateTime(job.receivedAt)}</div></div>
       <div><div class="lbl">الحالة</div><div class="val binv-hl">${job.status}</div></div>
     </div>
@@ -9052,7 +9078,7 @@ function jobOrderFormHTML(job){
     <div class="jo-head">
       <div><div class="jo-title">أمر شغل <small>Job Order</small></div>
         <div class="jo-cn">${_joEsc(s.centerName || '')} — مركز صيانة السيارات بالعبور</div></div>
-      <div class="jo-no"><small>رقم الأمر · Job No.</small><b>${_joEsc(job.jobNo)}</b></div>
+      <div class="jo-no"><small>رقم الأمر · Job No.</small><b>${_joEsc(job.jobNo)}</b>${noTag360(job)}</div>
       <img src="${LOGO}" alt="logo">
     </div>
     <div class="jo-box"><div class="jo-h">بيانات العميل والسيارة <small>CUSTOMER &amp; VEHICLE</small></div>
@@ -11800,7 +11826,7 @@ function jobHasTransactions(job){
 function jobOpenDeposit(job){ return job ? (job.deposits||[]).find(d=>d.status==='open') : null; }
 function nextDepositNo(){
   let mx = 0;
-  DB.jobs.forEach(j=>(j.deposits||[]).forEach(d=>{ if((d.depNo||0)>mx) mx = d.depNo; }));
+  DB.jobs.forEach(j=>(j.deposits||[]).forEach(d=>{ const n = parseInt(d.depNo, 10); if(n > mx) mx = n; }));   /* م360: '35-K4' = 35 */
   return mx + 1;
 }
 function depStatusLabel(d){
@@ -11879,7 +11905,7 @@ async function saveDeposit(jobId){
   try{ await saveKey('jobs', DB.jobs); }
   catch(e){
     job.deposits = job.deposits.filter(x=>x.id!==dep.id);
-    DB.finMoves = DB.finMoves.filter(m=>!(m.kind==='cust_deposit' && (m.note||'').includes('إيصال #'+dep.depNo)));
+    DB.finMoves = DB.finMoves.filter(m=>!(m.kind==='cust_deposit' && (m.note||'').includes('إيصال #'+dep.depNo+')')));   /* م360: 35 مش 35-K4 */
     toast('الحفظ فشل — العملية اترجعت بالكامل، جرّب تاني', true); return;
   }
   await saveKey('finMoves', DB.finMoves);
@@ -12933,7 +12959,7 @@ function nextAutoSku(){
 /* ============ م287 (سيف لقى صنفين مختلفين بنفس الكود 2794) ============
    جهازين ضافوا صنف في نفس الوقت تقريباً، وكل جهاز حسب «أكبر كود عندي + 1» قبل ما يشوف صنف التاني ⇐ نفس الكود.
    دلوقتي الكود التلقائي بيتحجز من العدّاد المركزي في القاعدة (next_no 'autoSku' — زي الفواتير م164 والمصروفات م280)
-   **قبل** أي فحص أو تعديل. النت واقع ⇐ نفس الحساب المحلي زي الأول. الكود اليدوي مالوش دعوة. */
+   **قبل** أي فحص أو تعديل. النت واقع ⇐ كود بتاع الجهاز (م360). الكود اليدوي مالوش دعوة. */
 async function reserveAutoSkus287(n){
   const out = [];
   if(!(n > 0)) return out;
@@ -12947,17 +12973,18 @@ async function reserveAutoSkus287(n){
     got.forEach(v=>{ if(v != null) out.push(v); });
   }
   out.sort((a, b)=>a - b);
-  let mx = Math.max(floor, ...out);
-  while(out.length < n) out.push(++mx);   // النت وقع ⇐ الباقي محلي بعد أكبر رقم
   const res = [];
   for(let v of out){
     for(let g = 0; g < 50 && (skuTaken(v) || res.includes(String(v))); g++){   // كود يدوي بنفس الرقم ⇐ رقم تاني
-      const top = Math.max(v, ...res.map(Number));
-      const nx = local ? null : await reserveNoRaw('autoSku', top);
-      if(nx == null){ local = true; v = top + 1; } else v = nx;
+      const nx = local ? null : await reserveNoRaw('autoSku', Math.max(v, ...res.map(Number)));
+      if(nx == null){ local = true; v = null; break; }
+      v = nx;
     }
-    res.push(String(v));
+    if(v != null) res.push(String(v));
   }
+  /* م360: النت واقع ⇐ كود بتاع الجهاز ده بس: 8 + رقم الجهاز (3) + مسلسل (3). كان «أكبر كود عندي + 1» فجهازين ياخدوا نفس الكود.
+     أرقام بس (السكانر بيكتب بلغة الكيبورد)، ومن غير علامة skuAuto (autoSkuIfMissing) ⇐ مابيدخلش في «أكبر كود» فالعدّاد المركزي مابينطّش لـ8 مليون */
+  for(let i = 8000001 + parseInt(devTag345(), 36) % 1000 * 1000; res.length < n; i++) if(!skuTaken(i) && !res.includes(String(i))) res.push(String(i));
   return res.sort((a, b)=>a - b);   // بالترتيب (لو رقم اتبدّل بسبب كود يدوي)
 }
 /* كام صنف في فاتورة الشراء ممكن ياخد كود تلقائي (صنف جديد من غير كود · أو صف جديد في مخزن تاني لصنف ملوش كود) */
@@ -12988,7 +13015,7 @@ function autoSkuIfMissing(p, pool){
   let s = null;   /* م287: من الأكواد المحجوزة من القاعدة — ولو خلصت (أو النت واقع) ⇐ الحساب المحلي */
   while(pool && pool.length && !s){ const c = String(pool.shift()); if(!skuTaken(c)) s = c; }
   p.sku = s || String(nextAutoSku());
-  p.skuAuto = true;   /* م178: علامة «كود من السيستم» */
+  p.skuAuto = !/^8\d{6}$/.test(p.sku);   /* م178: علامة «كود من السيستم» · م360: كود النت الواقع بره التسلسل */
   return true;
 }
 async function saveAutoSkus(partIds){
@@ -13000,7 +13027,6 @@ async function saveAutoSkus(partIds){
     const p = DB.inventory.find(x=>x.id===id);
     if(!p || String(p.sku||'').trim()) return;   // اللي عنده كود مايتلمسش
     autoSkuIfMissing(p, pool287);   /* م178: كل واحد بياخد الكود الجاي في تسلسل السيستم (م287: محجوز من القاعدة) */
-    p.skuAuto = true;
     done.push([p.name, p.sku]);
   });
   if(!done.length) return 0;
@@ -13937,7 +13963,7 @@ function jobMatchesSearch(job, term){
   const car = DB.cars.find(c=>c.id===job.carId) || {};
   const cust = DB.customers.find(c=>c.id===job.customerId) || {};
   return smartMatch(term, [
-    job.jobNo, job.status, job.notes, job.technician, job.responsibleName,
+    job.jobNo, job.noWas, job.status, job.notes, job.technician, job.responsibleName,
     car.plate, car.make, car.model, car.year, car.vin, car.color,
     cust.name, cust.phone, cust.phone2, cust.custType
   ]);
@@ -13946,7 +13972,7 @@ function customerMatchesSearch(cust, term){
   if(!term) return true;
   /* م126: بحث ذكي — تطبيع عربي + كلمات متعددة بأي ترتيب + رقم أمر الشغل */
   const cars = DB.cars.filter(c=>c.customerId===cust.id);
-  const jobNos = DB.jobs.filter(j=>j.customerId===cust.id).map(j=>j.jobNo);
+  const jobNos = DB.jobs.filter(j=>j.customerId===cust.id).flatMap(j=>[j.jobNo, j.noWas]);
   return smartMatch(term, [cust.name, cust.phone, cust.phone2, cust.email, cust.nationalId, cust.custType,
     ...jobNos, ...cars.flatMap(c=>[c.plate,c.make,c.model,c.year,c.vin,c.color])]);
 }
@@ -15901,7 +15927,7 @@ function workOrderReportHTML(jobId, opts){
   if(opts && opts.csMode){
     return `
   <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo} <span class="muted" style="font-size:12px">(نسخة خدمة العملاء)</span></h3>
+    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo}${noTag360(job)} <span class="muted" style="font-size:12px">(نسخة خدمة العملاء)</span></h3>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${jobBillBadge(job)}</div>
   </div>
   <div class="grid g2" style="margin-bottom:14px">
@@ -15941,7 +15967,7 @@ function workOrderReportHTML(jobId, opts){
     const mvLabel = (m)=> m.type==='out'?'صرف من المخزن': m.type==='ext_part'?'قطعة خارجية': m.type==='paint_out'?'خامات دهان': m.type;
     return `
   <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo} <span class="muted" style="font-size:12px">(نسخة المخزن)</span></h3>
+    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo}${noTag360(job)} <span class="muted" style="font-size:12px">(نسخة المخزن)</span></h3>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${jobBillBadge(job)}</div>
   </div>
   <div class="grid g2" style="margin-bottom:14px">
@@ -15995,7 +16021,7 @@ function workOrderReportHTML(jobId, opts){
   }
   return `
   <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
-    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo}</h3>
+    <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo}${noTag360(job)}</h3>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">${jobBillBadge(job)}</div>
   </div>
   <div class="grid g2" style="margin-bottom:14px">
@@ -25030,7 +25056,7 @@ function invoiceMatchesFilters(inv){
   if(f.search){
     /* م126: بحث ذكي موحّد */
     if(!smartMatch(f.search, [cust&&cust.name, cust&&cust.phone, cust&&cust.phone2, (cust&&cust.custType)||'فرد',
-      inv.invNo, job&&job.jobNo, car&&car.plate, car&&carLabel(car)])) return false;
+      inv.invNo, job&&job.jobNo, job&&job.noWas, car&&car.plate, car&&carLabel(car)])) return false;
   }
   return true;
 }
@@ -25090,7 +25116,7 @@ function invRowsHTML(){
     const paid = (inv.payments||[]).reduce((s,p)=>s+p.amount,0);
     const st = paymentStatus(inv);
     return `<tr>
-      <td>#${hl286(inv.invNo, q)}</td><td>${cust?hl286(cust.name, q):'—'}${q ? hlWhy286(q, [inv.invNo, cust && cust.name, (cust && cust.custType) || 'فرد', job && job.jobNo, carRow && carRow.plate, mm], [['التليفون', cust && cust.phone], ['تليفون تاني', cust && cust.phone2], ['السنة', carRow && carRow.year]]) : ''}</td><td>${hl286((cust&&cust.custType)||'فرد', q)}</td>
+      <td>#${hl286(inv.invNo, q)}</td><td>${cust?hl286(cust.name, q):'—'}${q ? hlWhy286(q, [inv.invNo, cust && cust.name, (cust && cust.custType) || 'فرد', job && job.jobNo, carRow && carRow.plate, mm], [['التليفون', cust && cust.phone], ['تليفون تاني', cust && cust.phone2], ['السنة', carRow && carRow.year], ['رقم الأمر القديم', job && job.noWas]]) : ''}</td><td>${hl286((cust&&cust.custType)||'فرد', q)}</td>
       <td>${job?'#'+hl286(job.jobNo, q):'—'}</td><td>${carCell}</td><td>${fmtDate(inv.date)}</td>
       <td>${money(inv.total)}</td><td>${money(paid)}${invPayBdHTML(inv)}</td>
       <td>${inv.cancelled?'<span class="tag tag-cancel">ملغاة</span>':`<span class="tag ${map[st][1]}">${map[st][0]}</span>`}${custCreditTagHTML(inv)}${invRevTagHTML283(inv)}</td>
@@ -25852,7 +25878,7 @@ function exitPermitHTML(inv, p, copyNo){
     <div class="binv-meta">
       <div><div class="lbl">تصريح الخروج #</div><div class="val">${p.no}</div></div>
       <div><div class="lbl">الفاتورة #</div><div class="val">${inv.invNo}</div></div>
-      <div><div class="lbl">أمر الشغل #</div><div class="val">${job ? job.jobNo : '—'}</div></div>
+      <div><div class="lbl">أمر الشغل #</div><div class="val">${job ? job.jobNo + noTag360(job) : '—'}</div></div>
     </div>
     <div class="ep-status ${partial ? 'ep-partial' : 'ep-paid'}">
       ${partial ? '⚠️ تصريح خروج — آجل' : '✅ تصريح خروج — مدفوعة بالكامل'}
@@ -27664,7 +27690,7 @@ function accFinCode309(accId){
 }
 function accCustodyCode309(custodyId){ return custodyId ? '1202:c:' + custodyId : '1202'; }
 function accCustodyByNote309(note){
-  const m = /عهدة #(\d+)/.exec(String(note || ''));
+  const m = /عهدة #(\d+(?:-[0-9A-Z]+)?)/.exec(String(note || ''));
   const c = m ? (DB.custodies || []).find(x=>x && String(x.custodyNo) === m[1]) : null;
   return c ? accCustodyCode309(c.id) : '1202';
 }
@@ -31135,7 +31161,7 @@ function custodySettleTotals(c){
 }
 /* خيارات «الدفع من» في سداد المورد: العهد المفتوحة (المتعطّل = المتاح صفر) */
 function custodyPayOptionsHTML(){
-  const list = openCustodies().sort((a,b)=>(a.custodyNo||0)-(b.custodyNo||0));
+  const list = openCustodies().sort((a,b)=>(parseInt(a.custodyNo,10)||0)-(parseInt(b.custodyNo,10)||0));
   if(!list.length) return '';
   return `<optgroup label="عهد الموظفين المفتوحة">`+list.map(c=>{
     const av = custodyAvailable(c), src = custodySrcName(c);   /* م267: + الخزنة اللي العهدة طالعة منها */
@@ -31249,8 +31275,10 @@ async function saveCustody(){
   const existing = empOpenCustody(empId);
   if(existing){ toast('الموظف '+emp.name+' عنده عهدة مفتوحة بقيمة '+money(existing.amount)+' — لازم تتسوّى الأول قبل عهدة جديدة', true); return; }
   if(!overdrawOk275(src, amount, 'cuOverWarn')) return;   /* م275 */
+  const cusNo360 = await reserveNo('custodyNo', DB.custodies, 'custodyNo');   /* م360: من العدّاد المركزي — كان بيتحسب على الجهاز */
+  if(empOpenCustody(empId)){ toast('الموظف '+emp.name+' اتفتحله عهدة من جهاز تاني حالاً', true); return; }
   const c = {
-    id: uid('cus'), custodyNo: nextNo(DB.custodies,'custodyNo'),
+    id: uid('cus'), custodyNo: cusNo360,
     amount, employeeId: empId, employeeName: emp.name, purpose,
     sourceAccountId: sourceId, sourceName: src.name, notes,
     status: 'open', settlement: null, createdAt: new Date().toISOString(), actor: actorName()
@@ -42980,7 +43008,7 @@ let st7 = -1, all7 = false, re9 = '', te9 = '';
 const techs9 = j => [...new Set((j.items || []).map(x => x.technician).filter(Boolean))];
 function jobRow9(j){
   const c = carOf9(j), u = custOf9(j), it = j.items || [], P = inv9(it.filter(isPart9)), L = inv9(it.filter(x => !isPart9(x))), dep = jobOpenDeposit(j);
-  return `<tr class="${j.id === trip9id ? 'on' : ''}" data-j="${j.id}" onclick="openJobDetail('${j.id}')" onmouseenter="pick9('${j.id}')"><td><div class="tt9">${plate7(c.plate)}<div><b>${_joEsc([c.make, c.model].filter(Boolean).join(' ') || 'عربية')}</b><small>أمر شغل ${_joEsc(j.jobNo)}</small></div></div></td><td>${_joEsc(u.name || '—')}</td><td>${_joEsc((j.responsibleName || '—').split(' ')[0])}</td><td>${when9(j.receivedAt)}<small>${hour9(j.receivedAt)}</small></td><td>${n7(P)}</td><td>${n7(L)}</td><td><b class="sm9">${n7(P + L)}</b>${dep ? `<small>عربون ${n7(dep.amount)}</small>` : ''}</td><td>${jobPill9(j)}</td><td class="mo0" onclick="event.stopPropagation()"><details class="mo9"><summary aria-label="المزيد">${I7.dots}</summary><div><button onclick="openJobDetail('${j.id}')">افتح الأمر</button>${u.phone ? `<button onclick="notifyCustomerWhatsapp('${j.id}')">إشعار العميل واتساب</button>` : ''}${can('jobs.print') ? `<button onclick="printJobOrderForm('${j.id}')">طباعة أمر الشغل</button>` : ''}</div></details></td></tr>`;
+  return `<tr class="${j.id === trip9id ? 'on' : ''}" data-j="${j.id}" onclick="openJobDetail('${j.id}')" onmouseenter="pick9('${j.id}')"><td><div class="tt9">${plate7(c.plate)}<div><b>${_joEsc([c.make, c.model].filter(Boolean).join(' ') || 'عربية')}</b><small>أمر شغل ${_joEsc(j.jobNo)}${noTag360(j)}</small></div></div></td><td>${_joEsc(u.name || '—')}</td><td>${_joEsc((j.responsibleName || '—').split(' ')[0])}</td><td>${when9(j.receivedAt)}<small>${hour9(j.receivedAt)}</small></td><td>${n7(P)}</td><td>${n7(L)}</td><td><b class="sm9">${n7(P + L)}</b>${dep ? `<small>عربون ${n7(dep.amount)}</small>` : ''}</td><td>${jobPill9(j)}</td><td class="mo0" onclick="event.stopPropagation()"><details class="mo9"><summary aria-label="المزيد">${I7.dots}</summary><div><button onclick="openJobDetail('${j.id}')">افتح الأمر</button>${u.phone ? `<button onclick="notifyCustomerWhatsapp('${j.id}')">إشعار العميل واتساب</button>` : ''}${can('jobs.print') ? `<button onclick="printJobOrderForm('${j.id}')">طباعة أمر الشغل</button>` : ''}</div></details></td></tr>`;
 }
 function jobLine9(j){ const c = carOf9(j), u = custOf9(j); return `<button class="jl9" onclick="openJobDetail('${j.id}')">${plate7(c.plate)}<span><b>${_joEsc([c.make, c.model].filter(Boolean).join(' ') || 'عربية')}</b><small>${_joEsc(u.name || '—')}</small></span><span class="e9"><b>${n7(inv9(j.items || []))}</b>${jobPill9(j)}</span></button>`; }
 function board7(){
@@ -43038,8 +43066,8 @@ function stageGo9(id, st){ const j = DB.jobs.find(x => x.id === id); if(!j || j.
 function itemTechName9(it){ const e = it.technicianId && DB.employees.find(x => x.id === it.technicianId); return e ? e.name : ''; }
 /* سجل العمليات بتاع الأمر ده: للي معاه شاشة السجل بس */
 function jobLog9(job){
-  if(!canScreen('activitylog')) return ''; const re = new RegExp('أمر(?: (?:ال)?شغل)?(?: نهائياً)? ?#' + String(job.jobNo).replace(/\W/g, '') + '(?!\\d)'), l = DB.activityLog.filter(x => re.test(x.text || '')); if(!l.length) return '';
-  l.sort((a, b) => new Date(b.date) - new Date(a.date)); return `<section class="c9 w lo0"><header><h4>سجل العمليات</h4><button class="btn btn-sm" onclick="goTab('activitylog')">السجل كله</button></header><div>${l.slice(0, 6).map(x => { const a = String(x.actor || '—').replace(/\s*\(.*\)/, ''); return `<p><i class="wh9">${_joEsc(a[0])}</i><span>${_joEsc(a)}: ${_joEsc(x.text)}</span><small>${when9(x.date)}، ${hour9(x.date)}</small></p>`; }).join('')}</div></section>`;
+  if(!canScreen('activitylog')) return ''; const nos = [job.jobNo, job.noWas].filter(Boolean).map(String), mix = DB.jobs.some(x => x.id !== job.id && (nos.includes(String(x.jobNo)) || nos.includes(String(x.noWas)))), re = new RegExp('أمر(?: (?:ال)?شغل)?(?: نهائياً)? ?#(?:' + nos.map(n => n.replace(/\W/g, '')).join('|') + ')(?!\\d)'), l = DB.activityLog.filter(x => re.test(x.text || '')); if(!l.length) return '';
+  l.sort((a, b) => new Date(b.date) - new Date(a.date)); return `<section class="c9 w lo0"><header><h4>سجل العمليات</h4><button class="btn btn-sm" onclick="goTab('activitylog')">السجل كله</button></header><div>${mix ? '<small style="grid-column:1/-1;white-space:normal">ممكن يكون فيه سطور لأمر تاني كان واخد نفس الرقم</small>' : ''}${l.slice(0, 6).map(x => { const a = String(x.actor || '—').replace(/\s*\(.*\)/, ''); return `<p><i class="wh9">${_joEsc(a[0])}</i><span>${_joEsc(a)}: ${_joEsc(x.text)}</span><small>${when9(x.date)}، ${hour9(x.date)}</small></p>`; }).join('')}</div></section>`;
 }
 function jobPage7(jobId){
   const job = DB.jobs.find(j => j.id === jobId), F = tpl7(jobDetailHTML(jobId)), car = carOf9(job), cust = custOf9(job), s = stage7(job), off = job.status === 'ملغاة';
@@ -43065,7 +43093,7 @@ function jobPage7(jobId){
   const stb = (x, i) => `<button class="p${i} ${i === k ? 'nw' : i > k ? 'z' : ''}" ${canSt ? `onclick="stageGo9('${job.id}','${x}')" title="حوّل المرحلة لـ «${x}»"` : 'disabled'}>${i === 4 ? I7.chk : ''}<span class="fu">${x}</span>${i === 4 ? '' : `<span class="sh">${SHORT7[i]}</span>`}${i === 0 ? `<small>${when9(job.receivedAt)}</small>` : ''}</button>`;
   return `<div class="jp7${off ? ' off' : ''}">
     <div class="jt7"><button class="btn sq9" onclick="closeModal()" title="ارجع" aria-label="ارجع">${I7.back}</button><h1 class="${nm.length > 11 ? 't2' : ''}">${_joEsc(nm)}</h1>${plate7(car.plate)}<span class="sp"></span><div class="ax7">${sel ? `<label class="ss7"><span>الحالة</span>${H(sel)}</label>` : stRow ? `<b>${_joEsc(job.status)}</b>` : ''}${okRow && $7('button', okRow) ? `<span class="ok9" title="موافقة العميل على السعر">${H($7('button', okRow))}</span>` : okRow ? `<span class="muted">موافقة العميل على السعر</span>` : ''}${wa}${pr ? `<details class="pr7"><summary class="btn">${I7.pr}طباعة</summary><div>${pr}</div></details>` : ''}<button class="btn sq9" onclick="jobRefresh9('${job.id}',this)" title="تحديث البيانات" aria-label="تحديث البيانات">${I7.sync}</button></div></div>
-    <div class="in9"><span>أمر شغل <b class="no">#${_joEsc(job.jobNo)}</b></span><i class="dt0"></i><b>${_joEsc(cust.name || '—')}</b><i class="dt0"></i><bdi dir="ltr">${_joEsc(cust.phone || '—')}</bdi>${car.year ? `<i class="dt0"></i><span>موديل ${_joEsc(car.year)}</span>` : ''}${job.odometer ? `<i class="dt0"></i><span>العداد ${_joEsc(n7(job.odometer))} كم</span>` : ''}<i class="dt0"></i>${dates ? `<div class="dt7">${dates.innerHTML}</div>` : ''}</div>
+    <div class="in9"><span>أمر شغل <b class="no">#${_joEsc(job.jobNo)}</b>${noTag360(job)}</span><i class="dt0"></i><b>${_joEsc(cust.name || '—')}</b><i class="dt0"></i><bdi dir="ltr">${_joEsc(cust.phone || '—')}</bdi>${car.year ? `<i class="dt0"></i><span>موديل ${_joEsc(car.year)}</span>` : ''}${job.odometer ? `<i class="dt0"></i><span>العداد ${_joEsc(n7(job.odometer))} كم</span>` : ''}<i class="dt0"></i>${dates ? `<div class="dt7">${dates.innerHTML}</div>` : ''}</div>
     <div class="hr9 hj jb" data-st="${off ? 9 : k}"><div class="c9 k rd9"><div class="rp9">${roadImg9(s)}</div><h3>رحلة العربية</h3>${off ? pill9('tag-cancel', 'الأمر ملغي') : late9(job) ? pill9('tag-unpaid', 'بقالها ' + days9(day9(job))) : ''}<div class="stl">${STATUSES.map(stb).join('')}</div></div>
       <div class="c9 y to9"><h3>الإجمالي</h3><b class="big9" style="--l:${num9(total).length}">${num9(total)}</b><dl><div><dt>قطع الغيار</dt><dd>${num9(inv9(P))}</dd></div><div><dt>المصنعيات</dt><dd>${num9(inv9(L))}</dd></div>${inv && Math.abs(inv.total - inv9(lines)) > .01 ? `<div><dt>إجمالي الفاتورة</dt><dd>${num9(inv.total)}</dd></div>` : ''}</dl></div>
       <div class="c9 w re9${cr ? ' cr9' : ''}">${hid ? '<h3>الفاتورة</h3><p class="cap9">اتعملت فاتورة</p>' : `<h3>الباقي</h3><b class="big9" style="--l:${num9(rest).length}">${num9(rest)}</b><dl><div><dt>${inv ? 'المدفوع' : 'العربون المدفوع'}</dt><dd>${num9(paid)}</dd></div>${cr ? `<div class="cr0"><dt>ليه عندنا من قبل</dt><dd>${num9(cr)}</dd></div>` : ''}</dl>`}<div class="ac0">${dp}${inB}</div></div></div>
