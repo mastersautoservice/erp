@@ -3147,7 +3147,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v364';
+const APP_VERSION = 'v366';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -18631,25 +18631,52 @@ async function saveExtItem(jobId, kind){
 
 /* ======================= INVENTORY COUNT (جرد المخزن) ======================= */
 let currentCountId = null;
+/* م367 (سيف 28/12): «جرد المخزن» بيعرض الجرودات السابقة وتقاريرها الأول، و«بدء جرد جديد» تحتها — مفيش جرد بيبدأ من فتح الشباك */
+const cntClosed367 = ic=>ic.status==='approved' || ic.status==='cancelled';   // م155: الملغي مش بيتستأنف
+const cntOpen367 = ()=>DB.inventoryCounts.find(ic=>!cntClosed367(ic));
+function cntTag367(ic){
+  const t = { approved:['tag-paid', 'معتمد ومُسوَّى'], cancelled:['tag-unpaid', 'ملغي'], pending_approval:['tag-partial', 'بانتظار اعتماد المالك'] }[ic.status] || ['tag-inspect', 'جاري الجرد'];
+  return '<span class="tag '+t[0]+'">'+t[1]+'</span>';
+}
+/* الجرد اتقفل إمتى ومين قفله — للتقرير والإكسل */
+function cntEnd367(ic){
+  const by = (d, n)=>(d ? fmtDateTime(d) : '—') + ' — ' + (n||'');
+  if(ic.status==='approved') return 'اعتُمد: ' + by(ic.approvedAt, ic.approvedBy);
+  if(ic.status==='cancelled') return 'اتلغى: ' + by(ic.cancelledAt, ic.cancelledBy) + (ic.cancelReason ? ' — السبب: ' + ic.cancelReason : '') + ' (مفيش رصيد اتغيّر بيه)';
+  return 'لحد: ' + fmtDateTime(new Date().toISOString());
+}
 function openInventoryCount(){
-  // لو فيه جرد مفتوح (غير معتمد وغير ملغي) نكمل عليه — م155: الملغي مش بيتستأنف
-  const open = DB.inventoryCounts.find(ic=>ic.status!=='approved' && ic.status!=='cancelled');
-  if(open){ currentCountId = open.id; currentTab='inventoryCount'; render(); return; }
-  if(activeInventory().length===0){ toast('مفيش أصناف في المخزون للجرد', true); return; }
-  // اختيار المخزن المراد جرده
+  if(!canScreen('inventory')){ toast('مالكش صلاحية على شاشة المخزون', true); return; }
+  const open = cntOpen367(), all = [...DB.inventoryCounts].sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
+  const row = ic=>{
+    const s = cntSum291(ic);
+    return `<tr><td><b>#${escNote(ic.countNo)}</b></td><td>${fmtDate(ic.createdAt)}</td><td>${escNote(ic.warehouseName||'جميع المخازن')}</td><td>${cntTag367(ic)}</td>
+      <td>${s.done} من ${s.n}</td><td>${s.done ? cntNetTxt291(s.net) : '—'}</td>
+      <td>${cntClosed367(ic) ? `<button class="btn btn-sm" onclick="openCountReport('${escAttr(ic.id)}', true)">📊 التقرير</button>` : `<button class="btn btn-sm btn-accent" onclick="cntResume367('${escAttr(ic.id)}')">▶️ كمّل الجرد</button>`}</td></tr>`;
+  };
   openModal(`
     <h3>📋 جرد المخزن</h3>
+    ${all.length ? `<div style="font-weight:700;margin:4px 0 8px">الجرودات السابقة</div>
+    <div style="max-height:46vh;overflow:auto;margin-bottom:16px"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>المخزن</th><th>الحالة</th><th>اتعدّ</th><th>النتيجة</th><th></th></tr></thead><tbody>${all.map(row).join('')}</tbody></table></div>` : ''}
+    ${open ? `<div class="muted" style="font-size:13px;line-height:1.8">الجرد #${escNote(open.countNo)} لسه مفتوح — كمّله أو الغيه قبل ما تبدأ جرد جديد.</div>` : `
+    <div style="font-weight:700;margin-bottom:8px">جرد جديد</div>
     <div class="form-row"><label class="f-label">أي مخزن تريد جرده؟</label>
       <select class="f" id="countWh">
         <option value="">جميع المخازن</option>
         ${DB.warehouses.map(w=>`<option value="${w.id}">${w.name}</option>`).join('')}
       </select>
     </div>
-    <button class="btn btn-accent" style="width:100%" onclick="startInventoryCount()">بدء الجرد</button>
-  `);
+    <button class="btn btn-accent" style="width:100%" onclick="startInventoryCount()">بدء جرد جديد</button>`}
+  `, true);
+}
+function cntResume367(id){
+  const ic = DB.inventoryCounts.find(x=>x.id===id);
+  if(!ic || cntClosed367(ic)){ toast('الجرد ده اتقفل من جهاز تاني', true); openInventoryCount(); return; }
+  currentCountId = ic.id; closeModal(); currentTab = 'inventoryCount'; render();
 }
 async function startInventoryCount(){
   if(!(canScreen('inventory'))){ toast('مالكش صلاحية على شاشة المخزون', true); return; }   /* حارس م65 */
+  if(cntOpen367()){ toast('فيه جرد مفتوح بدأ من جهاز تاني — كمّل عليه', true); openInventoryCount(); return; }   /* م367 */
   const whId = document.getElementById('countWh').value || null;
   const items = activeInventory().filter(p=>!whId || partWhId(p)===whId);
   if(items.length===0){ toast('مفيش أصناف في المخزن ده', true); return; }
@@ -18696,7 +18723,7 @@ function countLinesWithDiff(ic){
    الجرد المفتوح ⇒ الرصيد الحالي (عشان اللي بيجرد يقارن بالصح)
    الجرد المعتمد ⇒ الرقم وقت التسوية (وثيقة تاريخية ماتتغيّرش) */
 function countShownQty(ic, line){
-  return (cntDone290(line) || (ic && ic.status==='approved')) ? Number(line.systemQty||0) : countLiveQty(line);   /* م291 */
+  return (cntDone290(line) || (ic && cntClosed367(ic))) ? Number(line.systemQty||0) : countLiveQty(line);   /* م291 */
 }
 /* م291: أصناف اتعدّت واتحركت بعدها (عادي — مالهاش دعوة بالجرد) */
 function countMovedSinceStart(ic){
@@ -18714,19 +18741,16 @@ function renderInventoryCount(){
   if(!canScreen('inventory')) return `<div class="card"><div class="empty">🔒 مالكش صلاحية على شاشة الجرد — كلّم صاحب المركز</div></div>`;
   const ic = DB.inventoryCounts.find(x=>x.id===currentCountId);
   if(!ic) return `<div class="empty">الجرد غير موجود</div>`;
-  const editable = ic.status!=='approved' && ic.status!=='cancelled';   /* م179د */
+  const editable = !cntClosed367(ic);   /* م179د */
   if(editable) cntIds290(ic);
   const shown290 = cntShownIdx290(ic);   /* م290: مرة واحدة للشاشة */
   const filled = ic.lines.filter(l=>l.physicalQty!==null && l.physicalQty!=='').length;
   const withDiff = countLinesWithDiff(ic);
   const moved = countMovedSinceStart(ic);
-  const statusTag = ic.status==='approved' ? '<span class="tag tag-paid">معتمد ومُسوَّى</span>'
-    : ic.status==='pending_approval' ? '<span class="tag tag-partial">بانتظار اعتماد المالك</span>'
-    : '<span class="tag tag-inspect">جاري الجرد</span>';
   const prev = [...DB.inventoryCounts].filter(x=>x.id!==ic.id).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,5);
   return `
   <div class="section-head">
-    <h3>جرد: ${escNote(ic.warehouseName||'جميع المخازن')} — #${escNote(ic.countNo)} ${statusTag}</h3>
+    <h3>جرد: ${escNote(ic.warehouseName||'جميع المخازن')} — #${escNote(ic.countNo)} ${cntTag367(ic)}</h3>
     <button class="btn" onclick="goTab('inventory')">رجوع للمخزون</button>
   </div>
   <div class="muted" style="font-size:12.5px;margin-bottom:14px">
@@ -18763,7 +18787,7 @@ function renderInventoryCount(){
   <div class="section-head" style="margin-top:22px"><h3>جردات سابقة</h3></div>
   <div class="card"><table><thead><tr><th>رقم</th><th>التاريخ</th><th>الحالة</th><th></th></tr></thead>
   <tbody>${prev.map(x=>`<tr><td>#${x.countNo}</td><td>${fmtDate(x.createdAt)}</td>
-  <td>${x.status==='approved'?'<span class="tag tag-paid">معتمد</span>':'<span class="tag tag-inspect">مفتوح</span>'}</td>
+  <td>${cntTag367(x)}</td>
   <td><button class="btn btn-sm" onclick="currentCountId='${x.id}';refreshContent()">عرض</button></td></tr>`).join('')}</tbody></table></div>`:''}
   `;
 }
@@ -19024,7 +19048,7 @@ function exportCountCSV(icId){
   const items = ic.lines.map(l=>{
     const x = cntLine291(ic, l, cx), done = x.st !== 'left', v = Math.round(x.d * x.c * 100)/100;
     const note = x.st === 'gone' ? (appr ? 'اتستثنى من التسوية' : 'الصنف اتأرشف — مش هيتسوّى')
-      : done && !appr && x.live !== x.base ? 'اتحرك بعد العدّ — دلوقتي ' + x.live + (x.late ? ' ⚠️ اتأكد إن الحركة ماحصلتش على الرف قبل العدّ' : '') : '';
+      : done && !cntClosed367(ic) && x.live !== x.base ? 'اتحرك بعد العدّ — دلوقتي ' + x.live + (x.late ? ' ⚠️ اتأكد إن الحركة ماحصلتش على الرف قبل العدّ' : '') : '';
     return { st:x.st, v, row:[l.sku||'', l.name, l.unit||'', x.c, done ? x.base : x.now, done ? Number(l.physicalQty) : '', done ? x.d : '', done ? v : '', x.sys || '',
       ST[x.st], done ? (l.countedBy||'') : '', done && l.countedAt ? fmtDateTime(l.countedAt) : '',
       (l.addedAt ? '➕ اتضاف أثناء الجرد (' + fmtDateTime(l.addedAt) + (l.addedBy ? ' — ' + l.addedBy : '') + ')' + (note ? ' — ' : '') : '') + note] };   /* م301 */
@@ -19032,7 +19056,7 @@ function exportCountCSV(icId){
   items.sort((a,b)=>ORD[a.st] - ORD[b.st] || Math.abs(b.v) - Math.abs(a.v));
   const rows = [['الكود','الصنف','الوحدة','سعر الشراء','رصيد النظام','الرصيد الفعلي','الفرق','قيمة الفرق','منه فرق سيستم (مش على حد)','الحالة','اتعدّ بواسطة','إمتى','ملاحظة']]
     .concat(items.map(x=>x.row), [[''],
-      ['ملخص الجرد #' + ic.countNo + ' — ' + (ic.warehouseName || 'جميع المخازن'), appr ? 'معتمد ' + fmtDateTime(ic.approvedAt) : 'لحد ' + fmtDateTime(new Date().toISOString())],
+      ['ملخص الجرد #' + ic.countNo + ' — ' + (ic.warehouseName || 'جميع المخازن'), cntEnd367(ic)],
       ['عدد الأصناف في الجرد', sm.n], ['اتعدّ', sm.done], ['لسه ماتعدّش', sm.left], ['مطابق', sm.match],
       ['أصناف فيها عجز', sm.short], ['قيمة العجز', sm.shortVal]]
       .concat(sm.sysShort ? [['منه فرق سيستم (مش على حد) — أصناف', sm.sysShort], ['قيمة فرق السيستم في العجز', sm.sysShortVal], ['العجز الحقيقي', Math.round((sm.shortVal - sm.sysShortVal)*100)/100]] : [],
@@ -19072,23 +19096,23 @@ function cntCtx291(ic){
   return { byId: new Map(DB.inventory.map(p=>[p.id, p])),
     /* جرد معتمد: الفرق اتطبّق بس على اللي ليه حركة تسوية — اللي اتستثنى (اتحرك/اتأرشف قبل م291) مايتحسبش فرق */
     applied: ic && ic.status==='approved' ? new Set(DB.stockMoves.filter(m=>m.countId===ic.id).map(m=>m.partId)) : null,
-    led: ic && ic.status!=='approved' && _invOps305 === true ? invLedgerMap305() : null };   /* م305 */
+    led: ic && !cntClosed367(ic) && _invOps305 === true ? invLedgerMap305() : null };   /* م305 */
 }
 /* حالة سطر: left · match · short · sur · gone (اتأرشف/اتستثنى ⇐ مالوش تسوية).
    late = اتحرك بعد العدّ في نفس اتجاه الفرق (عجز واتصرف · زيادة واتورد/اترجع) ⇐ لو الحركة حصلت على الرف قبل العدّ يبقى الفرق اتحسب مرتين */
 function cntLine291(ic, l, cx){
-  const appr = ic.status==='approved', c = Number(l.costPrice)||0, p = cx.byId.get(l.partId), base = Number(l.systemQty||0);
-  const live = p ? Number(p.qty||0) : base, now = appr ? base : live;
+  const appr = ic.status==='approved', closed = cntClosed367(ic), c = Number(l.costPrice)||0, p = cx.byId.get(l.partId), base = Number(l.systemQty||0);
+  const live = p ? Number(p.qty||0) : base, now = closed ? base : live;   /* م367: الملغي بأرقام وقته */
   const x = { st:'left', c, base, live, now, d:0, late:false, sys:0 };
   if(!cntDone290(l)) return x;
   x.d = Math.round((Number(l.physicalQty) - base)*1000)/1000;
   if(!x.d){ x.st = 'match'; return x; }
-  if(appr ? !cx.applied.has(l.partId) : (!p || p.archived || p.merged)){ x.st = 'gone'; return x; }
+  if(appr ? !cx.applied.has(l.partId) : !closed && (!p || p.archived || p.merged)){ x.st = 'gone'; return x; }
   x.st = x.d < 0 ? 'short' : 'sur';
-  if(!appr && p.cntAdj291 === ic.id) x.now = Math.round((live - x.d)*1000)/1000;   /* م344: الفرق اتطبّق خلاص (اعتماد وقف في النص) ⇐ مايتحسبش تاني */
+  if(!closed && p.cntAdj291 === ic.id) x.now = Math.round((live - x.d)*1000)/1000;   /* م344: الفرق اتطبّق خلاص (اعتماد وقف في النص) ⇐ مايتحسبش تاني */
   x.late = !appr && (x.d < 0 ? x.now < base : x.now > base);
   /* م305: الفرق اللي اتثبّت لحظة العدّ/الاعتماد — ولو مااتثبتش (اتعدّ قبل v325) ⇐ الحالي */
-  const g = typeof l.gap305 === 'number' ? l.gap305 : (appr ? null : invGap305(p, cx.led));
+  const g = typeof l.gap305 === 'number' ? l.gap305 : (closed ? null : invGap305(p, cx.led));
   if(g !== null) x.sys = Math.round((x.d < 0 ? (g > 0 ? Math.min(-x.d, g) : 0) : (g < 0 ? Math.min(x.d, -g) : 0)) * 1000) / 1000;
   return x;
 }
@@ -19132,7 +19156,7 @@ const CNT_LATE291 = 'فرقه ممكن يكون اتحسب مرتين: عجز و
 function cntPanel291(ic, s){
   const two = (a, b)=>a + `<div style="font-size:13px;font-weight:700">${b}</div>`;
   return `<div class="card" style="padding:12px;margin-bottom:14px;border:1px solid var(--accent)">
-    <div style="font-weight:800;margin-bottom:8px">📊 نتيجة الجرد ${ic.status==='approved' ? '(وقت الاعتماد)' : 'لحد دلوقتي'}</div>
+    <div style="font-weight:800;margin-bottom:8px">📊 نتيجة الجرد ${ic.status==='approved' ? '(وقت الاعتماد)' : ic.status==='cancelled' ? '(ملغي — مفيش رصيد اتغيّر بيه)' : 'لحد دلوقتي'}</div>
     <div class="ch-kpis" style="margin-bottom:0">
       ${stat(s.done + ' / ' + s.n, 'اتعدّ · فاضل ' + s.left)}
       ${stat(String(s.match), '✅ مطابق')}
@@ -19165,7 +19189,7 @@ function cntReportHTML291(ic, forPrint){
   const h = t=>`<h4 style="margin:16px 0 6px">${t}</h4>`;
   const ST = { draft:'جاري الجرد', pending_approval:'بانتظار الاعتماد', approved:'معتمد ومُسوَّى', cancelled:'ملغي' };
   return `${forPrint ? '' : `<h3 style="margin:0 0 4px">تقرير جرد #${escNote(ic.countNo)} — ${escNote(ic.warehouseName||'جميع المخازن')}</h3>`}
-    <div style="font-size:12.5px;margin-bottom:10px;opacity:.85">الحالة: <b>${ST[ic.status]||escNote(ic.status)}</b> · بدأ: ${ic.createdAt ? fmtDateTime(ic.createdAt) : '—'}${ic.createdBy ? ' — ' + escNote(ic.createdBy) : ''}${ic.approvedAt ? ` · اعتُمد: ${fmtDateTime(ic.approvedAt)} — ${escNote(ic.approvedBy||'')}` : ` · لحد: ${fmtDateTime(new Date().toISOString())}`}</div>
+    <div style="font-size:12.5px;margin-bottom:10px;opacity:.85">الحالة: <b>${ST[ic.status]||escNote(ic.status)}</b> · بدأ: ${ic.createdAt ? fmtDateTime(ic.createdAt) : '—'}${ic.createdBy ? ' — ' + escNote(ic.createdBy) : ''} · ${escNote(cntEnd367(ic))}</div>
     <table><tbody>
       <tr><td>الأصناف في الجرد</td><td><b>${s.n}</b></td></tr>
       <tr><td>اتعدّ</td><td><b>${s.done}</b> · لسه ماتعدّش: <b>${s.left}</b></td></tr>
@@ -19187,13 +19211,13 @@ function cntReportHTML291(ic, forPrint){
       <tbody>${left.map((l, i)=>`<tr><td>${i + 1}</td><td>${escNote(l.sku||'—')}</td><td>${nm(l)}</td><td>${countShownQty(ic, l)}</td></tr>`).join('')}</tbody></table>` : '<div class="muted">كل الأصناف اتعدّت ✔</div>'}`;
 }
 /* تقرير الجرد — من شاشة الجرد ومن روابط حركة المخزن */
-function openCountReport(countId){
+function openCountReport(countId, fromList){
   const ic = DB.inventoryCounts.find(x=>x.id===countId);
   if(!ic){ toast('تقرير الجرد غير موجود', true); return; }
   openModal(`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
       <button class="btn btn-accent" onclick="printCountReport291('${ic.id}')">🖨 طباعة</button>
-      <button class="btn" onclick="exportCountCSV('${ic.id}')">⬇ Excel</button></div>
-    <div style="max-height:70vh;overflow-y:auto">${cntReportHTML291(ic, false)}</div>`);
+      <button class="btn" onclick="exportCountCSV('${ic.id}')">⬇ Excel</button>${fromList ? '<button class="btn" onclick="openInventoryCount()">↩ الجرودات السابقة</button>' : ''}</div>
+    <div style="max-height:70vh;overflow-y:auto">${cntReportHTML291(ic, false)}</div>`, true);
 }
 function printCountReport291(icId){
   const ic = DB.inventoryCounts.find(x=>x.id===icId);
@@ -23790,7 +23814,7 @@ function cntRestore302(k){
 /* الترتيب + البحث */
 let cntQ290 = '', _cntQFor290 = null, _cntQT290 = null;
 function cntOrder290(ic){
-  const done = ic.lines.map(cntDone290), zero = ic.lines.map(l=>countLiveQty(l) <= 0);
+  const done = ic.lines.map(cntDone290), zero = ic.lines.map(l=>countShownQty(ic, l) <= 0);
   return ic.lines.map((l, i)=>i).sort((a, b)=>{
     if(done[a] !== done[b]) return done[a] ? -1 : 1;
     if(done[a]) return String(ic.lines[b].countedAt || '').localeCompare(String(ic.lines[a].countedAt || '')) || a - b;
@@ -23820,7 +23844,7 @@ function cntRowsHTML290(ic, editable, shown){
     const l = ic.lines[idx];
     const [dLbl,dCls] = countDiffLabel(l);
     const live = countLiveQty(l), done = cntDone290(l);
-    const base = done ? Number(l.systemQty||0) : live, changed = done && live !== base;   /* م291 */
+    const base = countShownQty(ic, l), changed = editable && done && live !== base;   /* م291 · م367: في المقفول الرصيد اتغيّر بالتسوية نفسها */
     const go = `cntConfirm290('${l.partId}','set','cq_${idx}',(document.getElementById('cq_${idx}')||{}).value)`;
     return `<tr data-pid="${escAttr(l.partId)}"${done ? ' style="background:rgba(64,192,87,.07)"' : ''}>
       <td class="muted">${n + 1}</td><td class="muted">${escNote(l.sku||'—')}</td><td>${escNote(l.name)}${cntAddedTag301(l)}${done && l.countedAt ? `<div class="muted" style="font-size:10.5px">✓ اتعدّ ${fmtDateTime(l.countedAt)}${l.countedBy ? ' · ' + escNote(l.countedBy) : ''}</div>` : ''}</td>
@@ -31185,7 +31209,7 @@ function renderExpenseReport(){
     🧾 سداد موردين كاش: <b>${money(supPaid125)}</b>
     <span class="muted">— تكلفة القطع والشغل الخارجي بتتحسب في الربحية</span>
   </div>`:''}
-  ${extWorkNote352(range)}
+  ${extSec366(range, null, 'xwOpen352()')}
   <div class="grid g2" style="margin-bottom:22px">
     ${stat(money(thisM),'مصروفات هذا الشهر')}
     ${stat((diff>=0?'▲ +':'▼ ')+money(Math.abs(diff)),'الفرق عن الشهر الماضي ('+money(lastM)+')', diff>0)}
@@ -32121,14 +32145,42 @@ function xwByType351(rows){
   return [...m].map(([type, L])=>Object.assign({ type }, xwSum351(L))).sort((a, b)=>(a.type === '-' ? 1 : 0) - (b.type === '-' ? 1 : 0) || b.sell - a.sell);
 }
 const XW_NOTYPE351 = 'من غير نوع (بنود قديمة)';
-/* م352: سطر الشغل الخارجي في «📊 تقارير المصروفات» — نفس رقم «اتكلفنا» في التقرير لنفس الفترة، بره إجمالي المصروفات. التكلفة بـ rep.profit زي التقرير. */
-function extWorkNote352(range){
-  const L = can('rep.profit') ? xwRows351(range) : [];
-  if(!L.length) return '';
-  const cost = who=>money(xwSum351(L.filter(r=>who === undefined || (r.who === NO_ACC351) === who)).cost);
-  return `<div class="card" style="margin-bottom:20px;padding:10px 14px;font-size:12.5px"><b>🏭 الشغل الخارجي على العربيات في نفس الفترة:</b> <b>${cost()}</b> (عددها ${L.length}) — على موردين <b>${cost(false)}</b> · ${NO_ACC351} <b>${cost(true)}</b>
-    <span class="muted">— للعلم بس ومابيتجمعش على الإجمالي، تكلفته متحسبة في ربح الأوامر. اللي اتدفع منه ${NO_ACC351} ظاهر تحت في «اعمال خارجية».</span>
-    ${canScreen('reports') && can('rep.financial') ? '<button class="btn btn-sm" style="margin-top:6px" onclick="xwOpen352()">🏭 التفاصيل</button>' : ''}</div>`;
+/* م352 ⇐ م366 (سيف 27/12): 🏭 الشغل الخارجي في تقرير المصاريف — اتعمل بكام · اتفوتر منه كام · لسه في الورشة كام.
+   عرض بس وبره أي إجمالي: تكلفته بتتخصم من ربح الأمر، فجمعه على المصاريف = خصم مرتين. بـ rep.profit زي تقرير الشغل الخارجي.
+   اتعمل = تقرير الشغل الخارجي · اتفوتر = «تكلفة أعمال خارجية» في التقارير + late (فرق سعر اتأكد بعد الفاتورة، متسجل في المصاريف يومها) · في الورشة = عمود «أعمال خارجية» في «تحت التشغيل».
+   rs = repStats(range) لو محسوبة. extra = مصاريف متربطة بأوامر مفتوحة من غير بند (م348). */
+function extSum366(range, rs){
+  rs = rs || repStats(range);
+  const ix = expLinkIndex329(), kind = new Map(DB.purchases.map(p=>[p.id, p.extKind])), open = new Map(DB.jobs.filter(isOpenJob).map(j=>[j.id, j]));
+  const work = e=>e.extAdj ? kind.get(e.extAdjPur) === 'ext_work' : expLinks348(e).some(l=>{ const t = l.link.itemId && jobLinkTarget329(l.link); return !!t && t.item.kind === 'ext_work'; });
+  const late = _r2_207(DB.expenses.reduce((t, e)=>e && inPeriod(e.date, range) && work(e) ? t + expInPL309(e, ix) - (Number(((e.jobSplit || {}).rest || {}).amt) || 0) : t, 0));
+  const all = xwRows351({ from:new Date(0), to:new Date(8.64e15) }), rows = all.filter(r=>open.has(r.job.id)).reverse();   /* الأقدم الأول */
+  const cost = _r2_207(rs.cost.extWork + late), sell = _r2_207(rs.sales.ext_work), shop = _r2_207([...open.values()].reduce((t, j)=>t + jobExt348(j, ix).ext_work, 0));
+  return { done:xwSum351(all.filter(r=>inPeriod(r.at, range))), direct:all.some(r=>r.who === NO_ACC351 && inPeriod(r.at, range)), cost, sell, late, profit:_r2_207(sell - cost),
+    shop:{ rows, cost:shop, extra:_r2_207(shop - rows.reduce((t, r)=>t + jobLinkCost329(r.it), 0)) } };
+}
+/* go = اللي بيتفتح مع «التفاصيل» */
+function extSec366(range, rs, go){
+  if(!can('rep.profit')) return '';
+  const x = extSum366(range, rs), S = x.shop, sub = t=>`<div class="muted" style="font-size:12px;font-weight:400;line-height:1.7;margin-top:2px">${t}</div>`, jobs = canScreen('jobs');
+  if(!x.done.n && !S.rows.length && [x.cost, x.sell, S.cost].every(v=>Math.abs(v) < 0.005)) return '';
+  const row = r=>{ const d = Math.floor((Date.now() - new Date(r.at)) / 864e5), no = '#' + _joEsc(r.job.jobNo); return `<tr><td style="white-space:nowrap">${fmtDate(r.at)}<div class="muted" style="font-size:11.5px">${d > 0 ? 'من ' + d + ' يوم' : 'النهارده'}</div></td>
+      <td>${jobs ? `<a style="cursor:pointer;color:var(--accent);font-weight:700" onclick="openJobDetail('${_joEsc(r.job.id)}')">${no}</a>` : `<b>${no}</b>`}</td><td>${_joEsc(carLabel(r.car))} · <b>${_joEsc(r.car.plate || '—')}</b><div class="muted" style="font-size:11.5px">${_joEsc(r.cust)}</div></td>
+      <td>${_joEsc(r.it.name || '—')}</td><td>${_joEsc(r.who)}</td><td style="white-space:nowrap;font-weight:800">${money(jobLinkCost329(r.it))}</td><td><span class="tag ${XW_PAY351[r.pay][1]}" style="font-size:10.5px">${XW_PAY351[r.pay][0]}</span></td></tr>`; };
+  return `<div class="section-head" style="flex-wrap:wrap;gap:10px"><h3>🏭 الشغل الخارجي على العربيات</h3>${go && canScreen('reports') && can('rep.financial') ? `<button class="btn btn-sm" onclick="${go}">🏭 التفاصيل</button>` : ''}</div>
+  <div class="grid g3" style="margin-bottom:10px">
+    ${stat(money(x.done.cost), 'اتعمل في الفترة' + sub('عدده ' + x.done.n))}
+    ${stat(money(x.cost), 'اتفوتر في الفترة' + sub('اتباع بـ ' + money(x.sell) + ' · ' + (x.profit < 0 ? 'خسرنا ' : 'كسبنا ') + money(Math.abs(x.profit)) + (x.late ? '<br>منها فرق سعر اتأكد بعد الفاتورة ' + money(x.late) : '')))}
+    ${stat(money(S.cost), 'لسه في الورشة دلوقتي' + sub('عدده ' + S.rows.length + ' — لسه ماتفوترش'))}
+  </div>
+  <div class="muted" style="font-size:12.5px;line-height:1.8;margin:0 2px 10px">للعلم بس، ومابيتجمعش على إجمالي المصروفات: تكلفته بتتخصم من ربح الأمر مع الفاتورة.${x.direct ? ' اللي اتدفع ' + NO_ACC351 + ' ظاهر لوحده في بند «اعمال خارجية».' : ''} ممكن شغل يتعمل في شهر ويتفوتر في اللي بعده. البيع قبل خصم الفاتورة.</div>
+  ${S.rows.length || S.extra > 0.005 ? `<details class="card" style="margin-bottom:20px;padding:12px 16px"><summary style="cursor:pointer;font-weight:700">إيه اللي لسه في الورشة؟ (${S.rows.length}) — ${money(S.cost)}</summary><div style="overflow-x:auto;margin-top:10px"><table><thead><tr><th>من إمتى</th><th>الأمر</th><th>العربية</th><th>الشغل</th><th>مين عمله</th><th>التكلفة</th><th>الدفع</th></tr></thead><tbody>${S.rows.map(row).join('')}</tbody></table></div>${S.extra > 0.005 ? `<div class="muted" style="font-size:12.5px;margin-top:8px">+ مصاريف متربطة بأوامر من غير بند: ${money(S.extra)}</div>` : ''}</details>` : ''}<!--/366-->`;
+}
+/* نفس الأرقام للطباعة والـ Excel */
+function extRows366(ctx){
+  if(!can('rep.profit')) return [];
+  const x = extSum366(ctx.range, ctx.cur);
+  return [['اتعمل في الفترة (عدده ' + x.done.n + ')', x.done.cost], ['اتفوتر: كلفنا', x.cost], ['اتفوتر: اتباع بـ', x.sell], ['اتفوتر: كسبنا', x.profit], ['لسه في الورشة دلوقتي (عدده ' + x.shop.rows.length + ')', x.shop.cost]];
 }
 function xwOpen352(){
   repPeriod = { preset:expensePeriod.preset, from:expensePeriod.from, to:expensePeriod.to }; repView = 'extwork'; _xw351 = { q:'', type:'', who:'', pay:'' };
@@ -32695,6 +32747,7 @@ function renderRepExpenses(ctx){
   <div class="card" style="padding:6px 8px;margin-bottom:24px"><div class="no-rt" style="overflow-x:auto"><table class="rep-pl" style="min-width:620px">
     <thead><tr><th>البند</th><th>الفترة دي</th><th>${repPrevName()}</th><th>الفرق</th><th>من المصاريف</th></tr></thead>
     <tbody>${tbody}</tbody></table></div></div>
+  ${extSec366(ctx.range, cur, "setRepView('extwork')")}
   <div class="section-head"><h3>فلوس طلعت من الخزنة بس مش مصاريف</h3></div>
   <div class="muted" style="font-size:12.5px;margin:-6px 2px 10px">خرجت من الخزنة بس مش مصاريف: مش داخلة في إجمالي المصاريف فوق ولا في نسبة المصاريف من المبيعات</div>
   <div class="card" style="padding:6px 8px;margin-bottom:24px"><div class="no-rt" style="overflow-x:auto"><table class="rep-pl" style="min-width:520px">
@@ -32720,6 +32773,7 @@ function repExpCSV(cur, prev, meta){
   out.push(['الإجمالي', r2(total), pt===null ? '' : r2(pt), pt===null ? '' : r2(total - pt), total > 0 ? 100 : '']);
   out.push([], ['فلوس طلعت من الخزنة بس مش مصاريف', 'الفترة دي', repPrevName(), 'الفرق', '']);
   repExpOutflows(cur, prev).forEach(r=>out.push([r.label, r2(r.c), r.p===null ? '' : r2(r.p), r.p===null ? '' : r2(r.c - r.p), '']));
+  if(meta && meta.ext && meta.ext.length){ out.push([], ['الشغل الخارجي على العربيات (للعلم — مش داخل في الإجمالي)', 'الفترة دي', '', '', '']); meta.ext.forEach(([l, v])=>out.push([l, r2(v), '', '', ''])); }   /* م366 */
   return _repCSV(out);
 }
 
@@ -32734,11 +32788,15 @@ function repExpPrintHTML(ctx){
     return `<tr${grp ? ' style="font-weight:bold;background:#f3f3f3"' : ''}><td style="padding-right:${grp ? 8 : 26}px">${escNote(r.label)}${r.invest ? ' 💼' : ''}</td><td>${_repM(r.c)}</td><td>${has ? _repM(r.p) : '—'}</td><td>${has ? _repDeltaTxt(r.c, r.p, money) : '—'}</td><td>${total > 0 ? _repPct(r.c/total*100) : '—'}</td></tr>`;
   }).join('');
   const outTR = repExpOutflows(cur, prev).map(r=>`<tr><td>${r.label}</td><td>${_repM(r.c)}</td><td>${has ? _repM(r.p) : '—'}</td><td>${has ? _repDeltaTxt(r.c, r.p, money) : '—'}</td></tr>`).join('');
+  const extTR = extRows366(ctx).map(([l, v])=>`<tr><td>${l}</td><td>${_repM(v)}</td></tr>`).join('');   /* م366 */
   return `<style>@page{size:A4;margin:12mm}</style><div style="padding:10px">
     <h3 style="margin:0 0 4px">💸 تقرير المصاريف — ${escNote(title)}</h3>
     <div style="font-size:12px;color:#555;margin-bottom:10px">${escNote((DB.settings && DB.settings.centerName) || 'Masters Auto Service')} — ${escNote(cmpLine)} · بواسطة ${escNote(actorName())}<br>إجمالي المصاريف: ${_repM(total)}${has ? ' (كان '+_repM(prev.exp.total)+')' : ''} · المصاريف من المبيعات: ${rc !== null ? _repPct(rc) : '—'} · المصاريف الاستثمارية (💼) داخلة في الإجمالي</div>
     <table><thead><tr><th>البند</th><th>الفترة دي</th><th>${repPrevName()}</th><th>الفرق</th><th>من المصاريف</th></tr></thead><tbody>${trs || '<tr><td colspan="5">مفيش مصاريف في الفترة دي</td></tr>'}
       <tr style="font-weight:bold;background:#eee"><td>الإجمالي</td><td>${_repM(total)}</td><td>${has ? _repM(prev.exp.total) : '—'}</td><td>${has ? _repDeltaTxt(total, prev.exp.total, money) : '—'}</td><td>${total > 0 ? _repPct(100) : '—'}</td></tr></tbody></table>
+    ${extTR ? `<h4 style="margin:16px 0 0">🏭 الشغل الخارجي على العربيات</h4>
+    <div style="font-size:11px;color:#555;margin-bottom:4px">للعلم — مش داخل في إجمالي المصاريف: تكلفته بتتخصم من ربح الأمر مع الفاتورة</div>
+    <table style="max-width:700px"><thead><tr><th>البند</th><th>الفترة دي</th></tr></thead><tbody>${extTR}</tbody></table>` : ''}
     <h4 style="margin:16px 0 0">فلوس طلعت من الخزنة بس مش مصاريف</h4>
     <div style="font-size:11px;color:#555;margin-bottom:4px">مش داخلة في إجمالي المصاريف ولا في نسبة المصاريف من المبيعات</div>
     <table style="max-width:700px"><thead><tr><th>البند</th><th>الفترة دي</th><th>${repPrevName()}</th><th>الفرق</th></tr></thead><tbody>${outTR}</tbody></table>
@@ -32754,7 +32812,7 @@ function printRepExp(now){
 function exportRepExpXLSX(now){
   if(!can('rep.financial')){ toast('تقرير المصاريف محتاج صلاحية «التقارير المالية»', true); return; }
   const ctx = repCtx(now), label = repPeriodTitle(repPeriod, ctx.range);
-  const csv = repExpCSV(ctx.cur, ctx.prev, { title:'تقرير المصاريف', period:label, compare: ctx.cmp ? 'مقارنة بـ '+ctx.cmp.label : 'من غير مقارنة' });
+  const csv = repExpCSV(ctx.cur, ctx.prev, { title:'تقرير المصاريف', period:label, compare: ctx.cmp ? 'مقارنة بـ '+ctx.cmp.label : 'من غير مقارنة', ext:extRows366(ctx) });
   downloadXLSXFromCSV(('تقرير المصاريف — '+label).replace(/[\\/:*?"<>|]/g, '-'), csv);
   logAction('⬇ تصدير Excel لتقرير المصاريف — '+label);
   toast('اتصدّر ملف Excel — تقرير المصاريف');
