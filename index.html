@@ -963,6 +963,60 @@ table.rt tr{border-radius:24px;padding:12px 18px;margin-bottom:8px}table.rt td{b
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation-duration:.01ms!important}}
 }
 @media screen{.pin-row .login-go{width:auto!important}.pin-row input{flex:1;min-width:0}}
+/* ===== م370: الموبايل والتابلت ===== */
+@media screen{
+.cq370{display:flex;gap:6px;align-items:center}.cq370 .f{padding:6px 10px;min-width:100px;text-align:center}.cq370 .btn{flex:none;min-width:46px}
+input[type=number].f,input[inputmode=decimal].f,input[type=date].f{padding-inline:9px}   /* الحشو 17 كان بياكل الرقم في الخانات الصغيرة */
+input:placeholder-shown{text-overflow:ellipsis}
+.est-f b{white-space:normal;overflow-wrap:anywhere}
+.emp-period select.f{max-width:none;flex:1 1 220px}
+.ap-line .f:not(:first-child){padding-inline:5px;text-align:center}.ap-line{grid-template-columns:minmax(0,1fr) 64px 92px auto}
+.est-r .f{padding-inline:6px}.est-rw{grid-template-columns:20px minmax(0,1.4fr) 72px minmax(0,1fr) 36px}.est-lw{grid-template-columns:20px minmax(0,1fr) 96px 36px}
+.cu370 .cr370{flex:none;flex-wrap:nowrap!important}
+}
+@media screen and (pointer:coarse){
+input:not(#cntCardQty):not(.pin-row input),select,textarea{font-size:16px!important}   /* أقل من 16 ⇐ الآيفون بيكبّر الصفحة أول ما تدوس على الخانة */
+select.f{padding-inline:12px}
+input[type=checkbox],input[type=radio]{width:20px;height:20px;vertical-align:middle;flex:none}
+.stat-eye,.ds9 button,.rep-twist,.permrow span[onclick]{position:relative}.stat-card .stat-eye{position:absolute}
+.stat-eye:after,.ds9 button:after,.rep-twist:after,.permrow span[onclick]:after{content:'';position:absolute;inset:-11px 0}   /* مساحة الدوس أكبر من الشكل */
+.stl button:not(.p4):after{content:'';position:absolute;inset:-15px 0}
+}
+/* التابلت: الجدول كله باين من غير ما تزحلقه على الجنب */
+@media screen and (min-width:701px) and (max-width:1250px){
+.content table:not(.tb9) :is(th,td),.modal table:not(.tb9) :is(th,td){padding-inline:5px}
+.tb9 td{white-space:normal}.tb9 .pl9{white-space:nowrap}
+#expTableBody :is(td:not(:first-child),.tag,td div,td b){white-space:normal!important}#expTableBody td:nth-child(4){min-width:92px}#expTableBody td:nth-child(9){min-width:80px}.row-actions{min-width:178px}.ti9 .ls9{flex-wrap:wrap;gap:5px}.ti9 .ls9 .pl9{min-width:0}
+}
+@media screen and (min-width:701px) and (max-width:900px){.card:has(>table){padding-inline:8px}.grid.g3>.stat-card:last-child:nth-child(odd){grid-column:1/-1}}
+@media screen and (max-width:700px){
+#cntBody290 tr[data-pid]{display:grid;grid-template-columns:auto auto 1fr;column-gap:14px;padding:16px 16px 14px}
+#cntBody290 tr[data-pid] td{display:block;width:auto;border:0;padding:0;text-align:right;font-size:13px}
+#cntBody290 tr[data-pid] td:before{display:none}
+#cntBody290 tr[data-pid] td:nth-child(1){display:none}
+#cntBody290 tr[data-pid] td:nth-child(3){grid-area:1/1/2/-1;font-size:16px;line-height:1.5;margin-bottom:3px}
+#cntBody290 tr[data-pid] td:nth-child(6){grid-area:3/1/4/3;margin-top:9px;font-size:16px}
+#cntBody290 tr[data-pid] td:nth-child(6):before{display:block;float:none;max-width:none;margin:0;font-size:12px}
+#cntBody290 tr[data-pid] td:nth-child(7){grid-area:4/1/5/-1;width:auto!important;margin-top:9px}
+#cntBody290 tr[data-pid] td:nth-child(8){grid-area:3/3/4/4;align-self:end;text-align:left}
+#cntBody290 .cq370{gap:8px}#cntBody290 .cq370 .f{flex:1;min-width:0;height:56px;border-radius:18px;font-size:24px!important;font-weight:500}#cntBody290 .cq370 .f::placeholder{font-size:16px;font-weight:300}#cntBody290 .cq370 .btn{width:84px;height:56px;border-radius:18px;font-size:22px;margin:0}
+.content .card:has(>table.rt:only-child){padding:0;background:none;border:0;box-shadow:none}   /* كارت جوه كارت كان بياكل عرض الشاشة */
+.m-bottomnav .m-scan{flex:0 0 50px;margin-inline:3px}body .m-bottomnav{padding:0 5px}
+table.rt td{white-space:normal!important;overflow-wrap:anywhere}
+.tl9 select.f{flex:1 1 40%}
+.bal-cards{display:grid;grid-template-columns:1fr 1fr;overflow:visible;padding:0}.bal-card{min-width:0;padding:12px 13px}.bal-num{font-size:18px}.bal-card .muted{white-space:normal}
+.cu370>.flex-between{flex-direction:column;align-items:stretch;gap:10px}.cu370 .cb370{flex-wrap:nowrap!important}.cu370 .cb370 .btn:first-child{flex:1}
+.rr370{flex-wrap:wrap}.rr370 .f{flex:1 1 100%!important}.rr370 label{flex:1}
+.jl9 small{white-space:normal}
+.grid:is(.g2,.g3,.g4):has(>.stat-card):not(:has(>:not(.stat-card))):not(:has(svg)){grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}   /* كروت الأرقام اتنين في السطر ⇐ القايمة قريبة */
+.grid:is(.g2,.g3,.g4):not(:has(svg))>.stat-card{padding:14px;min-height:92px;border-radius:20px}.grid:is(.g2,.g3,.g4):not(:has(svg))>.stat-card .num{font-size:20px;letter-spacing:-.5px}.grid:is(.g2,.g3,.g4):not(:has(svg))>.stat-card .lbl{font-size:12.5px;padding-left:22px}
+.grid:is(.g2,.g3,.g4):not(:has(svg))>.stat-card:last-child:nth-child(odd){grid-column:1/-1}.ap-line{grid-template-columns:1fr 58px 80px auto}
+.rep-pl{min-width:0!important}.rep-pl :is(td,th){padding:8px 3px;font-size:12px}.rep-pl td:nth-child(n+4),.rep-pl td:nth-child(n+4) .rep-sub{font-size:11px}.rep-pl td:nth-child(4){white-space:normal;min-width:78px}
+.rep-pl :is(td,th):first-child{min-width:90px;position:sticky;right:0;z-index:1;background:var(--surface)}.rep-pl tr[style*=background]>td:first-child{background:inherit}   /* اسم البند ثابت لو الأرقام اتزحلقت */
+.rep-dr{min-width:0!important}.rep-dr :is(td,th){padding:7px 4px;font-size:12px}
+}
+
+/* ===== نهاية م370 ===== */
 </style>
 </head>
 <body>
@@ -3147,7 +3201,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v366';
+const APP_VERSION = 'v369';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -3345,7 +3399,7 @@ const SCREEN_ACTIONS336 = {
   customers:['customers.create','customers.edit','cars.edit','jobs.create','customers.archive','cars.archive','customers.delete','cars.delete'],
   custservice:['cs.history','cs.report','cs.satisfy','cs.complaint','cs.followup','cs.resolve'],
   jobs:['jobs.create','jobs.edit','jobs.status','jobs.item_delete','jobs.print','jobs.cancel','jobs.deposit','jobs.deposit_refund','jobs.ci_edit','jobs.ci_delete',
-    'tc.view','tc.write','tc.send','est.write','est.request','inv.job_pin','inv.issue','bill.create','bill.discount','bill.collect','bill.print','bill.refund','customers.create','exp.ext_fix','rep.profit'],
+    'tc.view','tc.write','tc.send','est.write','est.request','inv.job_pin','inv.issue','inv.scrap','bill.create','bill.discount','bill.collect','bill.print','bill.refund','customers.create','exp.ext_fix','rep.profit'],
   estimates:['est.write','est.approve','est.price','est.prepare','est.request','inv.issue','inv.res_release','jobs.print'],
   openjobs:['wip.create','wip.view','wip.export','wip.delete'],
   empcustody:['empc.manage','empc.settle','empc.edit','empc.delete','empc.transfer'],
@@ -5918,11 +5972,10 @@ function rtLabelTables(root){
     });
   }catch(e){}
 }
-let _rtT234 = null;
 function rtLabelInit(){
   try{
     if(typeof MutationObserver === 'undefined' || !document.body) return;
-    const go = ()=>{ clearTimeout(_rtT234); _rtT234 = setTimeout(()=>rtLabelTables(document), 60); };
+    const go = ()=>rtLabelTables(document);   /* م370: المراقب بيتنده قبل الرسم ⇐ من غير وميض */
     new MutationObserver(go).observe(document.body, { childList:true, subtree:true });
     window.addEventListener('resize', go);
     window.addEventListener('orientationchange', go);
@@ -6471,7 +6524,7 @@ function customerCard(c, q){
   const archivedCars = DB.cars.filter(x=>x.customerId===c.id && x.archived).length;
   const isOwner = can('customers.archive');
   return `
-  <div class="card" style="${c.archived?'opacity:.6':''}">
+  <div class="card cu370" style="${c.archived?'opacity:.6':''}">
     <div class="flex-between">
       <div>
         <div style="font-weight:800;font-size:15px">${hl286(c.name, q)} ${c.archived?'<span class="muted" style="font-size:11px">🗄️ أرشيف</span>':''}</div>
@@ -6480,7 +6533,7 @@ function customerCard(c, q){
           ['رقم أمر شغل', custJobNos286(c.id)], ['الشاسيه', allCars.map(x=>x.vin).filter(Boolean).join(' · ')], ['اللون', allCars.map(x=>x.color).filter(Boolean).join(' · ')], ['النوع', c.custType],
           ['عربية مؤرشفة', DB.cars.filter(x=>x.customerId===c.id && x.archived).map(x=>x.plate).filter(Boolean).join(' · ')]]) : ''}
       </div>
-      <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+      <div class="cb370" style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
         <button class="btn btn-sm" onclick="openCustomerHistory('${c.id}')">سجل العميل</button>
         ${c.archived||!can('customers.create')?'':`<button class="btn btn-sm" onclick="openAddCarModal('${c.id}')">${ICONS.plus} سيارة</button>`}
         ${isOwner?`<button class="btn btn-sm" onclick="archiveCustomer('${c.id}')">${c.archived?'↩️ رجّع':'🗄️'}</button>`:''}
@@ -6491,7 +6544,7 @@ function customerCard(c, q){
       ${cars.length? cars.map(car=>`
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;background:var(--surface-2);padding:8px 10px;border-radius:8px;font-size:12.5px">
           <span>${hlPlate286(car.plate||'—', q)} — ${hl286(carLabel(car), q)}</span>
-          <span style="display:flex;gap:4px;flex-wrap:wrap">
+          <span class="cr370" style="display:flex;gap:4px;flex-wrap:wrap">
             ${c.archived||!can('jobs.create')?'':`<button class="btn btn-sm btn-accent" onclick="openNewJobModal('${car.id}')">أمر شغل</button>`}
             ${(can('cars.delete')||can('cars.archive'))?`<button class="btn btn-sm" title="حذف أو أرشفة السيارة" onclick="openRemoveCarModal('${car.id}')">🗑</button>`:''}
           </span>
@@ -7656,6 +7709,33 @@ function techOptionsHTML(selectedId){
   return `<option value="">— اختار الفني —</option>` +
     list.map(e=>`<option value="${e.id}" ${selectedId===e.id?'selected':''}>${e.name} — #${e.empNo||'—'} — ${e.job||'—'}</option>`).join('');
 }
+/* ============ م369 (سيف 28/12): «المصنعيات تتضاف عادي… بس الفاتورة ماتتقفلش غير باسم صنايعي» ============
+   عشان الحوافز وكل فني دخّل كام. الأعمال الخارجية والقطع برّه القاعدة، والتكلفة الصفر مسموحة (قراره). */
+function noTech369(job){ return (job.items || []).filter(it=>it && it.kind==='service' && techKeyOf(it, job)==='غير محدد'); }
+/* الفنيين الأول وبعدهم باقي الموظفين: «كشف بيع وشراء» ممكن يعمله مهندس، واللي ساب الشغل شغله لسه باسمه */
+function techAllOpts369(sel){
+  const live = e=>e.status==='نشط' ? 0 : 1, rest = DB.employees.filter(e=>!isTechEmployee(e)).sort((a, b)=>live(a) - live(b) || cmpName(a, b));
+  return techOptionsHTML(sel) + (rest.length ? `<optgroup label="موظفين تانيين">${rest.map(e=>`<option value="${e.id}" ${sel===e.id?'selected':''}>${_joEsc(e.name)} — ${_joEsc(e.job || '—')}${live(e) ? ' (مش شغال دلوقتي)' : ''}</option>`).join('')}</optgroup>` : '');
+}
+const TECH_SS369 = 'data-ss data-ss-ph="🔎 اكتب جزء من اسم الفني…" data-ss-empty="مفيش حد بالاسم ده"';
+/* نافذة الفاتورة: يختار الفني لكل مصنعية ناقصة من مكانه */
+function noTechHTML369(job){
+  const l = noTech369(job), ed = can('jobs.edit');
+  return !l.length ? '' : `<div class="card" style="border-right:3px solid var(--danger);padding:8px 10px;margin-top:8px;font-size:12.5px">
+      👨‍🔧 <b>مين عمل الشغل ده؟</b> الفاتورة ماتطلعش غير لما كل مصنعية يبقى عليها اسم فني.
+      ${l.map(it=>`<div class="form-row" style="margin:8px 0 0"><label class="f-label">${_joEsc(it.name)} — ${money(it.qty*it.unitPrice)}</label>${ed ? `<select class="f" id="tc369_${it.id}" ${TECH_SS369}>${techAllOpts369()}</select>` : ''}</div>`).join('')}
+      <div class="muted" style="font-size:11.5px;margin-top:6px">${ed ? 'البند مش شغل فني عندنا (خراطة بره، قطعة، بنزين)؟ امسحه من الأمر وسجّله «أعمال خارجية» أو «قطعة غيار خارجية».' : 'مالكش صلاحية تعديل الأمر — خلّي اللي بيسجّل البنود يحدد الفني الأول.'}</div></div>`;
+}
+/* اللي اتختار في النافذة: Map رقم البند ⇐ الفني · null = لسه فيه مصنعية ناقصة (والرسالة اتقالت) */
+function techPicks369(job){
+  const l = noTech369(job), el = it=>can('jobs.edit') ? document.getElementById('tc369_' + it.id) : null, miss = l.filter(it=>!(el(it) || {}).value);
+  if(!miss.length) return new Map(l.map(it=>[it.id, el(it).value]));
+  if(can('jobs.edit') && miss.some(it=>!el(it))){   // وصلت من جهاز تاني والنافذة مفتوحة ⇐ يفتحها من جديد بالإجمالي الجديد (ماتترسمش لوحدها: الخصم اللي كتبه هيضيع في السكوت)
+    toast('اتضافت مصنعية من جهاز تاني: «' + miss.find(it=>!el(it)).name + '» — افتح الفاتورة تاني وراجع الإجمالي', true); closeModal(); refreshContent(); return null;
+  }
+  toast('«' + miss[0].name + '»' + (miss.length > 1 ? ' و' + (miss.length - 1) + ' كمان' : '') + ' من غير فني — ' + (can('jobs.edit') ? 'اختار اسمه وبعدين اصدر الفاتورة' : 'خلّي اللي بيسجّل البنود يحدده الأول'), true);
+  return null;
+}
 /* المفتاح الثابت للفني: الـ ID لو موجود، وإلا الاسم القديم (توافق مع السجلات القديمة) */
 function techKeyOf(it, job){
   const id = (it && it.technicianId) || (job && job.technicianId);
@@ -7960,14 +8040,15 @@ function jobDetailHTML(jobId){
       // الملاحظة 41: التعديل والحذف صلاحيتان مستقلتان
       const closed179 = isJobClosed(job);   /* م179ج: بعد الفوترة/الإلغاء البنود للقراءة بس */
       const canEditIt = !closed179 && can('jobs.edit'), canDelIt = !closed179 && can('jobs.item_delete');
-      const hasActCol = canEditIt || canDelIt;
+      const canCtr368 = !closed179 && can('inv.scrap') && lines264.some(it=>it.kind==='part' && it.partId);   /* م368 */
+      const hasActCol = canEditIt || canDelIt || canCtr368;
       const cols = hasActCol ? 5 : 4;
       const stamps201 = jobItemStamps(job);   /* م201 */
       const lt361 = new Map((can('rep.profit') && jobProfitView(job).late || []).map(l=>[l.id, l]));   /* م361 */
       const ix329 = can('rep.profit') ? expLinkIndex329() : null;   /* م329: اتدفع ولا لأ (نفس صلاحية التكلفة) */
       const rowHTML = it => `
         <tr class="it-main"><td>${it.name} <span class="muted" style="font-size:11px">(${kindLabel(it)}${it.workType ? ' · ' + _joEsc(extTypeOf351(it.workType)) : ''})</span>${stockNameHTML(it)}
-        ${it.kind==='service' && (it.technicianId || it.technician) ? `<div style="font-size:11px;color:var(--accent)">👨‍🔧 الفني: ${itemTechLabel(it, job)}</div>` : ''}
+        ${it.kind==='service' && (it.technicianId || it.technician) ? `<div style="font-size:11px;color:var(--accent)">👨‍🔧 الفني: ${itemTechLabel(it, job)}</div>` : ''}${closed179 || !noTech369({ ...job, items:[it] }).length ? '' : canEditIt ? `<div><button class="btn btn-sm" style="color:var(--danger)" onclick="openEditJobItemModal('${job.id}','${it.id}')">👨‍🔧 من غير فني — اختاره</button></div>` : `<div style="font-size:11px;color:var(--danger)">👨‍🔧 من غير فني</div>`}
         ${(it.kind==='ext_part'||it.kind==='ext_work') && can('rep.profit') ? `<div class="muted" style="font-size:11px">${it.supplierId?('المورد: '+supName(extSup341(job, (job.items||[]).find(x=>x && x.id===it.id) || it))+' · '):''}التكلفة: ${lt361.has(it.id) ? lateTxt361(lt361.get(it.id)) : money(it.costPrice||0)}${it.payMethod && !extPay363(job, it) ? ' · ' + it.payMethod : ''}</div>${jobExtPaidHTML329(job, it, ix329)}${extFixBtn341(job, it, ix329)}` : ''}${extRevTag354(job, it)}
         ${it.kind==='part' && it.costPrice!==undefined && can('rep.profit') ? `<div class="muted" style="font-size:11px">سعر الشراء: ${money(it.costPrice)}</div>` : ''}
         </td>
@@ -7975,6 +8056,7 @@ function jobDetailHTML(jobId){
         ${hasActCol ? `<td style="white-space:nowrap">
           ${canEditIt ? `<button class="btn btn-sm" onclick="openEditJobItemModal('${job.id}','${it.id}')">تعديل</button>` : ''}
           ${canDelIt ? `<button class="btn btn-sm btn-danger" onclick="deleteJobItem('${job.id}','${it.id}')">حذف</button>` : ''}
+          ${canCtr368 && it.kind==='part' && it.partId ? `<button class="btn btn-sm" onclick="openCenterMove368('${job.id}','${it.id}')" title="باظت مننا ⇐ المركز يشيل تمنها والعميل مايشوفهاش">🔧 على المركز</button>` : ''}
         </td>` : ''}
         </tr>
         <tr class="it-stamp-tr"><td colspan="${cols}">${itemStampHTML(stamps201.get(it.id), it)}</td></tr>`;   /* م201ب: سطر كامل بعرض الجدول عشان يفضل جنب بعض */
@@ -8007,6 +8089,7 @@ function jobDetailHTML(jobId){
       <tr><td>إجمالي تكلفة المصنعيات الخارجية</td><td style="font-weight:700">${money(b.extWork)}</td></tr>
       ${b.other > 0.005 ? `<tr><td>تكلفة بنود تانية</td><td style="font-weight:700">${money(b.other)}</td></tr>` : ''}
       <tr><td>🎨 إجمالي تكلفة خامات الدهان</td><td style="font-weight:700">${money(b.paint)}</td></tr>
+      ${b.center ? `<tr><td>🔧 قطع باظت على حساب المركز</td><td style="font-weight:700;color:var(--danger)">${money(b.center)}</td></tr>` : ''}
       <tr><td style="font-weight:800">إجمالي التكلفة</td><td style="font-weight:800">${money(b.total)}</td></tr>
       ${b.discount>0?`
       <tr><td>إجمالي البيع (قبل الخصم)</td><td>${money(b.revenue)}</td></tr>
@@ -8029,6 +8112,7 @@ function jobDetailHTML(jobId){
     ${pc ? `<div class="flex-between" style="margin-top:8px"><span class="muted" style="font-size:12.5px">إجمالي تكلفة الخامات</span><span style="font-weight:800;color:var(--accent)">${money(job.internalCosts.reduce((s,ic)=>s+ic.total,0))}</span></div>` : ''}
   </div>`; })() : ''}
 
+  ${ctrBoxHTML368(job)}
   ${tcSectionHTML(job)}
   ${jobOldNotesHTML(job)}
 
@@ -11593,7 +11677,7 @@ function openEditJobItemModal(jobId, itemId){
         <div class="form-row"><label class="f-label">السعر</label><input class="f" id="editItPrice" type="number" min="0" value="${it.unitPrice}"></div>
       </div>
       <div class="form-row"><label class="f-label">الفني المنفذ</label>
-        <select class="f" id="editItTech" data-ss data-ss-ph="🔎 اكتب جزء من اسم الفني…" data-ss-empty="مفيش فني بالاسم ده">${techOptionsHTML(it.technicianId)}</select></div>
+        <select class="f" id="editItTech" ${TECH_SS369}>${techAllOpts369(it.technicianId)}</select></div>
     `}
     <button class="btn btn-accent" style="width:100%" onclick="saveEditJobItem('${jobId}','${itemId}')">حفظ التعديل</button>
   `);
@@ -12284,7 +12368,8 @@ function addJobServiceRow(jobId){
     <div class="grid g2">
       <div class="form-row"><label class="f-label">السعر</label><input class="f" id="svcPrice" type="number" min="0"></div>
       <div class="form-row"><label class="f-label">الفني المنفذ</label>
-        <select class="f" id="svcTech" data-ss data-ss-ph="🔎 اكتب جزء من اسم الفني…" data-ss-empty="مفيش فني بالاسم ده">${techOptionsHTML(job?job.technicianId:null)}</select></div>
+        <select class="f" id="svcTech" ${TECH_SS369}>${techAllOpts369(job?job.technicianId:null)}</select>
+        <div class="muted" style="font-size:11.5px;margin-top:4px">ممكن تختاره بعدين، بس الفاتورة ماتطلعش من غيره.</div></div>
     </div>
     ${noTechs?`<div class="muted" style="font-size:12px;margin-bottom:10px">⚠️ مفيش فنيين نشطين — سجّلهم في الموارد البشرية (الوظيفة لازم تكون فني/ورشة) عشان يظهروا هنا.</div>`:''}
     <div class="form-row"><label class="f-label">هل دي إعادة شغل (Rework)؟</label>
@@ -14084,6 +14169,10 @@ function mvPinnedListHTML(job){
     rows.push({ at: ic.date || null, name: ic.name, qty: ic.qty+' '+(ic.unit||''), kind: '🎨 دهان',
       stamp: ic.date ? `<div class="muted it-stamp">🕒 اتصرفت: <b>${AR_DAYS188[new Date(ic.date).getDay()]||''} ${fmtDateTime(ic.date)}</b> · ${itemAgeText(ic.date)}${ic.by?' · '+_joEsc(ic.by):''}</div>` : '' });
   });
+  ctrMoves368(job).filter(m=>ctrLeft368(m) > 0).forEach(m=>{   /* م368 */
+    rows.push({ at:m.date, name:(DB.inventory.find(p=>p.id===m.partId)||{}).name || '—', qty:ctrLeft368(m), kind:'🔧 على حساب المركز',
+      stamp:`<div class="muted it-stamp">🕒 اتصرفت: <b>${AR_DAYS188[new Date(m.date).getDay()]||''} ${fmtDateTime(m.date)}</b> · ${itemAgeText(m.date)} · ${_joEsc(moveActor(m))}</div>` });
+  });
   rows.sort((x,y)=>(y.at ? new Date(y.at).getTime() : 0) - (x.at ? new Date(x.at).getTime() : 0));
   const isNew = r => mvPinnedAt && r.at && new Date(r.at).getTime() >= mvPinnedAt - 2000;
   return `
@@ -14110,7 +14199,7 @@ function renderStockMoves(){
     ? `<div id="mvGoneBanner" style="color:var(--danger);font-size:13.5px;font-weight:800;margin-bottom:8px;border:1px solid var(--danger);border-radius:8px;padding:7px 10px;background:rgba(220,50,50,.08)">⚠️ الأمر #${g259.jobNo} اتفوتر دلوقتي (فاتورة #${g259.invNo}) — مفيش صرف عليه<div style="font-size:11.5px;font-weight:600;margin-top:3px">لو القطعة لازم تتصرف افتح أمر شغل جديد، أو اختار أمر تاني من البحث.</div></div>`
     : `<div style="color:var(--danger);font-size:12.5px;font-weight:700;margin-bottom:6px">⚠️ الأمر #${g259.jobNo} اتفوتر أو اتلغى — اختار أمر تاني</div>`);   /* م211 + م259 */
   const offBtn259 = pj ? '' : ' disabled';   /* م259: من غير أمر متثبّت أزرار الصرف معطّلة (مش باهتة بس) */
-  const jid = pj ? pj.id : '';
+  const jid = pj ? pj.id : '', ctr368 = !!pj && mvCtr368 === pj.id && can('inv.scrap');   /* م368 */
   const pcar = pj ? (DB.cars.find(c=>c.id===pj.carId)||{}) : {};
   const onLbl = pj ? ' على أمر #'+pj.jobNo+' — '+_joEsc(pcar.plate||'') : '';
   const dim = pj ? '' : 'opacity:.45;pointer-events:none';
@@ -14140,7 +14229,19 @@ function renderStockMoves(){
       </div>
       <div class="form-row"><label class="f-label">الكمية</label><input class="f" id="mvQty" type="number" min="1" value="1"></div>
     </div>
-    <button class="btn btn-accent" onclick="saveStockOut()"${offBtn259}>${ICONS.arrows} صرف القطعة${onLbl}</button>
+    ${can('inv.scrap') ? `
+    <div class="form-row"><label class="f-label">على حساب مين؟</label>
+      <select class="f" id="mvPayer" onchange="mvPayer368(this.value)"><option value="">العميل — تتحسب عليه في الفاتورة</option><option value="center" ${ctr368?'selected':''}>🔧 المركز — باظت مننا، والعميل مايشوفهاش</option></select></div>
+    <div id="mvCtrBox" class="card" style="margin-bottom:12px;border-right:3px solid var(--danger);${ctr368?'':'display:none'}">
+      <div class="grid g3">
+        <div class="form-row"><label class="f-label">السبب *</label><select class="f" id="mvCtrReason">${ctrReasonOpts368()}</select></div>
+        <div class="form-row"><label class="f-label">الفني اللي باظت معاه *</label><select class="f" id="mvCtrTech">${ctrTechOpts368()}</select></div>
+        <div class="form-row"><label class="f-label">ملاحظات داخلية (اختياري)</label><input class="f" id="mvCtrNote"></div>
+      </div>
+      <div class="muted" style="font-size:12px">تكلفتها هالك على المركز في الأمر ده. ماتسجلهاش تاني من «تسجيل هالك».</div>
+    </div>
+    <button class="btn btn-danger" id="mvOutCtr" style="${ctr368?'':'display:none'}" onclick="saveCenterIssue368()"${offBtn259}>🔧 صرف على حساب المركز${onLbl}</button>` : ''}
+    <button class="btn btn-accent" id="mvOutCust" style="${ctr368?'display:none':''}" onclick="saveStockOut()"${offBtn259}>${ICONS.arrows} صرف القطعة${onLbl}</button>
   </div>`}
   ${!canExt?'':`
   <div class="section-head"><h3 style="color:var(--accent-2)">🔩 صرف قطع غيار خارجية (شراء مباشر للعميل — بدون تكويد)</h3></div>
@@ -14447,7 +14548,7 @@ function mvRowsHTML(){
     return `<tr${m.voided ? ' class="mv-voided"' : ''}>
       <td style="white-space:nowrap">${fmtDateTime(m.date)}</td>
       <td>${nameCell}${mvVoidLineHTML(m)}</td>
-      <td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
+      <td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : isCtr368(m) ? '<span class="tag tag-cancel">'+mvTypeLbl340(m)+'</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
       <td style="font-weight:700;${qtyColor}">${qtyTxt}</td>
       <td style="white-space:nowrap">${
         /* م195 (قرار سيف): الكمية الفعلية **لايف** للصنف في المخزن دلوقتي —
@@ -14476,12 +14577,12 @@ function moveReference(m){
       if(m.retId && DB.supplierReturns.some(r=>r.id===m.retId)) return { icon:'↩', text:'مرتجع مورد', act:`openSupplierReturnDoc('${m.retId}')` };
       return { icon:'↩', text:'مرتجع مورد', act:`openMoveDetails('${m.id}')` };
     case 'customer_return':
-      return { icon:'↩', text:'مرتجع عميل'+(job?' — أمر #'+job.jobNo:''), act:`openMoveDetails('${m.id}')` };
+      return { icon:'↩', text:(m.toCenter ? 'نقل على حساب المركز' : 'مرتجع عميل')+(job?' — أمر #'+job.jobNo:''), act:`openMoveDetails('${m.id}')` };
     case 'adjustment':
       if(m.countId){ const ic=DB.inventoryCounts.find(x=>x.id===m.countId); if(ic) return { icon:'📋', text:'جرد #'+ic.countNo, act:`openCountReport('${ic.id}')` }; }
       return { icon:'⚖', text:'تسوية مخزون', act:`openMoveDetails('${m.id}')` };
     case 'scrap':
-      return { icon:'🗑', text:'هالك/تالف', act:`openMoveDetails('${m.id}')` };
+      return { icon:m.jobId ? '🔧' : '🗑', text:m.jobId ? 'على حساب المركز'+(job ? ' — أمر #'+job.jobNo : '') : 'هالك/تالف', act:`openMoveDetails('${m.id}')` };
     case 'internal_use':
       return { icon:'🏍', text:'استهلاك داخلي', act:`openMoveDetails('${m.id}')` };
     case 'transfer_in': case 'transfer_out':
@@ -14512,7 +14613,8 @@ const MOVE_TYPE_LABEL = {
   paint_out:'صرف خامات دهان', transfer_in:'تحويل وارد', transfer_out:'تحويل صادر'
 };
 /* م340: «رفض مرتجع» = حركة return بالسالب ⇐ اسمها في كل الشاشات والإكسيل */
-function mvTypeLbl340(m, table){ return m && m.type === 'return' && m.rejectOf ? '🚫 رفض مرتجع مورد (رجع المخزن)' : ((table || MOVE_TYPE_LABEL)[m && m.type] || (m && m.type)); }
+const isCtr368 = m=>!!m && (m.toCenter || (m.type === 'scrap' && !!m.jobId));
+function mvTypeLbl340(m, table){ return m && m.type === 'return' && m.rejectOf ? '🚫 رفض مرتجع مورد (رجع المخزن)' : isCtr368(m) ? (m.toCenter ? '🔁 اتنقلت من العميل للمركز' : m.revOf ? '↩ رجعت للمخزن (كانت على المركز)' : '🔧 على حساب المركز') : ((table || MOVE_TYPE_LABEL)[m && m.type] || (m && m.type)); }
 function openMoveDetails(moveId){
   const m = DB.stockMoves.find(x=>x.id===moveId);
   if(!m){ toast('الحركة غير موجودة', true); return; }
@@ -15773,6 +15875,22 @@ function crUpdateSummary(jobId){
       <tr><td class="muted">الكمية المرتجعة</td><td style="font-weight:800;${bad?'color:var(--danger)':''}">${qty}${bad?' ⚠️ (المسموح من 1 لـ '+max+')':''}</td></tr>
     </tbody></table>`;
 }
+function jobRetTag345(job, p, qty, avail){
+  const on = job.items.reduce((s, it)=>s + (it.kind === 'part' && it.partId === p.id ? it.qty + 1000 * _moves224(it).size : 0), 1000 * ((job._rm && job._rm.mv) || []).length);   // واللي على الأمر دلوقتي (الكمية وعدد الحركات) ⇐ جهاز شايف مرتجع التاني بياخد رقم جديد
+  return [job.id, p.id, crReturnedQty(job, p.id), on, qty, p._v || 0].concat(2 * qty <= avail + 1e-9 ? Math.floor(Date.now() / 12e4) : []).join('_');
+}
+function jobTake345(job, partId, qty, mvId, itId){   // itId (م368): من البند ده بس. بترجّع اللي مالقتش له بند
+  let remaining = qty;
+  job.items = job.items.filter(it=>{
+    if(remaining<=0 || it.kind!=='part' || it.partId!==partId || (itId && it.id!==itId)) return true;
+    const take = Math.min(it.qty, remaining);
+    it.qty -= take; remaining -= take;
+    (it.rets = it.rets || []).push({ moveId:mvId + '|' + it.id, qty:take, at:new Date().toISOString() });   /* م344: عشان دمج الجهازين يحسب كل مرتجع مرة واحدة */
+    if(!(it.qty > 0)){ job._rm = job._rm || {}; _rmMoves344(job, _moves224(it).keys()); }   /* م345: البند اتشال ⇐ حركاته كلها متسجلة (نفس المرتجع من جهازين مايتخصمش مرتين) */
+    return it.qty > 0;
+  });
+  return remaining;
+}
 async function saveCustomerReturn(){
   if(!(can('inv.return'))){ toast('مالكش صلاحية تسجيل مرتجعات العملاء', true); return; }   /* حارس م65 */
   const partId = (document.getElementById('crPart')||{}).value;
@@ -15804,18 +15922,9 @@ async function saveCustomerReturn(){
      لو المتاح يكفي مرتجعين زي ده ⇐ ومعاهم الوقت (كل دقيقتين): قطعة رجعت وبعد ساعات القطعة التانية من جهاز ماشافش الأولى = مرتجعين */
   const avail345 = crRemainingQty(job, partId);
   if(qty > avail345 + 1e-9){ toast('المرتجع ده اتسجل من جهاز تاني خلاص — المتاح للإرجاع دلوقتي '+avail345, true); refreshContent(); return; }
-  const on345 = job.items.reduce((s, it)=>s + (it.kind === 'part' && it.partId === partId ? it.qty + 1000 * _moves224(it).size : 0), 1000 * ((job._rm && job._rm.mv) || []).length);   // واللي على الأمر دلوقتي (الكمية وعدد الحركات) ⇐ جهاز شايف مرتجع التاني بياخد رقم جديد
-  const tag345 = [job.id, partId, crReturnedQty(job, partId), on345, qty, p._v || 0].concat(2 * qty <= avail345 + 1e-9 ? Math.floor(Date.now() / 12e4) : []).join('_');
+  const tag345 = jobRetTag345(job, p, qty, avail345);
   // 1) خصم الكمية من بنود الأمر (والبند يتشال لو وصل صفر) ← تكلفة الأمر بتتعدل تلقائياً
-  let remaining = qty; const mvCr = 'mv_cr_' + tag345;
-  job.items = job.items.filter(it=>{
-    if(remaining<=0 || it.kind!=='part' || it.partId!==partId) return true;
-    const take = Math.min(it.qty, remaining);
-    it.qty -= take; remaining -= take;
-    (it.rets = it.rets || []).push({ moveId:mvCr + '|' + it.id, qty:take, at:new Date().toISOString() });   /* م344: عشان دمج الجهازين يحسب كل مرتجع مرة واحدة */
-    if(!(it.qty > 0)){ job._rm = job._rm || {}; _rmMoves344(job, _moves224(it).keys()); }   /* م345: البند اتشال ⇐ حركاته كلها متسجلة (نفس المرتجع من جهازين مايتخصمش مرتين) */
-    return it.qty > 0;
-  });
+  const mvCr = 'mv_cr_' + tag345, remaining = jobTake345(job, partId, qty, mvCr);
   // 2) رجوع الكمية لنفس المخزن الأصلي بتاع القطعة
   p.qty += qty;
   if(_invOn305() || _invHasPend305()) _invTag305[p.id] = { op:'iop_cr_' + tag345, d:qty };
@@ -15943,7 +16052,8 @@ function workOrderReportHTML(jobId, opts){
   const extPartsCost = ip260 ? ip260.extParts : x348 ? x348.extParts : lines.filter(it=>it.kind==='ext_part').reduce((s,it)=>s+it.qty*(it.costPrice||0),0);
   const extWorkCost = ip260 ? ip260.extWork : x348 ? x348.extWork : lines.filter(it=>it.kind==='ext_work').reduce((s,it)=>s+it.qty*(it.costPrice||0),0);
   const totalRevenue = ip260 ? ip260.revenue : lines.reduce((s,it)=>s+it.qty*it.unitPrice,0);
-  const totalCost = ip260 ? ip260.total : inPartsCost + extPartsCost + extWorkCost + paintCost;
+  const ctr368 = (ip260 || x348 || {}).center || 0;   /* م368 */
+  const totalCost = ip260 ? ip260.total : inPartsCost + extPartsCost + extWorkCost + paintCost + ctr368;
   /* م129: الربحية بصافي المبيعات — الخصم بيقلل الإيراد (المعادلة الموحدة) */
   const pc129 = profitCore(totalRevenue, inv ? (inv.discount||0) : 0, totalCost);
   const paintItems = (job.internalCosts||[]).filter(ic=>ic.kind==='paint');   // م128: للنسختين
@@ -15992,7 +16102,7 @@ function workOrderReportHTML(jobId, opts){
   // نسخة بدون أرباح: للمخزن ولأي حد مالوش صلاحية الربحية (الملاحظتان 26 و32)
   if(!can('rep.profit')){
     const jobMoves = DB.stockMoves.filter(m=>m.jobId===job.id && m.type!=='out_dup').sort((a,b)=>new Date(a.date)-new Date(b.date));   /* م305 */
-    const mvLabel = (m)=> m.type==='out'?'صرف من المخزن': m.type==='ext_part'?'قطعة خارجية': m.type==='paint_out'?'خامات دهان': m.type;
+    const mvLabel = (m)=> m.type==='out'?'صرف من المخزن': m.type==='ext_part'?'قطعة خارجية': m.type==='paint_out'?'خامات دهان': mvTypeLbl340(m);
     return `
   <div class="flex-between" style="margin-bottom:10px;gap:10px;flex-wrap:wrap">
     <h3 style="margin:0">تقرير أمر الشغل #${job.jobNo}${noTag360(job)} <span class="muted" style="font-size:12px">(نسخة المخزن)</span></h3>
@@ -16073,6 +16183,7 @@ function workOrderReportHTML(jobId, opts){
   <label class="f-label">🎨 خامات الدهان (تكلفة داخلية — لا تظهر للعميل)</label>
   <table style="margin-top:6px;margin-bottom:14px"><thead><tr><th>الخامة</th><th>الكمية</th><th>التكلفة</th><th>بواسطة</th></tr></thead>
   <tbody>${paintItems.map(ic=>`<tr><td>${ic.name}</td><td>${ic.qty} ${ic.unit||''}</td><td>${money(ic.total)}</td><td class="muted" style="font-size:11.5px">${ic.by||'—'}${woPaintStamp(ic)}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${ctrBoxHTML368(job, true)}
   <div class="grid g3">
     ${stat(money(partsCost),'بيع قطع الغيار (مخزن)')}
     ${stat(money(laborCost),'المصنعية الداخلية')}
@@ -16086,6 +16197,7 @@ function workOrderReportHTML(jobId, opts){
       <tr><td>تكلفة الأعمال الخارجية</td><td>${money(extWorkCost)}</td></tr>
       ${ip260 && ip260.other > 0.005 ? `<tr><td>تكلفة بنود تانية</td><td>${money(ip260.other)}</td></tr>` : ''}
       <tr><td>🎨 تكلفة خامات الدهان</td><td>${money(paintCost)}</td></tr>
+      ${ctr368 ? `<tr><td>🔧 قطع باظت على حساب المركز</td><td>${money(ctr368)}</td></tr>` : ''}
     </tbody></table>
   </div>
   <div class="grid g3" style="margin-top:10px">
@@ -16196,16 +16308,23 @@ function jobInvoiceProfit(job){
   const pc = profitCore(gross, discount, total);
   const cmp = jobItemsVsInvoice(job.items, items);
   const saleOf = k=>items.filter(x=>x.kind === k).reduce((s, x)=>s + (Number(x.qty) || 0) * (Number(x.unitPrice) || 0), 0);
-  return withLate361({ fromInvoice:true, inv, invNo:inv.invNo, inParts, extParts, extWork, other, paint, total, revenue:pc.gross,
+  return withCtr368(withLate361({ fromInvoice:true, inv, invNo:inv.invNo, inParts, extParts, extWork, other, paint, total, revenue:pc.gross,
     discount:pc.discount, netSales:pc.net, profit:pc.profit, margin:pc.margin, saleParts:saleOf('part'), saleLabor:saleOf('service'),
-    changed:!cmp.same, diffs:cmp.diffs, extra:x348.extra }, job, items);
+    changed:!cmp.same, diffs:cmp.diffs, extra:x348.extra }, job, items), job);
 }
 /* اللي كارت الربحية بيعرضه: من الفاتورة لو الأمر متفوتر، وإلا نفس jobCostBreakdown */
 function jobProfitView(job){
   const inv = jobInvoiceOf(job);
-  if(inv && !(Array.isArray(inv.items) && inv.items.length)) return Object.assign(withLate361(jobCostBreakdown(job), job, job.items), { fromInvoice:false, oldInvoice:true, invNo:inv.invNo });
-  return jobInvoiceProfit(job) || Object.assign(withLate361(jobCostBreakdown(job), job, job.items), { fromInvoice:false });
+  if(inv && !(Array.isArray(inv.items) && inv.items.length)) return Object.assign(withCtr368(withLate361(jobCostBreakdown(job), job, job.items), job), { fromInvoice:false, oldInvoice:true, invNo:inv.invNo });
+  return jobInvoiceProfit(job) || Object.assign(withCtr368(withLate361(jobCostBreakdown(job), job, job.items), job), { fromInvoice:false });
 }
+/* م368: اللي باظ على حساب المركز في الأمر ده. ⚠️ عرض أمر واحد بس — ربح الفترات بيخصمه مرة واحدة في سطر «الهالك» */
+function withCtr368(b, job){
+  const c = ctrCost368(ctrMoves368(job)); if(Math.abs(c) < 0.005) return b;
+  const pc = profitCore(b.revenue, b.discount, b.total + c);
+  return Object.assign({}, b, { center:c, total:pc.cost, profit:pc.profit, margin:pc.margin, profitB4:b.profit }, b.late ? { profitWas:b.profitWas - c } : {});
+}
+function ctrNote368(b){ return b && b.center ? `<div style="font-size:12px;margin-top:8px;border-right:3px solid var(--danger);padding-right:8px">🔧 من غير القطع اللي باظت على المركز كان الربح هيبقى ${money(b.profitB4)}. الخسارة دي محسوبة مرة واحدة في «الهالك» في تقارير الشهر.</div>` : ''; }
 /* ============ م361 (سيف 26/12): تكلفة الأمر المتفوتر = الحقيقية، مش المكتوبة وقت الفاتورة ============
    «لما أرجع لأمر متفوتر قديم يطلع لي التكلفة مظبوطة مش وهمية». الحقيقي = إجمالي فاتورة المورد (أو اللي اتدفع فعلاً على البند).
    ⚠️ عرض أمر واحد بس: الفرق متسجل مرة واحدة في المصروفات يوم ما السعر اتأكد (extAdj · extFinal · الزيادة) ⇐ ربح شهر الفاتورة مابيتغيرش.
@@ -16246,7 +16365,7 @@ function jobProfitRows348(job, b, base){
   return row('صافي الربح (' + base + ')', b.profit, 'font-weight:800') + pct(b.profit) + tail;
 }
 /* سطر المصدر تحت كارت الربحية (+ تحذير لو سطور الأمر اتغيّرت بعد الفاتورة) */
-function jobProfitNoteHTML(b){ return jobProfitSrc361(b) + lateNote361(b); }
+function jobProfitNoteHTML(b){ return jobProfitSrc361(b) + lateNote361(b) + ctrNote368(b); }
 function jobProfitSrc361(b){
   if(b && b.oldInvoice) return `<div class="muted" style="font-size:11.5px;margin-top:8px">🧾 الفاتورة دي قديمة ومافيهاش بنود — التكلفة من أمر الشغل</div>`;
   if(!b || !b.fromInvoice) return '';
@@ -16291,7 +16410,8 @@ function openJobsTotalsHTML(filtered){
   </div>`;
 }
 function openJobsRowsHTML(filtered){
-  const t = openJobsSearch, ix = expLinkIndex329();
+  const t = openJobsSearch, ix = expLinkIndex329(), ctr368 = new Map();   /* م368 */
+  DB.stockMoves.forEach(m=>{ if(m && m.type==='scrap' && m.jobId) ctr368.set(m.jobId, (ctr368.get(m.jobId)||0) + (Number(m.qty)||0)*(Number(m.unitCost)||0)); });
   return filtered.length? filtered.map(j=>{
     const car = DB.cars.find(c=>c.id===j.carId)||{};
     const cust = DB.customers.find(c=>c.id===j.customerId)||{};
@@ -16307,7 +16427,7 @@ function openJobsRowsHTML(filtered){
       <td>${money(b.extWork)}</td>
       <td>${money(b.paint)}</td>
       <td style="font-weight:800">${money(b.total)}</td>
-      <td style="font-weight:700;${b.profit<0?'color:var(--danger)':''}">${money(b.profit)}</td>
+      <td style="font-weight:700;${b.profit<0?'color:var(--danger)':''}">${money(b.profit)}${ctr368.get(j.id) > 0.005 ? `<div style="font-size:11px;font-weight:600;color:var(--danger)">🔧 − ${money(ctr368.get(j.id))} باظ على المركز</div>` : ''}</td>
     </tr>`;
   }).join('') : `<tr><td colspan="11" class="empty">${(t||openJobsDateFrom||openJobsDateTo)?'مفيش نتائج مطابقة للفلتر':'مفيش أوامر شغل مفتوحة حالياً — الورشة فاضية 🎉'}</td></tr>`;
 }
@@ -16746,16 +16866,16 @@ function exportInventoryXLSX(){
 }
 function exportScrapXLSX(){
   const list = [...scrapMovesFiltered()].reverse(), f = scrapRepFilters;
-  const rows = [[(DB.settings.centerName || '') + ' — تقرير الهالك والتالف'], ['الفترة: ' + (f.from || 'البداية') + ' ← ' + (f.to || 'اليوم') + (f.wh ? ' · المخزن: ' + whName(f.wh) : '') + (f.user ? ' · المستخدم: ' + f.user : '') + (f.q ? ' · بحث: ' + f.q : '')], [],
-    ['التاريخ', 'الصنف', 'الكود', 'الكمية', 'المخزن', 'المستخدم', 'السبب', 'القيمة']];
+  const rows = [[(DB.settings.centerName || '') + ' — تقرير الهالك والتالف'], ['الفترة: ' + (f.from || 'البداية') + ' ← ' + (f.to || 'اليوم') + (f.wh ? ' · المخزن: ' + whName(f.wh) : '') + (f.user ? ' · المستخدم: ' + f.user : '') + (f.on ? (f.on==='job' ? ' · على أوامر شغل' : ' · هالك عام') : '') + (f.q ? ' · بحث: ' + f.q : '')], [],
+    ['التاريخ', 'الصنف', 'الكود', 'الكمية', 'المخزن', 'المستخدم', 'على إيه', 'الفني', 'السبب', 'القيمة']];
   const st = ['title', 'sub', null, 'head'];
   let qty = 0, cost = 0;
   list.forEach(m=>{
     const pp = m.partId ? DB.inventory.find(x=>x.id === m.partId) : null, v = _r2_296((m.qty || 0) * (m.unitCost || 0));
     qty += Number(m.qty) || 0; cost += v;
-    rows.push([fmtDate(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '—', Number(m.qty) || 0, whName(scrapMoveWh(m)), m.actor || '—', m.reason || m.scrapKind || '—', v]); st.push('ret');
+    rows.push([fmtDate(m.date), pp ? pp.name : (m.extName || '—'), (pp && pp.sku) || '—', Number(m.qty) || 0, whName(scrapMoveWh(m)), m.actor || '—', scrapOn368(m, true), ctrTechOf368(m), m.reason || m.scrapKind || '—', v]); st.push('ret');
   });
-  rows.push([], ['الإجمالي', list.length + ' حالة', '', qty, '', '', '', _r2_296(cost)]); st.push(null, 'tot');
+  rows.push([], ['الإجمالي', list.filter(m=>m.qty>0).length + ' حالة', '', qty, '', '', '', '', '', _r2_296(cost)]); st.push(null, 'tot');
   _xlOk296 = downloadXLSXRows('تقرير الهالك', rows, st);
   _xlToast296();
 }
@@ -17169,6 +17289,11 @@ async function saveStockOut(resOk, for346){
    ومعاه الحجز: (أ) القطعة المحجوزة لأمر تاني نشط ماتتصرفش هنا. (ب) الصرف على نفس الأمر
    بيقفل حجزه (resLinks على حركة الصرف). (ج) القطعة المتشرية مخصوص بتتكلف بسعر فاتورتها هي.
    بيرجّع true لو البند اتسجل على الأمر. ============ */
+function issueCost128(p, links, qty){   // القطعة من الحجز بسعر شراها هي (م206 · م346)، وإلا آخر شراء أو إعادة تقييم أحدث منه
+  const lp179 = lastPurchaseInfo(p.id), reval179 = (p.costHistory||[]).slice(-1)[0], resCost206 = resLinksCost(links, qty);
+  if(resCost206 !== null) return resCost206;
+  return (reval179 && reval179.to>0 && (!lp179.date || new Date(reval179.at) > new Date(lp179.date))) ? reval179.to : lp179.price;
+}
 async function issuePartToJob(job, p, qty, opts){
   opts = opts || {};
   /* م346 (سيف 23/12): محجوزة لأمر تاني ⇐ سؤال «تفك الحجز وتصرفها هنا؟» لصاحب صلاحية فك الحجز، والباقي ممنوع زي الأول.
@@ -17211,11 +17336,7 @@ async function issuePartToJob(job, p, qty, opts){
      أي شراء جديد بيغيّر الصنف بس، والأوامر والفواتير القديمة عمرها ما تتغير.
      متوسط التكلفة وقيمة المخزون ما اتلمسوش (قرار سيف أ). */
   /* م175+م179د: لو فيه إعادة تقييم (من كارت الصنف) أحدث من آخر شراء بسعر — هي اللي بتتصرف بيها */
-  const lp179 = lastPurchaseInfo(p.id);
-  const reval179 = (p.costHistory||[]).slice(-1)[0];
-  let issueCost = (reval179 && reval179.to>0 && (!lp179.date || new Date(reval179.at) > new Date(lp179.date))) ? reval179.to : lp179.price;
-  const resCost206 = resLinksCost(links206.concat(res346.mv.resOut || []), qty);   /* م206 · م346: القطعة بسعر شراها هي */
-  if(resCost206 !== null) issueCost = resCost206;
+  const issueCost = issueCost128(p, links206.concat(res346.mv.resOut || []), qty);
   /* ============ م224: نفس القطعة على نفس الأمر = بند واحد والكمية بتتزوّد ============
      طلب سيف: «زيت فتيس 2 وبعدين 1 وبعدين 1» كان بيبقى 3 بنود ⇒ دلوقتي بند واحد 4 لتر.
      • نفس الصنف بالظبط (نفس الكود ونفس المخزن = نفس partId). مخزن تاني ⇒ بند لوحده
@@ -17883,7 +18004,7 @@ function _rrCardInner(){
     <div class="muted" style="font-size:12px;margin-bottom:10px;line-height:1.7">القايمة دي بتظهر في <b>مرتجع العميل</b> و<b>مرتجع المورد</b> (السبب إجباري).
       تعديل اسم سبب أو مسحه <b>مابيأثرش</b> على المرتجعات القديمة — بتفضل بالسبب اللي اتسجلت بيه.</div>
     ${list.map((r,i)=>`
-      <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
+      <div class="rr370" style="display:flex;gap:6px;align-items:center;margin-bottom:6px">
         <input class="f" id="rrName_${i}" value="${escAttr(r.name)}" style="margin:0;flex:1">
         <label class="muted" style="font-size:11px;white-space:nowrap;cursor:pointer"><input type="checkbox" id="rrErr_${i}" ${r.entryError?'checked':''}> غلطة تسجيل</label>
         <button class="btn btn-sm btn-danger" onclick="rrRemove(${i})" title="مسح السبب">🗑</button>
@@ -17983,7 +18104,7 @@ function returnsReportData(){
     const o = byReason.get(rs.key);
     if(kind==='cr'){ o.crN++; o.crQ = _r206(o.crQ+q); o.crV += v; } else { o.srN++; o.srQ = _r206(o.srQ+q); o.srV += v; }
   };
-  const crMv = (DB.stockMoves||[]).filter(m=>m && m.type==='customer_return' && inR(m.date)), live365 = rtvLive365(new Set(crMv.filter(m=>m.rtv).map(m=>m.partId)));
+  const crMv = (DB.stockMoves||[]).filter(m=>m && m.type==='customer_return' && !m.toCenter && inR(m.date)), live365 = rtvLive365(new Set(crMv.filter(m=>m.rtv).map(m=>m.partId)));
   const crRows = crMv.map(m=>{
     const rs = retReasonOf(m), q = Number(m.qty)||0, v = Math.round(q*(Number(m.unitCost)||0)*100)/100;
     add(rs, 'cr', q, v);
@@ -18419,6 +18540,8 @@ function itemMoveDetails296(m){
     if(car) details.push(car.plate+' — '+carLabel(car));
     if(cust) details.push(cust.name);
     if(job && (job.technicianId||job.technician)) details.push('الفني: '+(job.technicianId?techLabelOf(job.technicianId):job.technician));
+  } else if(m.type==='scrap' && job){
+    details.push('أمر شغل #'+job.jobNo);   /* م368 */
   } else if(m.type==='customer_return'){
     if(job) details.push('أمر شغل #'+job.jobNo);
     if(cust) details.push(cust.name);
@@ -18469,7 +18592,7 @@ function itemLedgerRowsHTML(partId){
     const { job, details } = itemMoveDetails296(m);
     const price = m.unitCost!=null ? 'شراء: '+money(m.unitCost) : (m.unitPrice!=null ? 'بيع: '+money(m.unitPrice) : '—');
     const clickable = job ? `onclick="openWorkOrderReport('${job.id}')" style="cursor:pointer"` : '';
-    return `<tr ${clickable}${m.voided ? ' class="mv-voided"' : ''}><td>${fmtDateTime(m.date)}</td><td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
+    return `<tr ${clickable}${m.voided ? ' class="mv-voided"' : ''}><td>${fmtDateTime(m.date)}</td><td>${m.rejectOf ? '<span class="tag tag-unpaid">🚫 رفض مرتجع (رجع المخزن)</span>' : isCtr368(m) ? '<span class="tag tag-cancel">'+mvTypeLbl340(m)+'</span>' : (typeTagMap[m.type]||m.type)}${mvVoidTagHTML(m)}</td>
       <td class="muted" style="max-width:220px">${details.join(' · ')||'—'}${mvVoidLineHTML(m)}</td>
       <td>${(()=>{
         /* م155: التسوية بتتعرض برقم المستخدم (من/إلى) — مش برقم توفيق السجل الداخلي */
@@ -19231,7 +19354,7 @@ function printCountReport291(icId){
 
 /* ======================= SCRAP & DAMAGE (الهالك والتالف) ======================= */
 const SCRAP_KINDS = ['هالك','تالف','فاقد تشغيل'];
-const SCRAP_REASONS = ['تركيب خاطئ من الفني','كسر أثناء التركيب','انتهاء صلاحية','تلف بالمخزن','أخرى'];
+const SCRAP_REASONS = ['تركيب خاطئ من الفني','كسر أثناء التركيب','ضمان على شغل المركز','انتهاء صلاحية','تلف بالمخزن','أخرى'];
 /* ============================================================
    م155 — استهلاك داخلي: صرف قطع من المخزون على معدات المركز نفسه
    ------------------------------------------------------------
@@ -19341,11 +19464,17 @@ function openScrapModal(){
         <div class="form-row"><label class="f-label">الكمية</label><input class="f" id="scQty" type="number" min="1" value="1"></div>
       </div>
       <div class="form-row"><label class="f-label">سبب التلف *</label>
-        <select class="f" id="scReason">${SCRAP_REASONS.map(r=>`<option>${r}</option>`).join('')}</select>
+        <select class="f" id="scReason">${ctrReasonOpts368()}</select>
+      </div>
+      <div class="form-row"><label class="f-label">باظت على أمر شغل؟ (حتى لو متفوتر — الفاتورة مابتتغيرش)</label>
+        <input type="hidden" id="scJob" value="">
+        <input class="f" id="scJobSearch" autocomplete="off" placeholder="رقم الأمر · اللوحة · اسم العميل" oninput="scJobSearch368(this.value)">
+        <div id="scJobBox" style="max-height:200px;overflow-y:auto;margin-top:6px"></div>
+        <label style="display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:6px"><input type="checkbox" id="scNoJob"> مش على أمر شغل (هالك عام على المركز)</label>
       </div>
       <div class="grid g2">
-        <div class="form-row"><label class="f-label">الفني المتسبب (اختياري)</label>
-          <select class="f" id="scTech">${techOptionsHTML()}</select></div>
+        <div class="form-row"><label class="f-label">الفني المتسبب (لازم لو على أمر شغل)</label>
+          <select class="f" id="scTech">${ctrTechOpts368()}</select></div>
         <div class="form-row"><label class="f-label">المورد (اختياري)</label>
           <select class="f" id="scSupplier" ${SUP_SS282} data-ss-blank><option value="">— بدون —</option>${activeSuppliers().map(s=>supOpt282(s)).join('')}</select>
         </div>
@@ -19434,31 +19563,199 @@ function partMoveSummary(partId){
   const sum = t => ms.filter(m=>m.type===t).reduce((s,m)=>s+(m.qty||0),0);
   return { in:sum('in'), out:sum('out'), custRet:sum('customer_return'), supRet:sum('return'), scrap:sum('scrap'), count:ms.length };
 }
-async function saveScrap(){
+async function saveScrap(d, ok){   /* م368: d = اللي اتكتب (بيرجع بعد السؤال) · ok = وافق على السؤال */
   if(!can('inv.scrap')){ toast('مالكش صلاحية تسجيل الهالك', true); return; }
-  const partId = (document.getElementById('scPart')||{}).value;
-  if(!partId){ toast('دوّر على الصنف واختاره الأول', true); return; }
-  const kind = document.getElementById('scKind').value;
-  const qty = parseFloat(document.getElementById('scQty').value)||0;
-  const reason = document.getElementById('scReason').value;
-  const techId = (document.getElementById('scTech')||{}).value || null;
-  const tech = techId ? techLabelOf(techId) : '';
-  const supplierId = document.getElementById('scSupplier').value || null;
-  const note = document.getElementById('scNote').value.trim();
-  const p = DB.inventory.find(x=>x.id===partId);
+  const v = id=>((document.getElementById(id)||{}).value||'').trim();
+  d = d || { partId:v('scPart'), kind:v('scKind'), qty:parseFloat(v('scQty'))||0, reason:v('scReason'), tech:v('scTech'), supplierId:v('scSupplier'), note:v('scNote'), jobId:v('scJob'), noJob:!!(document.getElementById('scNoJob')||{}).checked };
+  if(!d.partId){ toast('دوّر على الصنف واختاره الأول', true); return; }
+  const p = DB.inventory.find(x=>x.id===d.partId), job = d.jobId ? DB.jobs.find(j=>j.id===d.jobId) : null, qty = d.qty;
   if(!p){ toast('الصنف غير موجود', true); return; }
+  if(d.jobId && !job){ toast('أمر الشغل مش موجود — اختاره تاني', true); return; }
   if(qty<=0){ toast('اكتب كمية صحيحة', true); return; }
   if(qty>p.qty){ toast('الكمية أكبر من المتاح في المخزون ('+p.qty+')', true); return; }
+  const bad = ctrBad368(d, job); if(bad){ toast(bad, true); return; }
   if(!(await outGuard345(p, qty))) return;   /* م345 */
-  const res346 = resOut346(p, qty);
-  p.qty -= qty;
-  pushStockMove({id:uid('mv'), partId, type:'scrap', scrapKind:kind, qty, ...res346.mv, unitCost:p.costPrice, reason, technicianId:techId, technician:tech||null, supplierId, warehouseId:partWhId(p), actor:actorName(), date:new Date().toISOString(),
-    note:[kind, reason, tech?('الفني: '+tech):null, note].filter(Boolean).join(' — ')});
+  const dup = ok ? '' : ctrAsk368(p, job); if(dup){ askConfirm(dup, ()=>saveScrap(d, true)); return; }
+  const res = job ? ctrRes368(p, job, qty) : resOut346(p, qty);
+  await scrapOut368(p, qty, Object.assign({}, d, { job, res, cost: job ? issueCost128(p, res.mv.resOut || [], qty) : p.costPrice }));
+  closeModal(); toast('تم تسجيل الهالك وخصمه من المخزون'+(job ? ' — على أمر #'+job.jobNo : '')+res.txt); refreshContent();
+}
+/* ============ م368 (سيف 28/12): 🔧 «على حساب المركز» ============
+   قطعة باظت مننا على أمر شغل ⇐ المركز بيشيل تمنها والعميل مايشوفهاش: حركة هالك عادية مربوطة بالأمر (type:'scrap' + jobId) مش بند
+   ⇐ مابتظهرش في الفاتورة ولا أي ورقة ولا رسالة، وبتتخصم مرة واحدة في الهالك (التقرير · ربح الفترة · حساب 5105).
+   ⚠️ خصمها من ربح الأمر عرض أمر واحد بس (زي م361): ممنوع تدخل jobCostBreakdown ولا computeProfitStats ولا WIP — هتتخصم مرتين.
+   الطرق: صرف على حساب المركز · هالك مختار له أمر · نقل قطعة اتصرفت على العميل. والرجوع للمخزن حركة هالك بالسالب (revOf). */
+const ctrMoves368 = job=>DB.stockMoves.filter(m=>m && m.type==='scrap' && m.jobId===job.id);
+const ctrCost368 = l=>_r2_207(l.reduce((s, m)=>s + (Number(m.qty)||0) * (Number(m.unitCost)||0), 0));
+function ctrLeft368(m){ return _r206((Number(m.qty)||0) + DB.stockMoves.reduce((s, x)=>s + (x && x.revOf===m.id ? Number(x.qty)||0 : 0), 0)); }
+const ctrTechOf368 = m=>m.technicianId ? techLabelOf(m.technicianId) : (m.technician || '');
+function ctrReasonOpts368(){ return '<option value="">— اختار السبب —</option>' + SCRAP_REASONS.map(r=>`<option>${r}</option>`).join(''); }
+function ctrTechOpts368(){ return techOptionsHTML() + '<option value="?">مش معروف</option>'; }
+function ctrBad368(d, job){   // الناقص في البيانات ('' = تمام)
+  if(!d.reason) return 'اختار السبب';
+  if(job && !d.tech) return 'اختار الفني اللي باظت معاه (أو «مش معروف»)';
+  if(job && d.reason==='أخرى' && !d.note) return 'اكتب السبب في الملاحظات';
+  if(!job && !d.noJob && SCRAP_REASONS.indexOf(d.reason) > -1 && SCRAP_REASONS.indexOf(d.reason) < 3) return 'السبب ده معناه إنها باظت على عربية — اختار أمر الشغل، أو علّم على «مش على أمر شغل»';
+  return '';
+}
+/* القطعة الواحدة بتتسجل مرة واحدة: اتصرفت «على المركز» وبعدين حد سجّلها هالك تاني ⇐ خسارة مرتين */
+function ctrAsk368(p, job){
+  const recent = m=>Date.now() - new Date(m.date).getTime() < 7 * 86400000;
+  const was = DB.stockMoves.filter(m=>m && m.type==='scrap' && m.partId===p.id && m.qty > 0 && (m.jobId ? (job ? m.jobId===job.id : recent(m)) : job && recent(m)) && ctrLeft368(m) > 0);
+  return was.length ? '⚠️ «'+_joEsc(p.name)+'» متسجلة هالك قبل كده: '+was.map(m=>'<b>'+ctrLeft368(m)+'</b> '+scrapOn368(m, true)+' يوم '+fmtDate(m.date)).join(' · ')+'.<br>لو دي نفس القطعة ماتسجلهاش تاني. دي قطعة <b>غيرها</b>؟' : '';
+}
+function ctrRes368(p, job, qty){   // حجز الأمر ده الأول، وبعده حجز غيره (م346) — resOut على أي حركة خروج بتقفل الحجز
+  const r = resOut346(p, qty, job.id), l = resLinksFor(p, job, qty).concat(r.mv.resOut || []);
+  return { mv: l.length ? { resOut:l } : {}, txt:r.txt };
+}
+/* o: { job, kind, reason, tech, supplierId, note, cost, res, id, fromJob } — fromJob: القطعة طالعة من بند على الأمر مش من الرف */
+async function scrapOut368(p, qty, o){
+  const job = o.job, tech = o.tech==='?' ? 'مش معروف' : o.tech ? techLabelOf(o.tech) : '', on = job ? ' — أمر شغل #'+job.jobNo : '', v = qty * o.cost;
+  if(!o.fromJob) p.qty -= qty;
+  pushStockMove({id:o.id || uid('mv'), partId:p.id, type:'scrap', scrapKind:o.kind, qty, ...o.res.mv, unitCost:o.cost, reason:o.reason, technicianId:o.tech==='?' ? null : (o.tech || null), technician:tech||null, supplierId:o.supplierId||null,
+    ...(job ? { jobId:job.id } : {}), warehouseId:partWhId(p), actor:actorName(), date:new Date().toISOString(),
+    note:[o.kind, job ? 'أمر شغل #'+job.jobNo : null, o.reason, tech?('الفني: '+tech):null, o.note].filter(Boolean).join(' — ')});
+  await Promise.all([o.fromJob ? saveKey('jobs') : saveKey('inventory', DB.inventory), saveKey('stockMoves', DB.stockMoves)]);
+  await logAction((o.fromJob ? '🔧 نقل على حساب المركز (كانت على العميل): ' : 'تسجيل '+o.kind+': ')+qty+' من '+p.name+on+' — '+o.reason+(job ? ' — الفني: '+tech+(o.note ? ' — '+o.note : '') : '')+' (خسارة '+money(v)+')'+o.res.txt);
+  pushNotif({ category:'inventory', type:'scrap', priority:'high', amount:v,
+    action:'تسجيل '+o.kind+': '+qty+' × '+p.name+on+' — '+o.reason+(job ? ' — الفني: '+tech : ''), ...(job ? { refType:'job', refId:job.id, refNo:job.jobNo } : { refType:'inventory' }) });
+}
+/* ---- الصرف على حساب المركز (شاشة الصرف) ---- */
+let mvCtr368 = null;   // رقم الأمر اللي مختار له «المركز» ⇐ تحديث الشاشة لوحده مايرجّعوش «العميل» من غير ما ياخد باله
+function mvPayer368(v){
+  mvCtr368 = v==='center' ? mvPinnedJobId : null;
+  const on = !!mvCtr368, sh = (id, x)=>{ const e = document.getElementById(id); if(e) e.style.display = x ? '' : 'none'; };
+  sh('mvCtrBox', on); sh('mvOutCtr', on); sh('mvOutCust', !on);
+}
+async function saveCenterIssue368(d, ok){
+  if(!can('inv.issue') || !can('inv.scrap')){ toast('«على حساب المركز» محتاجة صلاحية صرف القطع وصلاحية تسجيل الهالك', true); return; }
+  const v = id=>((document.getElementById(id)||{}).value||'').trim(); ok = ok || {};
+  d = d || { jobId:v('mvJob'), partId:v('mvPart'), qty:parseFloat(v('mvQty'))||0, reason:v('mvCtrReason'), tech:v('mvCtrTech'), note:v('mvCtrNote') };
+  const job = DB.jobs.find(j=>j.id===d.jobId), p = DB.inventory.find(x=>x.id===d.partId), qty = d.qty;
+  const shut = ()=>{ if(!isJobClosed(job)) return false; toast('الأمر #'+job.jobNo+' اتفوتر أو اتلغى — لو القطعة باظت عليه سجّلها من «🗑 تسجيل هالك / تالف» واختار الأمر', true); return true; };
+  if(!job){ toast('اختار أمر الشغل الأول من خانة «🔎 دوّر على أمر الشغل» فوق', true); return; }
+  if(shut()) return;
+  if(!p){ toast('اختار القطعة الأول من نتايج البحث', true); return; }
+  if(qty<=0){ toast('اكتب كمية صحيحة', true); return; }
+  if(qty>p.qty){ toast('الكمية أكبر من المتاح في المخزون ('+p.qty+')', true); return; }
+  const bad = ctrBad368(d, job); if(bad){ toast(bad, true); return; }
+  const g345 = outGuard345(p, qty);   /* م345: الرصيد والحجز والفاتورة من السيرفر مع بعض */
+  if(await jobIssueBlocked(job)) return;
+  if(!(await g345) || shut()) return;
+  const g = resIssueGuard(p, job, qty);
+  if(!g.ok && g.held !== ok.res){
+    if(can('inv.res_release')) askConfirm(resAskTxt346(g, p, qty, job), ()=>saveCenterIssue368(d, Object.assign({}, ok, { res:g.held }))); else toast(g.msg, true);
+    return;
+  }
+  const dup = ok.dup ? '' : ctrAsk368(p, job); if(dup){ askConfirm(dup, ()=>saveCenterIssue368(d, Object.assign({}, ok, { dup:true }))); return; }
+  const res = ctrRes368(p, job, qty);
+  await scrapOut368(p, qty, Object.assign({}, d, { job, kind:'على حساب المركز', res, cost:issueCost128(p, res.mv.resOut || [], qty) }));
+  mvCtr368 = null; toast('🔧 اتصرفت على حساب المركز — أمر #'+job.jobNo+' (مش هتظهر للعميل)'+res.txt); refreshContent();
+}
+/* ---- أمر الشغل في شاشة الهالك (ومنها المتفوتر) ---- */
+function scJobSearch368(t){
+  const box = document.getElementById('scJobBox'); if(!box) return;
+  const l = String(t||'').trim() ? DB.jobs.filter(j=>jobMatchesSearch(j, t)).sort((a,b)=>new Date(b.receivedAt)-new Date(a.receivedAt)).slice(0, 15) : [];
+  box.innerHTML = l.map(j=>`<div class="card" style="padding:8px 10px;margin-bottom:6px;cursor:pointer;font-size:12.5px" onclick="scJobPick368('${escAttr(j.id)}')">${ctrJobLbl368(j)}</div>`).join('')
+    || (String(t||'').trim() ? '<div class="muted" style="font-size:12.5px">مفيش أمر شغل بالبحث ده</div>' : '');
+}
+function ctrJobLbl368(j){
+  const car = DB.cars.find(c=>c.id===j.carId)||{}, cust = DB.customers.find(c=>c.id===j.customerId)||{}, inv = jobInvoiceOf(j);
+  return `<b>#${_joEsc(j.jobNo)}</b> · ${_joEsc(car.plate||'—')} · ${_joEsc(carLabel(car)||'')} — ${_joEsc(cust.name||'—')} <span class="muted">(${inv ? 'متفوتر #'+_joEsc(inv.invNo) : _joEsc(j.status||'')})</span>`;
+}
+function scJobPick368(id){
+  const j = id && DB.jobs.find(x=>x.id===id), e = x=>document.getElementById(x);
+  e('scJob').value = j ? j.id : ''; e('scJobSearch').value = ''; e('scJobSearch').style.display = j ? 'none' : '';
+  e('scJobBox').innerHTML = j ? `<div class="card" style="background:var(--surface-2);padding:8px 10px;font-size:12.5px">${ctrJobLbl368(j)} <button class="btn btn-sm" onclick="scJobPick368('')">تغيير</button></div>` : '';
+  if(j) e('scNoJob').checked = false;
+}
+/* ---- نقل قطعة اتصرفت على العميل ⇐ على حساب المركز (قبل الفاتورة) ----
+   مرتجع من الأمر + هالك عليه في نفس اللحظة: رصيد المخزن مابيتغيرش، والبند بينزل من على العميل. toCenter ⇐ مش مرتجع حقيقي في تقارير المرتجعات */
+function openCenterMove368(jobId, itemId){
+  const job = DB.jobs.find(j=>j.id===jobId), it = job && job.items.find(i=>i.id===itemId);
+  if(!it || !can('inv.scrap')) return;
+  openModal(`<h3>🔧 نقل على حساب المركز</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:12px"><b>${_joEsc(it.name)}</b> هتتشال من حساب العميل، وتمنها يتسجل هالك على المركز في أمر #${_joEsc(job.jobNo)}. رصيد المخزن مش هيتغير.</div>
+    <div class="form-row"><label class="f-label">الكمية (من ${it.qty})</label><input class="f" id="ctQty" type="number" min="0" max="${it.qty}" value="${it.qty}"></div>
+    <div class="form-row"><label class="f-label">السبب *</label><select class="f" id="ctReason">${ctrReasonOpts368()}</select></div>
+    <div class="form-row"><label class="f-label">الفني اللي باظت معاه *</label><select class="f" id="ctTech">${ctrTechOpts368()}</select></div>
+    <div class="form-row"><label class="f-label">ملاحظات داخلية (اختياري)</label><input class="f" id="ctNote"></div>
+    <button class="btn btn-danger" style="width:100%" onclick="saveCenterMove368('${escAttr(jobId)}','${escAttr(itemId)}')">نقل على حساب المركز</button>`);
+}
+async function saveCenterMove368(jobId, itemId, d, ok){
+  if(!can('inv.scrap')){ toast('مالكش صلاحية تسجيل الهالك', true); return; }
+  const v = id=>((document.getElementById(id)||{}).value||'').trim();
+  d = d || { qty:parseFloat(v('ctQty'))||0, reason:v('ctReason'), tech:v('ctTech'), note:v('ctNote') };
+  const job = DB.jobs.find(j=>j.id===jobId), line = ()=>job && job.items.find(i=>i.id===itemId && i.kind==='part' && i.partId), qty = d.qty;
+  const gone = ()=>{ const it = line();
+    if(!it){ toast('البند ده مابقاش على الأمر', true); return true; }
+    if(isJobClosed(job)){ toast('الأمر #'+job.jobNo+' اتفوتر أو اتلغى — العميل اتحاسب على القطعة. افتح الأمر الأول (🔄 إعادة فتح الأمر من شاشة الفواتير)', true); return true; }
+    if(!(qty > 0) || qty > Math.min(it.qty, crRemainingQty(job, it.partId)) + 1e-9){ toast('الكمية أكبر من اللي على الأمر ('+Math.min(it.qty, crRemainingQty(job, it.partId))+')', true); return true; }
+    return false; };
+  if(gone()) return;
+  const bad = ctrBad368(d, job); if(bad){ toast(bad, true); return; }
+  await fresh345([line().partId], { jobId, moves:true });
+  if(await jobInvoicedGuard260(job, 'العميل اتحاسب على القطعة. افتح الأمر الأول (🔄 إعادة فتح الأمر من شاشة الفواتير)')) return;
+  if(gone()) return;
+  const it = line(), p = DB.inventory.find(x=>x.id===it.partId);
+  if(!p){ toast('الصنف مش موجود في المخزون', true); return; }
+  const dup = ok ? '' : ctrAsk368(p, job); if(dup){ askConfirm(dup, ()=>saveCenterMove368(jobId, itemId, d, true)); return; }
+  const cost = Number(it.costPrice)||0, tag = jobRetTag345(job, p, qty, it.qty), mvR = 'mv_cm_' + tag;
+  jobTake345(job, p.id, qty, mvR, itemId);
+  pushStockMove({id:mvR, partId:p.id, type:'customer_return', toCenter:true, qty, unitCost:cost, warehouseId:partWhId(p), date:new Date().toISOString(), actor:actorName(),
+    reason:'نقل على حساب المركز', note:'نقل على حساب المركز — أمر شغل #'+job.jobNo+' (رصيد المخزن ما اتغيرش)', jobId:job.id, customerId:job.customerId});
+  await scrapOut368(p, qty, Object.assign({}, d, { job, kind:'على حساب المركز', res:{ mv:{}, txt:'' }, cost, id:'mv_ct_' + tag, fromJob:true }));
+  closeModal(); toast('🔧 اتنقلت على حساب المركز — مش هتظهر للعميل'); openJobDetail(jobId); refreshContent();
+}
+/* ---- ماتركبتش ⇐ ترجع المخزن ---- */
+function openCenterBack368(moveId){
+  const m = DB.stockMoves.find(x=>x && x.id===moveId), p = m && DB.inventory.find(x=>x.id===m.partId); if(!p || !can('inv.scrap')) return;
+  openModal(`<h3>↩ رجوع للمخزن</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.8;margin-bottom:12px"><b>${_joEsc(p.name)}</b> هترجع لمخزن «${_joEsc(whName(partWhId(p)))}» وتتشال من خسارة المركز. للقطعة السليمة اللي ماتركبتش بس.</div>
+    <div class="form-row"><label class="f-label">الكمية (من ${ctrLeft368(m)})</label><input class="f" id="cbQty" type="number" min="0" max="${ctrLeft368(m)}" value="${ctrLeft368(m)}"></div>
+    <div class="form-row"><label class="f-label">السبب *</label><input class="f" id="cbReason" placeholder="مثال: ماتركبتش وطلعت سليمة"></div>
+    <button class="btn btn-accent" style="width:100%" onclick="saveCenterBack368('${escAttr(moveId)}')">رجوع للمخزن</button>`);
+}
+async function saveCenterBack368(moveId){
+  if(!can('inv.scrap')){ toast('مالكش صلاحية تسجيل الهالك', true); return; }
+  const m = DB.stockMoves.find(x=>x && x.id===moveId && x.type==='scrap' && x.jobId && x.qty > 0), p = m && DB.inventory.find(x=>x.id===m.partId);
+  const qty = parseFloat((document.getElementById('cbQty')||{}).value)||0, reason = ((document.getElementById('cbReason')||{}).value||'').trim();
+  if(!m || !p){ toast('الحركة أو الصنف مش موجودين', true); return; }
+  if(p.archived || p.merged){ toast('الصنف مؤرشف — استرجعه من الأرشيف الأول', true); return; }
+  if(!reason){ toast('اكتب السبب', true); return; }
+  await fresh345([p.id], { moves:true });
+  const left = ctrLeft368(m);
+  if(!(qty > 0) || qty > left + 1e-9){ toast(left > 0 ? 'الكمية أكبر من الباقي ('+left+')' : 'القطعة دي رجعت المخزن خلاص', true); return; }
+  const tag = [m.id, left, qty, p._v || 0].join('_'), job = DB.jobs.find(j=>j.id===m.jobId), no = job ? job.jobNo : '؟';   /* نفس الرجوع من جهازين في نفس الثانية = نفس الرقم ⇐ مرة واحدة (زي م345) · _v: السيرفر رفض وبعدين اتعادت ⇐ رقم جديد */
+  p.qty += qty;
+  if(_invOn305() || _invHasPend305()) _invTag305[p.id] = { op:'iop_cb_' + tag, d:qty };
+  pushStockMove({id:'mv_cb_' + tag, revOf:m.id, partId:p.id, type:'scrap', scrapKind:m.scrapKind, qty:-qty, unitCost:m.unitCost, reason:'رجعت للمخزن', technicianId:m.technicianId||null, technician:m.technician||null, jobId:m.jobId, warehouseId:partWhId(p),
+    actor:actorName(), date:new Date().toISOString(), note:'رجعت للمخزن (كانت على حساب المركز) — أمر شغل #'+no+' — '+reason});
   await Promise.all([saveKey('inventory', DB.inventory), saveKey('stockMoves', DB.stockMoves)]);
-  await logAction('تسجيل '+kind+': '+qty+' من '+p.name+' — '+reason+' (خسارة '+money(qty*p.costPrice)+')'+res346.txt);
-  pushNotif({ category:'inventory', type:'scrap', priority:'high', amount:qty*p.costPrice,
-    action:'تسجيل '+kind+': '+qty+' × '+p.name+' — '+reason, refType:'inventory' });
-  closeModal(); toast('تم تسجيل الهالك وخصمه من المخزون'+res346.txt); refreshContent();
+  await logAction('↩ رجوع للمخزن من على حساب المركز: '+qty+' من '+p.name+' — أمر شغل #'+no+' — '+reason);
+  pushNotif({ category:'inventory', type:'scrap', priority:'high', amount:qty*(Number(m.unitCost)||0), action:'↩ رجوع للمخزن من على حساب المركز: '+qty+' × '+p.name+' — أمر شغل #'+no, reason, refType:'job', refId:m.jobId, refNo:no });
+  closeModal(); toast('رجعت لمخزن '+whName(partWhId(p))); if(job) openJobDetail(job.id); refreshContent();
+}
+/* ---- الصندوق الداخلي جوه الأمر: لصاحب صلاحية الهالك أو الربحية بس ---- */
+function ctrBoxHTML368(job, ro){
+  const pc = can('rep.profit'), act = !ro && can('inv.scrap'), all = ctrMoves368(job).filter(m=>m.qty > 0).map(m=>({ m, left:ctrLeft368(m) }));
+  if(!all.length || !(pc || can('inv.scrap'))) return '';
+  return `
+  <div class="form-row" style="margin-bottom:14px">
+    <label class="f-label" style="color:var(--danger)">🔧 على حساب المركز (داخلي — العميل مايشوفهوش)</label>
+    <table class="items-table"><thead><tr><th>القطعة</th><th>الكمية</th>${pc ? '<th>التكلفة</th>' : ''}${act ? '<th></th>' : ''}</tr></thead>
+    <tbody>${all.map(({ m, left })=>{ const p = DB.inventory.find(x=>x.id===m.partId);
+      return `<tr><td>${_joEsc(p ? p.name : '—')}<div class="muted" style="font-size:11px">${_joEsc(m.reason||'')} · الفني: ${_joEsc(ctrTechOf368(m)||'مش معروف')} · سجّلها ${_joEsc(moveActor(m))} · ${fmtDateTime(m.date)}</div></td>
+        <td>${left}${left < m.qty ? `<div class="muted" style="font-size:11px">رجع ${_r206(m.qty - left)}</div>` : ''}</td>${pc ? `<td>${money(left*(Number(m.unitCost)||0))}</td>` : ''}${act ? `<td>${left > 0 ? `<button class="btn btn-sm" onclick="openCenterBack368('${escAttr(m.id)}')">↩ رجّعها للمخزن</button>` : ''}</td>` : ''}</tr>`; }).join('')}</tbody></table>
+    ${pc ? `<div class="flex-between" style="margin-top:8px"><span class="muted" style="font-size:12.5px">خسارة المركز على الأمر ده</span><span style="font-weight:800;color:var(--danger)">${money(ctrCost368(ctrMoves368(job)))}</span></div>` : ''}
+  </div>`;
+}
+/* على إيه: أمر شغل ولا هالك عام (txt = من غير لينك) */
+function scrapOn368(m, txt){
+  if(!m.jobId) return txt ? 'هالك عام' : '<span class="muted">عام</span>';
+  const j = DB.jobs.find(x=>x.id===m.jobId); if(!j) return 'على أمر اتمسح';
+  const car = DB.cars.find(c=>c.id===j.carId);
+  return txt ? 'على أمر #'+j.jobNo : `<a onclick="openWorkOrderReport('${escAttr(j.id)}')" style="cursor:pointer;color:var(--accent);font-weight:600">أمر #${_joEsc(j.jobNo)}</a>${car ? `<div class="muted" style="font-size:11px">${_joEsc(car.plate||'')}</div>` : ''}`;
 }
 function scrapTotals(){
   const scraps = DB.stockMoves.filter(m=>m.type==='scrap');
@@ -19475,8 +19772,9 @@ function scrapMovesFiltered(){
     if(f.to && new Date(m.date) > new Date(new Date(f.to).getTime()+86399999)) return false;
     if(f.wh && scrapMoveWh(m)!==f.wh) return false;
     if(f.user && (m.actor||'—')!==f.user) return false;
+    if(f.on && (f.on==='job') !== !!m.jobId) return false;   /* م368 */
     if(f.q){ const t=f.q.trim().toLowerCase(); const p=m.partId?DB.inventory.find(x=>x.id===m.partId):null;
-      const hay=[(p&&p.name)||m.extName||'', (p&&p.sku)||'', m.reason||'', m.scrapKind||'', m.note||''].join(' ').toLowerCase();
+      const hay=[(p&&p.name)||m.extName||'', (p&&p.sku)||'', m.reason||'', m.scrapKind||'', m.note||'', scrapOn368(m, true), ctrTechOf368(m)].join(' ').toLowerCase();
       if(!hay.includes(t)) return false; }
     return true;
   }).sort((a,b)=>new Date(b.date)-new Date(a.date));
@@ -19490,12 +19788,12 @@ function resetScrapRepFilters(){ scrapRepFilters = { from:'', to:'', wh:'', q:''
 function scrapRepTotHTML(){
   const rows = scrapMovesFiltered();
   const qty = rows.reduce((s,m)=>s+(m.qty||0),0);
-  const cost = rows.reduce((s,m)=>s+(m.qty||0)*(m.unitCost||0),0);
-  return `${stat(String(rows.length),'عدد الحالات')}${stat(String(qty),'إجمالي الكمية')}${stat(money(cost),'إجمالي قيمة الهالك', cost>0)}`;
+  const cost = rows.reduce((s,m)=>s+(m.qty||0)*(m.unitCost||0),0), onJobs = ctrCost368(rows.filter(m=>m.jobId));   /* م368 */
+  return `${stat(String(rows.filter(m=>m.qty>0).length),'عدد الحالات')}${stat(String(qty),'إجمالي الكمية')}${stat(money(cost),'إجمالي قيمة الهالك', cost>0)}${stat(money(onJobs),'🔧 منها على أوامر شغل')}${stat(money(cost-onJobs),'منها هالك عام')}`;
 }
 function scrapRepRowsHTML(){
   const rows = scrapMovesFiltered();
-  if(rows.length===0) return `<tr><td colspan="8" class="empty">لا يوجد هالك مطابق للفلاتر</td></tr>`;
+  if(rows.length===0) return `<tr><td colspan="9" class="empty">لا يوجد هالك مطابق للفلاتر</td></tr>`;
   return rows.map(m=>{
     const p = m.partId?DB.inventory.find(x=>x.id===m.partId):null;
     const name = p ? `<a onclick="openItemCard('${p.id}')" style="cursor:pointer;color:var(--accent);font-weight:600">${p.name}</a>` : (m.extName||'—');
@@ -19506,7 +19804,8 @@ function scrapRepRowsHTML(){
       <td>${whName(scrapMoveWh(m))}</td>
       <td style="white-space:nowrap">${fmtDate(m.date)}</td>
       <td class="muted">${m.actor||'—'}</td>
-      <td class="muted" style="font-size:11.5px">${m.reason||m.scrapKind||'—'}</td>
+      <td>${scrapOn368(m)}</td>
+      <td class="muted" style="font-size:11.5px">${m.reason||m.scrapKind||'—'}${ctrTechOf368(m) ? '<div>الفني: '+_joEsc(ctrTechOf368(m))+'</div>' : ''}</td>
       <td style="font-weight:700;color:var(--danger)">${money((m.qty||0)*(m.unitCost||0))}</td>
     </tr>`;
   }).join('');
@@ -19532,12 +19831,16 @@ function scrapReportHTML(){
         <option value="">الكل</option>
         ${users.map(u=>`<option value="${u}" ${f.user===u?'selected':''}>${u}</option>`).join('')}
       </select></div>
-    <div class="form-row"><label class="f-label">الصنف / السبب</label><input class="f" placeholder="اسم · كود · سبب" value="${f.q}" oninput="scrapRepFilters.q=this.value;refreshScrapReport()"></div>
+    <div class="form-row"><label class="f-label">الصنف / السبب</label><input class="f" placeholder="اسم · كود · سبب · رقم أمر · فني" value="${escAttr(f.q)}" oninput="scrapRepFilters.q=this.value;refreshScrapReport()"></div>
+    <div class="form-row"><label class="f-label">على إيه</label>
+      <select class="f" onchange="scrapRepFilters.on=this.value;refreshScrapReport()">
+        <option value="">الكل</option><option value="job" ${f.on==='job'?'selected':''}>على أوامر شغل</option><option value="gen" ${f.on==='gen'?'selected':''}>هالك عام</option>
+      </select></div>
   </div>
   <div style="margin-bottom:10px;display:flex;gap:6px"><button class="btn btn-sm" onclick="resetScrapRepFilters()">مسح الفلاتر</button><button class="btn btn-sm" onclick="exportScrapXLSX()">⬇ Excel</button></div>
   <div class="grid g3" id="scrapRepTot" style="margin-bottom:12px">${scrapRepTotHTML()}</div>
   <div style="max-height:360px;overflow-y:auto">
-  <table><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>المخزن</th><th>التاريخ</th><th>المستخدم</th><th>السبب</th><th>القيمة</th></tr></thead>
+  <table><thead><tr><th>الصنف</th><th>الكود</th><th>الكمية</th><th>المخزن</th><th>التاريخ</th><th>المستخدم</th><th>على إيه</th><th>السبب</th><th>القيمة</th></tr></thead>
   <tbody id="scrapRepBody">${scrapRepRowsHTML()}</tbody></table></div>`;
 }
 /* ======================= STOCK STATS (التقارير والإحصائيات) ======================= */
@@ -19548,7 +19851,7 @@ function stockStatsHTML(){
   const supReturnsValue = DB.supplierReturns.reduce((s,r)=>s+r.total,0);
   const supReturnRate = totalPurchasesValue>0 ? (supReturnsValue/totalPurchasesValue*100) : 0;
   const totalSalesValue = DB.stockMoves.filter(m=>m.type==='out').reduce((s,m)=>s+m.qty*(m.unitPrice||0),0);
-  const custReturns = DB.stockMoves.filter(m=>m.type==='customer_return');
+  const custReturns = DB.stockMoves.filter(m=>m.type==='customer_return' && !m.toCenter);
   const custReturnsValue = custReturns.reduce((s,m)=>s+m.qty*(m.unitCost||0),0);
   const custReturnRate = totalSalesValue>0 ? (custReturnsValue/totalSalesValue*100) : 0;
   // تحليل أسباب المرتجعات
@@ -23853,7 +24156,7 @@ function cntRowsHTML290(ic, editable, shown){
         ? `<div class="muted" style="font-size:10.5px;color:var(--accent-2)">دلوقتي ${live} — اتحرك بعد العدّ</div>`
         : ''}</td>
       <td style="width:150px">${editable
-        ? `<div style="display:flex;gap:4px;align-items:center"><input class="f" id="cq_${idx}" type="number" inputmode="decimal" min="0" style="padding:6px 8px" value="${l.physicalQty===null||l.physicalQty===undefined?'':escAttr(l.physicalQty)}" onkeydown="if(event.key==='Enter'){event.preventDefault();${go}}"><button class="btn btn-sm btn-accent" title="تأكيد العدّ" onclick="${go}">✓</button></div>`
+        ? `<div class="cq370"><input class="f" id="cq_${idx}" type="number" inputmode="decimal" min="0" placeholder="العدد" value="${l.physicalQty===null||l.physicalQty===undefined?'':escAttr(l.physicalQty)}" onkeydown="if(event.key==='Enter'){event.preventDefault();${go}}"><button class="btn btn-sm btn-accent" title="تأكيد العدّ" onclick="${go}">✓</button></div>`
         : (l.physicalQty===null?'—':escNote(l.physicalQty))}</td>
       <td id="cdiff_${idx}">${dCls?`<span class="tag ${dCls}">${dLbl}</span>`:dLbl}</td>
     </tr>`;
@@ -24972,6 +25275,7 @@ function openCreateInvoiceModal(jobId){
     ${dep?`<div class="card" style="border-right:3px solid var(--accent);padding:8px 10px;margin-top:8px;font-size:12.5px">
       💰 عربون مدفوع: <b>${money(depAmt)}</b> (إيصال #${dep.depNo}) — هيتخصم تلقائياً من الفاتورة كدفعة.
       <span class="muted">الخصم مسموح على المتبقي بعد العربون بس.</span></div>`:''}
+    ${noTechHTML369(job)}
     ${jobResInvoiceWarnHTML(job)}
     ${invCarryNoteHTML(job)}
     ${(job.externalNotes||'').trim()?`<div class="card" style="border-right:3px solid var(--accent);padding:8px 10px;margin-top:8px;font-size:12px">
@@ -25029,6 +25333,7 @@ async function createInvoiceFromJob(jobId){
   if(DB.invoices.some(i=>i.jobId===jobId && !i.cancelled)){
     toast('يوجد فاتورة صادرة بالفعل لأمر الشغل ده', true); closeModal(); refreshContent(); return;
   }
+  const picks369 = techPicks369(job); if(!picks369) return;   /* م369 */
   const subtotal = job.items.reduce((s,it)=>s+it.qty*it.unitPrice,0);
   let discount = Math.max(parseFloat((document.getElementById('invDiscount')||{}).value)||0, 0);
   if(discount>0 && !can('bill.discount')){ toast('مالكش صلاحية الخصم — الفاتورة هتتصدر بدون خصم', true); discount = 0; }
@@ -25066,7 +25371,8 @@ async function createInvoiceFromJob(jobId){
   if(DB.invoices.some(i=>i.jobId===jobId && !i.cancelled)){ toast('اتصدرت فاتورة للأمر ده من جهاز تاني حالاً — اتلغى الإصدار المكرر', true); closeModal(); refreshContent(); return; }
   if(dep && dep.status!=='open'){ toast('العربون اتطبق من جهاز تاني حالاً — راجع الأمر', true); closeModal(); refreshContent(); return; }
   const subtotal179 = job.items.reduce((s,it)=>s+it.qty*it.unitPrice,0);
-  if(Math.abs(subtotal179 - subtotal) > 0.005){ toast('بنود الأمر اتغيرت من جهاز تاني أثناء الإصدار — راجع الفاتورة وأعد الإصدار', true); closeModal(); refreshContent(); return; }
+  if(Math.abs(subtotal179 - subtotal) > 0.005 || noTech369(job).some(it=>!picks369.has(it.id))){ toast('بنود الأمر اتغيرت من جهاز تاني أثناء الإصدار — راجع الفاتورة وأعد الإصدار', true); closeModal(); refreshContent(); return; }
+  const set369 = noTech369(job).map(it=>{ it.technicianId = picks369.get(it.id); it.technician = techLabelOf(it.technicianId); return '«'+it.name+'»: '+it.technician; });   /* م369: على الأمر نفسه، والفاتورة نسخة منه */
   const stamp = new Date().toISOString();
   const inv = {
     id: uid('inv'), invNo: invNo179,
@@ -25101,16 +25407,14 @@ async function createInvoiceFromJob(jobId){
   const app207 = applyCarryAndCredit(job, inv, total, dep ? dep.amount : 0, stamp);
   DB.invoices.push(inv);
   await saveKey('invoices', DB.invoices);
-  if(dep || app207.carry) await saveKey('jobs', DB.jobs);
   // القاعدة: إصدار الفاتورة = تسليم السيارة وخروجها من المركز
   // (لو السيارة اتسلّمت قبل كده بيوم أو أكتر، تاريخ التسليم بيفضل زي ما هو — والفاتورة ليها تاريخها المستقل)
-  if(job.status !== 'تم التسليم'){
-    job.status = 'تم التسليم';
-    job.deliveredAt = stamp;
-    await saveKey('jobs', DB.jobs);
-  }
+  const out369 = job.status !== 'تم التسليم';
+  if(out369){ job.status = 'تم التسليم'; job.deliveredAt = stamp; }
+  if(out369 || dep || app207.carry || set369.length) await saveKey('jobs', DB.jobs);   // حفظة واحدة: لو اترفضت مايفضلش الأمر «شغال» وليه فاتورة
   await logAction('إصدار فاتورة #'+inv.invNo+' بقيمة '+money(total)+' — تم تسليم السيارة وإقفال أمر الشغل #'+job.jobNo
     +(dep?' — 💰 اتطبق عربون '+money(dep.amount)+' (إيصال #'+dep.depNo+') والمتبقي '+money(Math.max(total-dep.amount,0)):'')
+    +(set369.length?' — 👨‍🔧 الفني اتحدد وقت الفاتورة: '+set369.join(' · '):'')
     +(app207.carryApplied>0?' — 💰 تحصيل منقول من فاتورة #'+app207.carry.fromInvNo+': '+money(app207.carryApplied):'')
     +(app207.creditApplied>0?' — 💳 رصيد للعميل اتخصم: '+money(app207.creditApplied):'')
     +(app207.excess>0.005?' — 💸 فلوس للعميل: '+money(app207.excess):''));
@@ -28031,7 +28335,7 @@ function accJournalMore309(post, ctx){
     if(!m || m.type === 'out_dup') return;
     const v = accMoveVal309(m), src = { t:'stockMove', id:m.id, no:'', label:'حركة مخزن' + (m.note ? ' — ' + m.note : '') }, wh = accWhCode309(m.warehouseId, m);
     const ps = (a, b, c)=>post(a, b, c.map(l=>(String(l.code).indexOf('1203:') === 0 ? Object.assign({ part:m.partId || null }, l) : l)));   /* سطر المخزن بيعرف الصنف (للتقييم J) */
-    if(!(v > 0) && m.type !== 'adjustment' && !(m.type === 'return' && v < 0)) return;   /* م340: «رفض مرتجع» = return بالسالب ⇐ قيد عكسي */
+    if(!(v > 0) && m.type !== 'adjustment' && !((m.type === 'return' || m.type === 'scrap') && v < 0)) return;   /* م340: «رفض مرتجع» = return بالسالب ⇐ قيد عكسي */
     switch(m.type){
       case 'in':
         if(/افتتاح/.test(String(m.note || ''))){
@@ -28056,7 +28360,7 @@ function accJournalMore309(post, ctx){
         if(!(a > 0)) return;
         ps(src, m.date, d > 0 ? [{ code:wh, dr:a }, { code:'5106', cr:a }] : [{ code:'5106', dr:a }, { code:wh, cr:a }]);
         return; }
-      case 'scrap': ps(src, m.date, [{ code:'5105', dr:v }, { code:wh, cr:v }]); return;
+      case 'scrap': ps(src, m.date, v > 0 ? [{ code:'5105', dr:v }, { code:wh, cr:v }] : [{ code:wh, dr:-v }, { code:'5105', cr:-v, memo:'رجعت للمخزن' }]); return;   /* م368 */
       case 'internal_use': { const e = expByMove.get(m.id); ps(src, m.date, [{ code:e ? expCoa309(e) : '59|cat:internal', dr:v, memo:'استهلاك داخلي' }, { code:wh, cr:v }]); return; }
       case 'return': ps(src, m.date, v > 0 ? [{ code:'2186', dr:v, memo:'مرتجع لمورد' }, { code:wh, cr:v }] : [{ code:wh, dr:-v }, { code:'2186', cr:-v, memo:'المورد رفض المرتجع' }]); return;
       default: return;   /* paint_out / ext_part / ext_work: بند الأمر هو اللي بيشيل التكلفة */
@@ -32857,7 +33161,7 @@ function repDrillRows(kind, key, range){
       if(m.type!=='scrap' || !inPeriod(m.date, range)) return;
       const cost = (m.qty||0)*(m.unitCost||0), p = m.partId ? parts.get(m.partId) : null;
       total += cost;
-      rows.push({ date:m.date, part:(p && p.name) || m.extName || '—', qty:m.qty||0, cost });
+      rows.push({ date:m.date, part:(p && p.name) || m.extName || '—', qty:m.qty||0, cost, on:scrapOn368(m, true), tech:ctrTechOf368(m) });   /* م368 */
     });
     return { rows: rows.sort(byDate), total };
   }
@@ -32994,9 +33298,9 @@ function repDrillHTML(kind, key, meta, res, label, range){
       + (ft.length ? ' · '+ft.map(t=>FN[t][0]).join(' و')+' متجمّعة '+(ft.length>1 ? '(سطر لكل نوع)' : 'في سطر واحد')+' — تفاصيلها لأصحاب صلاحية '+ft.map(t=>'«'+FN[t][1]+'»').join(' و')+' بس' : '');
   } else {
     unit = 'حركة';
-    cols = ['التاريخ', 'الصنف', 'الكمية', 'التكلفة'];
-    body = rows.map(r=>`<tr><td style="white-space:nowrap">${fmtDate(r.date)}</td><td>${escNote(r.part)}</td><td>${escNote(r.qty)}</td><td style="white-space:nowrap;font-weight:700">${_repM(r.cost)}</td></tr>`).join('');
-    foot = `<tr><td colspan="2">الإجمالي — ${n} ${unit}</td><td>${escNote(rows.reduce((s, r)=>s + _repNum(r.qty), 0))}</td><td style="white-space:nowrap">${tot}</td></tr>`;
+    cols = ['التاريخ', 'الصنف', 'على إيه', 'الفني', 'الكمية', 'التكلفة'];
+    body = rows.map(r=>`<tr><td style="white-space:nowrap">${fmtDate(r.date)}</td><td>${escNote(r.part)}</td><td>${escNote(r.on)}</td><td>${escNote(r.tech) || '—'}</td><td>${escNote(r.qty)}</td><td style="white-space:nowrap;font-weight:700">${_repM(r.cost)}</td></tr>`).join('');
+    foot = `<tr><td colspan="4">الإجمالي — ${n} ${unit}</td><td>${escNote(rows.reduce((s, r)=>s + _repNum(r.qty), 0))}</td><td style="white-space:nowrap">${tot}</td></tr>`;
   }
   return head
     + `<div class="muted" style="font-size:12.5px;margin:-4px 0 10px">${n} ${unit} · الإجمالي ${tot}</div>`
@@ -42897,7 +43201,7 @@ function setBusy(on){
    خطأ مؤقت (نت/سيرفر مشغول) ⇐ مش هنا: العملية بتكمل ومتسجلة على الجهاز لحد ما توصل. ده للرفض الحقيقي بس.
    بيرجّع اللي **العملية دي** غيّرته بس (سطر سطر وخانة خانة) — شغل جهاز تاني وصل في نفس الثواني، أو عملية قبلها لسه بتتحفظ، مابيتلمسوش.
    واللي كان وصل القاعدة منها بيتبعت عكسه. */
-const ROLL344 = new Set(['saveNewPart', 'savePurchaseInvoice', 'saveStockIn', 'saveTransfer', 'saveScrap', 'saveCustomerReturn', 'saveSupplierReturn', 'saveStockAdjustment', 'saveEditPurchase', 'saveInternalUse']);
+const ROLL344 = new Set(['saveCenterIssue368', 'saveCenterMove368', 'saveCenterBack368', 'saveNewPart', 'savePurchaseInvoice', 'saveStockIn', 'saveTransfer', 'saveScrap', 'saveCustomerReturn', 'saveSupplierReturn', 'saveStockAdjustment', 'saveEditPurchase', 'saveInternalUse']);
 function _rollStart344(keys){
   const start = new Map(), busy = _pendingSaves > 0;
   keys.forEach(k=>{
@@ -42974,7 +43278,7 @@ async function _leftOver344(J, e){
   const opNames = ['saveNewCustomer','saveNewCar','saveNewJob','saveServiceRow','saveEditJobItem','saveExtItem',
     'createInvoiceFromJob','savePayment','saveExpense','saveExpJobLink329','unlinkExpJob329','saveExtPay341','saveExtGo359','saveExtFix341','saveExpNoJob341','saveAccItem309','archiveAccItem309','savePartner333','archivePartner333','restorePartner333','savePartnerRepay333','cancelPartnerMove333','saveFinMoveCoa309','saveCatCoa309','saveAccClose309','saveExpPhotos','savePurPhotos','saveExpDelete','saveNewPart','saveEditItem','saveCostReval','saveEditCar','saveStockIn','saveStockOut',
     'savePaintOut','saveExtOutFromStock','saveNewSupplier','saveSupplierPayment','saveSupPayFix337','saveSupplierReturn','saveRetReject340','savePurchaseInvoice',
-    'saveCustomerReturn','saveStockAdjustment','saveScrap','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
+    'saveCustomerReturn','saveStockAdjustment','saveScrap','saveCenterIssue368','saveCenterMove368','saveCenterBack368','saveTransfer','saveNewWarehouse','saveNewAppointment','apptArrived','apptUndoArrive','saveTechComment','saveCiAdd','saveCiNoteEdit',
     'saveCannedService','saveCountProgress','submitCountForApproval','confirmCancelJob','saveInvoiceInfo','saveTaxWa','savePins','saveCenterName','saveNewStaff','toggleStaff','saveStaffPass','savePerms','saveFinAccount','renameFinAccount','saveOpeningBalance','saveFinTransfer','saveExternalDeposit','saveCustodySettle','saveExpenseCat',
     'saveNewEmployee','saveEmployeeEdit','saveLeaveRequest','saveAbsence','saveAdvance','saveExpAdvance','savePenalty','savePermit',
     'saveIncentivePct','saveIncentiveExclusion','saveBonus','saveBonusPaidOutside','saveExpSetCat','saveAttUndoImport','saveDevBlock','saveDevUnblock','saveDevRename','saveWorkingDays',
