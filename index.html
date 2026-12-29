@@ -963,6 +963,12 @@ table.rt tr{border-radius:24px;padding:12px 18px;margin-bottom:8px}table.rt td{b
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation-duration:.01ms!important}}
 }
 @media screen{.pin-row .login-go{width:auto!important}.pin-row input{flex:1;min-width:0}}
+/* م371: شاشة أكواد البصمة */
+.zkr371{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.zkn371{flex:1;min-width:0;overflow-wrap:anywhere}
+.zkr371 .f{width:120px;flex:none;text-align:center}
+.zkr371 label{flex:none;font-size:12.5px;white-space:nowrap}
+@media(max-width:480px){.zkr371{flex-wrap:wrap}.zkn371{flex-basis:100%}}
 /* ===== م370: الموبايل والتابلت ===== */
 @media screen{
 .cq370{display:flex;gap:6px;align-items:center}.cq370 .f{padding:6px 10px;min-width:100px;text-align:center}.cq370 .btn{flex:none;min-width:46px}
@@ -3201,7 +3207,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v369';
+const APP_VERSION = 'v370';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -34703,6 +34709,7 @@ function attComputeHours(sess, emp, rules){
   const workedMins = Math.round((sess.outTs - sess.inTs)/60000);
   const mode = (emp && emp.attMode) === 'fixed' ? 'fixed' : 'flexible';
   let regularMins = workedMins, otMins = 0, lateMins = 0;
+  if(info371(emp)) return { workedMins, regularMins, otMins, lateMins };   /* م371 */
   if(mode==='fixed' && emp && emp.shiftStart && emp.shiftEnd){
     const inD = new Date(sess.inTs);
     const [sh,sm] = String(emp.shiftStart).split(':').map(Number);
@@ -35046,7 +35053,8 @@ function attCoverList(emp){
   const fp = String(emp.fpId || '').trim(), out = [];
   DB.attendance.forEach(r => { if(r.kind === 'import' && Array.isArray(r.cover)) r.cover.forEach(c => {
     if(c.empId === emp.id || (!c.empId && fp && c.fpId === fp)) out.push(c); }); });
-  return out;
+  const zk = fp ? zkFacts371() : null;   /* م371 */
+  return zk ? out.concat(zk.covers) : out;
 }
 function attCoverListFp(fp){
   const out = [];
@@ -35054,11 +35062,13 @@ function attCoverListFp(fp){
   return out;
 }
 /* يوم برّه كل الملفات (زي خروج 2 بالليل تبع يوم قبل الملف) ⇒ «edge» مش مراجعة — هيكمل لما ملفه يترفع */
-function attEdgeMark214(s, covers){
+function attEdgeMark214(s, covers, zk){   /* م371: zk = zkFacts371() بتتحسب مرة عند اللي بينده، مش لكل يوم */
+  if(!(s.punchIds || []).some(id => String(id).startsWith('zk_'))) zk = null;
+  if(zk && s.status === 'review' && s.dateStr >= zk.open && !(covers || []).some(c => s.dateStr >= c.from && s.dateStr <= c.to)){ s.status = 'edge'; s.reason = 'اليوم لسه ماخلصش'; return s; }
   if(s.status !== 'review' || !covers || !covers.length) return s;
   const inC = ds => covers.some(c => ds >= c.from && ds <= c.to);
   if(!inC(s.dateStr)){ s.status = 'edge'; s.reason += ' — اليوم ده برّه فترة الملفات اللي اترفعت، وهيكمل لوحده لما ترفع ملفه'; }
-  else if(s.missing === 'out' && !inC(attAddDays(s.dateStr, 1))) s.reason += ' — آخر يوم في الملف: لو خرج بعد 12 بالليل، بصمة خروجه هتيجي مع الملف اللي بعده';
+  else if(!zk && s.missing === 'out' && !inC(attAddDays(s.dateStr, 1))) s.reason += ' — آخر يوم في الملف: لو خرج بعد 12 بالليل، بصمة خروجه هتيجي مع الملف اللي بعده';
   return s;
 }
 /* ---------- كل يوم بحالته (حاضر · بصمة ناقصة · إجازة أسبوعية · إجازة · مأمورية · غياب · لسه ماترفعش) ---------- */
@@ -35071,7 +35081,8 @@ function attAbsenceOn(emp, ds){
 const ATT_DAY214 = {
   present:['حاضر', 'tag-paid'], review:['حاضر — راجع اليوم', 'tag-partial'], missing:['بصمة ناقصة', 'tag-unpaid'],
   off:['إجازة أسبوعية', ''], leave:['إجازة', 'tag-ready'], errand:['مأمورية', 'tag-ready'],
-  absent:['غياب', 'tag-unpaid'], notup:['لسه البصمة ماترفعتش', ''], future:['—', '']
+  absent:['غياب', 'tag-unpaid'], notup:['لسه البصمة ماترفعتش', ''], future:['—', ''],
+  open:['موجود — لسه ماخرجش', 'tag-ready'], today:['لسه مابصمش', ''], free:['مابصمش — للعلم بس', '']   /* م371 */
 };
 /* ============ م218: مقارنة البصمة بالمأموريات والأذونات والإجازات (من غير ما نلمس البصمة) ============
    طلب سيف: عمر بيسحب البصمة والسيستم يقارنها لوحده باللي اتسجل يدوي، عشان مايحصلش لبس:
@@ -35113,7 +35124,7 @@ function attDayRows(emp, range, opts){
   const sess = opts.sessions || DB.attendance.filter(r => r.kind === 'session' && r.empId === empId && r.dateStr >= range.from && r.dateStr <= range.to);
   const byDate = new Map();
   sess.forEach(s => { const o = byDate.get(s.dateStr); if(!o || (s.manual && !o.manual)) byDate.set(s.dateStr, s); });
-  const covers = opts.covers || attCoverList(emp);
+  const covers = opts.covers || attCoverList(emp), zkOpen = zkOpen371(emp), info = info371(emp);   /* م371 */
   const today = attDateStr(Date.now());
   const hire = emp && emp.hireDate ? String(emp.hireDate).slice(0, 10) : '';
   const rows = [];
@@ -35135,6 +35146,7 @@ function attDayRows(emp, range, opts){
       if(R.weeklyOff.includes(dow)) note = (note ? note + ' · ' : '') + 'اشتغل يوم إجازته';
       if(ex && ex.pending.length && (st === 'missing' || late > 0)) pending = ex.pending;
       if(emp && attAbsenceOn(emp, ds)) conflict = 'متسجّل غياب يدوي ويومها فيه بصمة — اتحسب حضور';
+      if(zkOpen && ds >= zkOpen && !s.manual && !covers.some(c => ds >= c.from && ds <= c.to)){ if(st !== 'present') st = 'open'; note = ''; late = 0; pending = []; }   /* م371: اليوم لسه شغال ⇐ لا ناقص ولا تأخير */
     } else if(ds > today || (hire && ds < hire)) st = 'future';
     else {
       const lv = empId && attLeaveOn(empId, ds), er = !lv && empId && attErrandOn(empId, ds), ab = attAbsenceOn(emp, ds);
@@ -35145,9 +35157,15 @@ function attDayRows(emp, range, opts){
       }
       else if(ab){ st = 'absent'; note = 'غياب متسجّل' + (ab.noPermission ? ' بدون إذن' : ' بإذن'); }
       else if(R.weeklyOff.includes(dow)) st = 'off';
+      else if(ds === zkOpen) st = 'today';   /* م371 */
       else if(!covers.some(c => ds >= c.from && ds <= c.to)) st = 'notup';
       else st = 'absent';
       if(st === 'absent' && empId){ const pd = attPendingOn(empId, ds); if(pd.length) pending = pd; }
+    }
+    if(info){   /* م371: «للعلم بس» ⇐ مفيش غياب ولا تأخير ولا بصمة ناقصة (غياب حد سجّله بإيده بيفضل) */
+      if(st === 'missing' || st === 'review'){ if(st === 'missing') note = 'بصمة واحدة'; st = 'present'; }
+      else if(st === 'absent' && !attAbsenceOn(emp, ds)){ st = absFrac ? 'errand' : 'free'; note = absFrac ? 'مأمورية' : ''; absFrac = 0; }
+      late = 0; if(st !== 'absent') pending = [];
     }
     rows.push({ dateStr: ds, dow, st, s: s || null, note, late, absFrac, pending, conflict, excused });
   }
@@ -35156,7 +35174,7 @@ function attDayRows(emp, range, opts){
 function attDayTotals(rows){
   const t = { present:0, review:0, missing:0, off:0, leave:0, errand:0, absent:0, notup:0, worked:0, ot:0, late:0, pending:0, conflict:0 };
   rows.forEach(r => {
-    if(r.st === 'present' || r.st === 'review' || r.st === 'missing') t.present++;
+    if(r.st === 'present' || r.st === 'review' || r.st === 'missing' || r.st === 'open') t.present++;
     if(r.st === 'absent') t.absent += r.absFrac || 1;   /* م218: نص يوم غياب */
     else if(r.st !== 'present' && r.st in t) t[r.st]++;
     if(r.s){ t.worked += r.s.workedMins || 0; t.ot += r.s.otMins || 0; }
@@ -35181,8 +35199,8 @@ function attDaysTableHTML(rows, opts){
   const q = '<b style="color:var(--danger);font-size:15px">؟</b>';
   const body = rows.filter(r => r.st !== 'future').map(r => {
     const s = r.s, meta = ATT_DAY214[r.st] || ['—', ''], full = !!(s && s.inTs && s.outTs);
-    const bg = (r.st === 'missing' || r.st === 'absent') ? 'background:rgba(220,50,50,.07)' : r.st === 'review' ? 'background:rgba(242,212,16,.09)' : (r.st === 'off' || r.st === 'notup') ? 'opacity:.62' : '';
-    const qx = (r.excused && r.st === 'present') ? '<span class="muted" style="font-size:11px">معفي</span>' : q;   /* م218 */
+    const bg = (r.st === 'missing' || r.st === 'absent') ? 'background:rgba(220,50,50,.07)' : r.st === 'review' ? 'background:rgba(242,212,16,.09)' : (r.st === 'off' || r.st === 'notup' || r.st === 'today' || r.st === 'free') ? 'opacity:.62' : '';
+    const qx = (r.excused && r.st === 'present') ? '<span class="muted" style="font-size:11px">معفي</span>' : (r.st === 'open' || r.st === 'present') ? '—' : q;   /* م218 · م371 */
     const outC = s ? (s.outTs ? attTime12(s.outTs) + (attDateStr(s.outTs) !== r.dateStr ? ' <span class="muted" style="font-size:10px">(اليوم التالي)</span>' : '') : qx) : '—';
     let act = '';
     if(canEdit){
@@ -35281,27 +35299,30 @@ function attSessionsFor(empId){ return DB.attendance.filter(r=>r.kind==='session
 /* إعادة معالجة بصمات موظف → يوم لكل يوم شغل (بيحافظ على الأيام المُصححة يدوياً)
    م214: بقت بـ«يوم الشغل» بدل قراية البصمات بالترتيب. اليوم اللي ماتغيرش بيفضل بنفس سجله
    (مايتبعتش للقاعدة تاني). */
-function attReprocessEmployee(empId){
+function attReprocessEmployee(empId, from){   /* م371: from ⇐ الأيام اللي قبله (شهر اتصرف) مابتتلمسش */
   const rules = attRules();
   const emp = DB.employees.find(e=>e.id===empId);
   const punches = DB.attendance.filter(r=>r.kind==='punch' && r.empId===empId).map(r=>({ ts:r.ts, punchId:r.id }));
   const manualKeys = new Set(DB.attendance.filter(s=>s.kind==='session' && s.empId===empId && s.manual).map(s=>s.dateStr));
   const oldByDate = new Map();
-  DB.attendance.forEach(r=>{ if(r.kind==='session' && r.empId===empId && !r.manual) oldByDate.set(r.dateStr, r); });
+  const mine = r=>r.kind==='session' && r.empId===empId && !r.manual && !(from && r.dateStr < from);
+  DB.attendance.forEach(r=>{ if(mine(r)) oldByDate.set(r.dateStr, r); });
   // شيل الأيام التلقائية القديمة (المُصححة يدوياً بتفضل)
-  DB.attendance = DB.attendance.filter(r=>!(r.kind==='session' && r.empId===empId && !r.manual));
+  DB.attendance = DB.attendance.filter(r=>!mine(r));
   DB.attendance.forEach(r=>{ if(r.kind==='punch' && r.empId===empId && r.dup) r.dup=false; });
   const { days, dupIds } = attBuildDays(punches, emp, rules);
   if(dupIds.length){ const ds=new Set(dupIds); DB.attendance.forEach(r=>{ if(r.kind==='punch' && ds.has(r.id)) r.dup=true; }); }
-  const covers = attCoverList(emp);
+  const covers = attCoverList(emp), zkF = zkFacts371();
   const now = new Date().toISOString();
   days.forEach(s=>{
-    if(manualKeys.has(s.dateStr)) return;
-    attEdgeMark214(s, covers);
+    if(manualKeys.has(s.dateStr) || (from && s.dateStr < from)) return;
+    attEdgeMark214(s, covers, zkF);
+    if(info371(emp) && s.status==='review'){ s.status = 'ok'; s.reason = ''; }   /* م371 */
     const hrs = attComputeHours(s, emp, rules);
-    const rec = { id:uid('att'), kind:'session', empId, dateStr:s.dateStr, inTs:s.inTs, outTs:s.outTs,
+    const zk = s.punchIds.some(id=>String(id).startsWith('zk_'));   /* م371: رقم ثابت ⇐ جهازين بيحسبوا نفس اليوم مابيكرروهوش */
+    const rec = { id:zk ? 'att_zk_' + empId + '_' + s.dateStr : uid('att'), kind:'session', empId, dateStr:s.dateStr, inTs:s.inTs, outTs:s.outTs,
       missing:s.missing||null, midCount:s.midCount||0,
-      mode:(emp&&emp.attMode)==='fixed'?'fixed':'flexible',
+      mode:attMode371(emp),
       workedMins:hrs.workedMins, regularMins:hrs.regularMins, otMins:hrs.otMins, lateMins:hrs.lateMins,
       status:s.status, reason:s.reason, punchIds:s.punchIds, corrections:[], manual:false,
       processedAt:now };
@@ -35315,8 +35336,163 @@ function attReprocessEmployee(empId){
     DB.attendance.push(rec);
   });
 }
+/* ============ م371 (سيف 29/12): 🔗 جهاز البصمة بيسمّع لوحده ============
+   «عايز اللي يبصم يسمع على السيستم دخول وخروج أوتوماتيك، مش لازم شغل إكسل».
+   برنامج صغير على كمبيوتر الحسابات بيقرا جهاز ZK كل 5 دقايق وبيبعت البصمات لدالة zk_push في القاعدة، وهي بتحط كل بصمة سطر في attendance
+   (src:'zk' · رقمها ثابت من الكود والوقت ⇐ مابتتكررش) وسطر واحد zk_dev فيه «آخر قراية».
+   هنا: ربط الكود بالموظف ⇐ نفس حساب الأيام بتاع الإكسل (attReprocessEmployee) — مفيش قاعدة حساب جديدة.
+   • اليوم بيتحكم عليه (غياب / بصمة ناقصة) بس لما يخلص: القراية لازم تكون بعد 6 الصبح بتاع اليوم اللي بعده.
+   • يوم مفيش فيه ولا بصمة من أي حد = الجهاز كان مطفي (أو المركز قافل) ⇐ مش غياب على حد.
+   • «للعلم بس» (بارت تايم · صاحب المركز): بصماته بتتسجل من غير غياب ولا تأخير ولا خصم. */
+function zkDev371(){ return DB.attendance.find(r=>r.kind==='zkdev') || null; }
+function info371(e){ return !!e && e.attMode==='info'; }
+function attMode371(e){ const m = e && e.attMode; return m==='fixed' || m==='info' ? m : 'flexible'; }
+var _zkF371 = null;
+/* open = يوم الشغل اللي لسه مفتوح في آخر قراية · covers = الأيام اللي خلصت ووصلت · holes = أيام من غير ولا بصمة */
+function zkFacts371(){
+  const dev = zkDev371(), last = dev ? new Date(dev.lastOk).getTime() : NaN;
+  if(!dev || !dev.start || isNaN(last)) return null;
+  let n = 0; for(const r of DB.attendance) if(r.src==='zk') n++;   // عدّ بس (من غير تواريخ) ⇐ الحساب التقيل بيتعمل مرة لكل بصمة جديدة
+  const R = attRules(), k = [dev.lastOk, dev.start, R.dayStartHour, n].join('|');
+  if(_zkF371 && _zkF371.k===k) return _zkF371;
+  const open = attWorkday(last, R), days = new Set(), covers = [], holes = [];
+  DB.attendance.forEach(r=>{ if(r.src==='zk' && r.kind==='punch') days.add(attWorkday(r.ts, R)); });
+  for(let ds = dev.start, g = 0; ds < open && g < 4000; ds = attAddDays(ds, 1), g++){
+    if(!days.has(ds)){ holes.push(ds); continue; }
+    const c = covers[covers.length - 1];
+    if(c && attAddDays(c.to, 1)===ds) c.to = ds; else covers.push({ from:ds, to:ds });
+  }
+  return (_zkF371 = { k, dev, last, open, covers, holes });
+}
+function zkOpen371(emp){ const f = emp && String(emp.fpId || '').trim() ? zkFacts371() : null; return f ? f.open : ''; }
+/* بعد أي بصمة وصلت أو كود اتغيّر: بيربط ويحسب أيام الموظفين اللي اتأثروا بس، وبيحفظ. بيتنده من فتح شاشة الموارد البشرية.
+   شهر مرتبه اتصرف مابيتلمسش (from) · نفس اليوم من جهازين = نفس رقم السجل ⇐ مابيتكررش */
+var _zkSig371 = new Map();
+function zkSync371(){
+  if(!loaded || window._bootSync293 || !(can('hr.attendance') || can('hr.att_close') || can('hr.att_approve') || can('hr.payroll'))) return;
+  const f = zkFacts371(); if(!f) return;
+  const R = attRules(), by = new Map(), emps = new Map(DB.employees.map(e=>[e.id, e])), own = new Map(), from = new Map();
+  const code = e=>String(e.fpId || '').trim(), left = e=>e.status==='مستقيل' || e.status==='أرشيف';
+  const fromOf = e=>{ if(!from.has(e.id)){ let d = f.dev.start; hrPays(e).forEach(p=>{ if(p.to && p.to >= d) d = attAddDays(p.to, 1); }); from.set(e.id, d); } return from.get(e.id); };
+  const moved = new Set();
+  DB.attendance.forEach(r=>{
+    if(r.src!=='zk' || r.kind!=='punch') return;
+    if(!own.has(r.fpId)) own.set(r.fpId, resolveEmpByFp(r.fpId));
+    const was = emps.get(r.empId), now = own.get(r.fpId), ds = attWorkday(r.ts, R);
+    /* الكود اتصلّح من ملف الموظف ⇐ بصماته بتروح لصاحبها. موظف مشي (أو شهر اتصرف) ⇐ بصماته بتفضل باسمه */
+    const stay = was && (left(was) || code(was)===r.fpId || ds < fromOf(was));
+    if(!stay && r.empId !== (now ? now.id : null)){ if(was) moved.add(was.id); r.empId = now ? now.id : null; if(now) moved.add(now.id); }
+    if(r.empId){ const x = by.get(r.empId) || { n:0, t:0 }; x.n++; if(r.ts > x.t) x.t = r.ts; by.set(r.empId, x); }
+  });
+  const touched = [];
+  new Set([...by.keys(), ...moved]).forEach(id=>{
+    const e = emps.get(id); if(!e) return;
+    const x = by.get(id) || { n:0, t:0 };
+    const sig = JSON.stringify([x.n, x.t, f.open, f.holes.length, fromOf(e), code(e), attMode371(e), e.shiftStart, e.shiftEnd, e.graceMin, R]);
+    if(_zkSig371.get(id)===sig && !moved.has(id)) return;
+    _zkSig371.set(id, sig); attReprocessEmployee(id, fromOf(e)); touched.push(id);
+  });
+  if(!touched.length) return;
+  attCloseStaleCheck(touched);
+  saveKey('attendance').catch(()=>{});   // بيبعت اللي اتغيّر فعلاً بس
+}
+/* ---------- حالة الربط ---------- */
+function zkWhen371(ts){ const ds = attDateStr(ts); return attTime12(ts) + (ds===attDateStr(Date.now()) ? ' النهارده' : ' — ' + attDayLabel(ds)); }
+/* آخر يوم شغل خلص والجهاز ماوصلش بصماته ⇐ عطل (الجمعة/الأحد والمركز قافل مش عطل) */
+function zkLate371(){
+  const f = zkFacts371(); if(!f) return false;
+  const R = attRules(); let d = attAddDays(attWorkday(Date.now(), R), -1);
+  for(let g = 0; g < 7 && R.weeklyOff.includes(attDateObj(d).getDay()); g++) d = attAddDays(d, -1);
+  return f.open < d;
+}
+function zkStatusHTML371(){
+  const f = zkFacts371(); if(!f) return '';
+  const R = attRules(), late = zkLate371(), d = f.dev, dead = d.err && new Date(d.errAt || 0).getTime() > f.last;
+  const quiet = f.holes.filter(x=>!R.weeklyOff.includes(attDateObj(x).getDay())).slice(-5);
+  const canCodes = can('hr.att_edit') || can('hr.employees'), noCode = zkNoCode371();
+  const line = (t, c)=>`<div style="font-size:12.5px;line-height:1.9;color:var(--${c || 'muted'})">${t}</div>`;
+  return `<div class="card" style="margin-bottom:16px${late || dead ? ';border:1px solid var(--danger)' : ''}">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+      <div style="font-weight:800;font-size:14px">🔗 جهاز البصمة ${late || dead ? '<span class="tag tag-unpaid">مش بيبعت</span>' : '<span class="tag tag-paid">متوصل</span>'}</div>
+      ${canCodes ? `<button type="button" class="btn btn-sm" onclick="openZkCodes371()">🔢 أكواد البصمة</button>` : ''}
+    </div>
+    ${line('آخر قراية من الجهاز: <b>' + zkWhen371(f.last) + '</b>')}
+    ${late || dead ? line((dead ? 'الكمبيوتر شغال بس جهاز البصمة مش بيرد — اتأكد إنه منوّر وسلك النت فيه.' : 'كمبيوتر الحسابات مقفول أو النت فاصل عنه.') + ' البصمات محفوظة على الجهاز وهتوصل لوحدها لما يرجع.', 'danger') : ''}
+    ${Math.abs(+d.clock || 0) > 180 ? line('⚠️ ساعة جهاز البصمة ' + (d.clock > 0 ? 'مقدّمة ' : 'مأخّرة ') + Math.round(Math.abs(d.clock) / 60) + ' دقيقة — اظبطها من الجهاز.', 'danger') : ''}
+    ${quiet.length ? line('أيام مفيش فيها ولا بصمة من أي حد (مش محسوبة غياب): ' + quiet.map(x=>attDayLabel(x)).join(' · ')) : ''}
+    ${noCode.length ? line('من غير كود بصمة (' + noCode.length + '): ' + noCode.slice(0, 6).map(e=>escNote(e.name)).join(' · ') + (noCode.length > 6 ? ' …' : '')) : ''}
+  </div>`;
+}
+function zkNoCode371(){ return DB.employees.filter(e=>e.status==='نشط' && !String(e.fpId || '').trim() && !info371(e)); }
+/* ---------- 🕘 حضور النهارده ---------- */
+function zkToday371(){
+  const f = zkFacts371(); if(!f) return null;
+  const R = attRules(), ds = attWorkday(Date.now(), R), by = new Map();
+  DB.attendance.forEach(r=>{ if(r.src==='zk' && r.kind==='punch' && r.empId && attWorkday(r.ts, R)===ds) (by.get(r.empId) || by.set(r.empId, []).get(r.empId)).push(r.ts); });
+  const out = { ds, fresh:f.open===ds, off:R.weeklyOff.includes(attDateObj(ds).getDay()), here:[], gone:[], wait:[] };
+  DB.employees.filter(e=>e.status==='نشط' && (String(e.fpId || '').trim() || by.has(e.id))).sort(cmpName).forEach(e=>{
+    const a = (by.get(e.id) || []).sort((x, y)=>x - y);
+    if(!a.length){ if(!info371(e) && !attLeaveOn(e.id, ds) && !attErrandOn(e.id, ds) && !attAbsenceOn(e, ds)) out.wait.push({ e }); return; }
+    const last = a[a.length - 1];
+    if(last - a[0] >= ATT_SAME_PUNCH_MINS214 * 60000) out.gone.push({ e, at:last }); else out.here.push({ e, at:a[0] });
+  });
+  return out;
+}
+function zkTodayHTML371(){
+  if(!(can('hr.attendance') || hrCanViewEmps())) return '';
+  const t = zkToday371(); if(!t) return '';
+  const g = (title, list, txt)=>list.length ? `<div style="font-weight:800;font-size:13px;margin:10px 0 6px">${title} (${list.length})</div>
+    <div class="mchips">${list.map(x=>`<span class="mchip">${escNote(x.e.name)}${txt ? ' – ' + txt(x) : ''}</span>`).join('')}</div>` : '';
+  const body = !t.fresh ? '<div class="muted" style="font-size:13px">لسه مفيش قراية من الجهاز النهارده</div>'
+    : g('✅ موجود', t.here, x=>'دخل ' + attTime12(x.at)) + g('🏁 بصم خروج', t.gone, x=>attTime12(x.at)) + (t.off ? '' : g('⏳ لسه مابصمش', t.wait))
+      || '<div class="muted" style="font-size:13px">' + (t.off ? 'النهارده إجازة أسبوعية' : 'لسه محدش بصم') + '</div>';
+  return `<div class="htd-h">🕘 حضور النهارده</div><div class="card" id="zkToday371">${body}</div>`;
+}
+/* ---------- 🔢 أكواد البصمة: كل الموظفين في شاشة واحدة ---------- */
+function zkCodeOf371(v){ return pinLatin334(v).replace(/\s+/g, ''); }
+/* كود متسجل لموظف شغال تاني ⇐ البصمة هتروح للغلط */
+function zkCodeTaken371(code, exceptId){ const c = String(code || '').trim(); return c ? DB.employees.find(e=>e.id!==exceptId && e.status!=='مستقيل' && e.status!=='أرشيف' && String(e.fpId || '').trim()===c) || null : null; }
+function openZkCodes371(){
+  if(!can('hr.att_edit') && !can('hr.employees')){ toast('مالكش صلاحية الربط', true); return; }
+  const last = new Map(); DB.attendance.forEach(r=>{ if(r.kind==='punch' && r.src==='zk' && r.ts > (last.get(r.fpId) || 0)) last.set(r.fpId, r.ts); });
+  const list = DB.employees.filter(e=>e.status==='نشط').sort((a, b)=>(String(a.fpId || '').trim() ? 1 : 0) - (String(b.fpId || '').trim() ? 1 : 0) || cmpName(a, b));
+  const used = new Set(list.map(e=>String(e.fpId || '').trim())), free = [...last.entries()].filter(([c])=>!used.has(c)).sort((a, b)=>a[0] - b[0]);
+  openModal(`<h3>🔢 أكواد البصمة</h3>
+    <div class="muted" style="font-size:12.5px;line-height:1.9;margin-bottom:10px">اكتب قدام كل موظف رقمه في جهاز البصمة. <b>للعلم بس</b> = بصماته بتتسجل من غير غياب ولا تأخير (بارت تايم · إدارة).</div>
+    ${free.length ? `<div style="font-size:12.5px;line-height:1.9;margin-bottom:10px;color:var(--danger)">أكواد بصمت ومش متسجلة لحد: ${free.map(([c, t])=>'<b>' + escNote(c) + '</b> (' + zkWhen371(t) + ')').join(' · ')}</div>` : ''}
+    <div class="zkc371">${list.map((e, i)=>{ const c = String(e.fpId || '').trim(), t = last.get(c); return `
+      <div class="zkr371"><div class="zkn371"><b>${escNote(e.name)}</b><div class="muted" style="font-size:11px">${c ? (t ? 'آخر بصمة ' + zkWhen371(t) : 'مفيش ولا بصمة بالكود ده') : 'من غير كود'}</div></div>
+        <input class="f" id="zkc_${i}" type="text" inputmode="numeric" autocomplete="off" placeholder="الكود" aria-label="كود ${escAttr(e.name)}" value="${escAttr(c)}">
+        <label><input type="checkbox" id="zki_${i}" ${info371(e) ? 'checked' : ''}> للعلم بس</label></div>`; }).join('')}</div>
+    <button class="btn btn-accent" style="width:100%;margin-top:14px" onclick="saveZkCodes371()">حفظ الأكواد</button>`, true);
+  window._zkList371 = list.map(e=>e.id);
+}
+async function saveZkCodes371(){
+  if(!can('hr.att_edit') && !can('hr.employees')){ toast('مالكش صلاحية الربط', true); return; }
+  const ch = [], seen = new Map(), log = [];
+  for(const [i, id] of (window._zkList371 || []).entries()){
+    const e = DB.employees.find(x=>x.id===id), el = document.getElementById('zkc_' + i); if(!e || !el) continue;
+    const c = zkCodeOf371(el.value), was = String(e.fpId || '').trim(), info = !!(document.getElementById('zki_' + i) || {}).checked;
+    if(c && c!==was && !/^\d{1,9}$/.test(c)){ toast('كود ' + e.name + ' لازم يكون رقم بس', true); return; }
+    if(c && seen.has(c)){ toast('كود ' + c + ' مكتوب لاتنين: ' + seen.get(c) + ' و' + e.name, true); return; }
+    if(c) seen.set(c, e.name);
+    if(c!==was || info!==info371(e)) ch.push({ e, c, was, info });
+  }
+  const ids = new Set(window._zkList371 || []), out = ch.find(x=>{ const o = x.c && zkCodeTaken371(x.c, x.e.id); return o && !ids.has(o.id); });
+  if(out){ toast('كود ' + out.c + ' متسجل لـ ' + zkCodeTaken371(out.c, out.e.id).name, true); return; }
+  if(!ch.length){ closeModal(); toast('مفيش حاجة اتغيّرت'); return; }
+  ch.forEach(({ e, c, was, info })=>{
+    if(c!==was) log.push([e.name, (was || 'من غير') + ' ← ' + (c || 'من غير')]);
+    if(info!==info371(e)) log.push([e.name, info ? 'حضور للعلم بس' : 'حضور محسوب']);
+    e.fpId = c; if(info!==info371(e)) e.attMode = info ? 'info' : 'flexible';
+  });
+  zkSync371();
+  await saveKey('employees');
+  await logAction('🔢 تعديل أكواد البصمة' + auditDetails(log));
+  closeModal(); toast('اتحفظت أكواد ' + ch.length + ' موظف'); refreshContent();
+}
 function attReprocessAll(){
-  [...new Set(DB.attendance.filter(r=>r.kind==='punch' && r.empId).map(r=>r.empId))].forEach(attReprocessEmployee);
+  [...new Set(DB.attendance.filter(r=>r.kind==='punch' && r.empId).map(r=>r.empId))].forEach(id=>attReprocessEmployee(id));
 }
 /* ---------- منطق الاستيراد ---------- */
 let attImportDraft = null;   // { fileName, headers, rows, mapping:{empId,empName,date,time,dateFmt} }
@@ -35424,7 +35600,7 @@ async function attCommitImport(){
   const imp = { id:importId, kind:'import', fileName:d.fileName, at:now, by:actorName(),
     total:d.rows.length, accepted, review:0, unmatched, dup, bad:P.bad, unmatchedFps:[...unmatchedFps], cover, links, status:'' };
   DB.attendance.push(imp);
-  touchedEmps.forEach(attReprocessEmployee);
+  touchedEmps.forEach(id=>attReprocessEmployee(id));
   attCloseStaleCheck([...touchedEmps]);   /* م217: شهر معتمد اتغير ⇒ إشعار للمعتمد */
   imp.review = DB.attendance.filter(r=>r.kind==='session' && touchedEmps.has(r.empId) && r.status==='review'
     && cover.some(c=>c.empId===r.empId && r.dateStr>=c.from && r.dateStr<=c.to)).length;
@@ -35495,7 +35671,7 @@ async function saveAttUndoImport(importId, reason){
     const e = DB.employees.find(x=>x.id===l.empId);
     if(e && String(e.fpId || '').trim()===l.fpId){ e.fpId = l.prev || ''; reverted.push(e.name + ' ← ' + (l.prev ? 'كود ' + l.prev : 'من غير كود')); }
   });
-  emps.forEach(attReprocessEmployee);
+  emps.forEach(id=>attReprocessEmployee(id));
   attCloseStaleCheck(emps);   /* م217: شهر معتمد اتغير ⇒ إشعار للمعتمد */
   Object.assign(im, { undone:true, undoneAt:new Date().toISOString(), undoneBy:actorName(), undoReason:reason, undoneCount:ps.length });
   await Promise.all(reverted.length ? [saveKey('attendance'), saveKey('employees')] : [saveKey('attendance')]);
@@ -35671,7 +35847,7 @@ function attMissingCardHTML(){
   const okMiss = r => r.missing && attDayExcuse(r.empId, r.dateStr, r).missingOk;
   const excusedN = all.filter(r=>r.status==='review' && okMiss(r)).length;
   const rv = attMissingReviewRows().sort((a,b)=> a.dateStr<b.dateStr ? 1 : a.dateStr>b.dateStr ? -1 : 0);
-  const ed = all.filter(r=>r.status==='edge');
+  const zkO = zkFacts371(), ed = all.filter(r=>r.status==='edge' && !(zkO && r.dateStr >= zkO.open));   /* م371: النهارده مش «برّه الملف» */
   const canEdit = can('hr.att_edit');
   const row = s => {
     const what = s.missing==='in' ? 'ناقص بصمة دخول' : s.missing==='out' ? 'ناقص بصمة خروج' : String(s.reason||'').split(' — ')[0];
@@ -35766,14 +35942,14 @@ function renderAttReview(opts){
     <tbody>${sessions.length? pgSlice(pgKey('attRv', [attReviewFilter]), sessions).map(s=>`<tr ${s.status==='review'?'style="background:rgba(220,50,50,.06)"':''}>
       <td style="font-weight:600">${empName(s.empId)}</td>
       <td style="white-space:nowrap">${attDayLabel(s.dateStr, true)}</td>
-      <td>${s.mode==='fixed'?'<span class="tag tag-inspect">ثابت</span>':'<span class="tag tag-ready">مرن</span>'}${s.manual?' <span class="tag tag-working" style="font-size:9px">مُصحّح</span>':''}</td>
+      <td>${s.mode==='fixed'?'<span class="tag tag-inspect">ثابت</span>':s.mode==='info'?'<span class="tag">للعلم</span>':'<span class="tag tag-ready">مرن</span>'}${s.manual?' <span class="tag tag-working" style="font-size:9px">مُصحّح</span>':''}</td>
       <td style="white-space:nowrap">${s.inTs?attTime12(s.inTs):(s.missing==='in'?'<b style="color:var(--danger)">؟</b>':'—')}</td>
       <td style="white-space:nowrap">${s.outTs?attTime12(s.outTs)+(attDateStr(s.outTs)!==s.dateStr?' <span class="muted" style="font-size:10px">(اليوم التالي)</span>':''):(s.missing==='out'?'<b style="color:var(--danger)">؟</b>':'—')}</td>
       <td style="font-weight:700">${fmtMins(s.workedMins)}</td>
       <td>${fmtMins(s.regularMins)}</td>
       <td>${s.otMins?'<span style="color:var(--success);font-weight:700">'+fmtMins(s.otMins)+'</span>':'—'}</td>
       <td>${adj.get(s.id).late?'<span style="color:var(--danger)">'+fmtMins(adj.get(s.id).late)+'</span>':'—'}${adj.get(s.id).ex.note?`<div style="font-size:10px;color:var(--success)">${escNote(adj.get(s.id).ex.note)}</div>`:''}</td>
-      <td>${adj.get(s.id).okMiss?`<span class="tag tag-paid" title="${escAttr(adj.get(s.id).ex.note)}">معفي — ${escNote(adj.get(s.id).ex.note)}</span>`:s.status==='review'?`<span class="tag tag-unpaid" title="${escAttr(s.reason||'')}">${s.missing?'بصمة ناقصة':'مراجعة'}</span>`:s.status==='edge'?`<span class="tag" title="${escAttr(s.reason||'')}">برّه فترة الملف</span>`:`<span class="tag tag-paid">مكتمل</span>`}</td>
+      <td>${adj.get(s.id).okMiss?`<span class="tag tag-paid" title="${escAttr(adj.get(s.id).ex.note)}">معفي — ${escNote(adj.get(s.id).ex.note)}</span>`:s.status==='review'?`<span class="tag tag-unpaid" title="${escAttr(s.reason||'')}">${s.missing?'بصمة ناقصة':'مراجعة'}</span>`:s.status==='edge'?`<span class="tag" title="${escAttr(s.reason||'')}">${s.reason==='اليوم لسه ماخلصش' ? 'لسه ماخلصش' : 'برّه فترة الملف'}</span>`:`<span class="tag tag-paid">مكتمل</span>`}</td>
       <td>${can('hr.att_edit')?`<button class="btn btn-sm" onclick="openAttCorrect('${s.id}')">✎</button>`:''}</td>
     </tr>`).join('') + `<tr style="font-weight:800;background:var(--surface-2)"><td colspan="5">الإجمالي (${T.n} يوم${f.emp ? '' : ' — كل الموظفين'})</td>
       <td>${fmtMins(T.w)}</td><td>${fmtMins(T.r)}</td><td style="color:var(--success)">${fmtMins(T.o)}</td><td style="color:var(--danger)">${fmtMins(T.l)}</td><td colspan="2">الصافي: ${fmtNetMins(T.o - T.l)}</td></tr>`
@@ -36085,7 +36261,7 @@ async function saveAttManual(){
     if(ex) DB.attendance = DB.attendance.filter(r=>r !== ex);
     const h = attComputeHours({ inTs, outTs }, emp, R);
     DB.attendance.push({ id:uid('att'), kind:'session', empId:emp.id, dateStr:x.dateStr, inTs, outTs,
-      mode: emp.attMode==='fixed' ? 'fixed' : 'flexible',
+      mode: attMode371(emp),
       workedMins:h.workedMins, regularMins:h.regularMins, otMins:h.otMins, lateMins:h.lateMins,
       status:'ok', reason:'', punchIds:[], manual:true, manualEntry:true, enteredBy:who, enteredAt:now,
       corrections:[{ by:who, at:now, reason: ex ? 'إدخال يدوي (استبدال)' : 'إدخال يدوي', changes:[] }],
@@ -36285,6 +36461,7 @@ function attCloseCalc(emp, rg){
     pendingN:0, pendingDays:[], conflictN:0, conflictDays:[], excusedN:0 };
   rows.forEach(r=>{
     const s = r.s;
+    if(r.st==='open' || r.st==='today'){ c.futureN++; return; }   /* م371: لسه ماخلصش */
     if(s && s.status==='edge'){ c.notup++; return; }   // يوم برّه الملفات اللي اترفعت
     if(r.pending && r.pending.length){ c.pendingN++; c.pendingDays.push(attDayLabel(r.dateStr) + ': ' + r.pending.join('، ')); }   /* م218 */
     if(r.conflict){ c.conflictN++; c.conflictDays.push(attDayLabel(r.dateStr) + ': ' + r.conflict); }
@@ -36681,6 +36858,14 @@ function hrTodayTodos(){
       else if(r.kind==='close' && r.status==='pending') closes.push(r);
     });
   }
+  if(att && zkLate371()){   /* م371 */
+    const z = zkFacts371();
+    out.push({ key:'zk', icon:'🔌', title:'جهاز البصمة مش بيبعت', sub:'آخر قراية ' + zkWhen371(z.last) + ' — شوف كمبيوتر الحسابات', btn:'افتح', go:"setHrView('month');setHrMonthStep(1)" });
+  }
+  if(zkDev371() && (can('hr.att_edit') || can('hr.employees'))){
+    const nc = zkNoCode371();
+    if(nc.length) out.push({ key:'nocode', icon:'🔢', title:hrTodayCnt(nc.length, 'موظف من غير كود بصمة', 'موظفين من غير كود بصمة', 'موظفين من غير كود بصمة', 'موظف من غير كود بصمة'), sub:list(nc.map(e=>escNote(e.name))), btn:'اكتب الأكواد', go:'openZkCodes371()' });
+  }
   if(att && codes.size){
     out.push({ key:'codes', icon:'🔗', title:hrTodayCnt(codes.size, 'كود بصمة مش متربط بموظف', 'كودين بصمة مش متربطين', 'أكواد بصمة مش متربطة', 'كود بصمة مش متربط'),
       sub:list([...codes.entries()].map(([fp, n])=>'كود ' + escNote(fp) + ' (' + n + ' بصمة)')), btn:codes.size > 1 ? 'اربطهم' : 'اربطه', go:"setHrView('month');setHrMonthStep(1)" });
@@ -36738,7 +36923,7 @@ function renderHrToday(){
     </div>`).join('') : `<div class="card"><div class="empty">✅ مفيش حاجة مستنياك النهارده</div></div>`;
   const awayHTML = away.length
     ? `<div class="mchips">${away.map(a=>`<span class="mchip">${a.icon} ${escNote(a.name || '—')} – ${escNote(a.text)}</span>`).join('')}</div>`
-    : `<div class="muted" style="font-size:13px">✅ الكل موجود النهارده — مفيش إجازة ولا مأمورية ولا غياب متسجل</div>`;
+    : `<div class="muted" style="font-size:13px">${zkDev371() ? '' : '✅ الكل موجود النهارده — '}مفيش إجازة ولا مأمورية ولا غياب متسجل</div>`;
   /* ملخص الشهر: بيختفي لو المستخدم مالوش ولا خطوة ولا تقرير في شهر المرتب (نفس شرط تاب 📅 في hrViews) */
   let monthHTML = '';
   const ymT = hrMonthSteps().length ? hrMonthYmNow() : null, stT = ymT ? hrMonthStatus(ymT) : null;
@@ -36768,7 +36953,8 @@ function renderHrToday(){
       ${todoHTML}
     </div>
     <div class="htd-col">
-      <div class="htd-h">👀 مين مش موجود النهارده</div>
+      ${zkTodayHTML371()}
+      <div class="htd-h">👀 ${zkDev371() ? 'إجازات ومأموريات النهارده' : 'مين مش موجود النهارده'}</div>
       <div class="card">${awayHTML}</div>
       ${monthHTML}
       <div class="htd-h">➕ تسجيل سريع</div>
@@ -36996,11 +37182,11 @@ function renderHrMonth(){
   <div class="mstep-row">${[1, 2, 3, 4].map(n=>hrMonthCardHTML(n, st['s' + n], n===here)).join('')}</div>`;
   let body;
   if(k===1){
-    const notUp = st.s1.notUp.slice().sort(cmpName);
-    body = attUnknownCodesHTML() + (notUp.length ? `
+    const notUp = st.s1.notUp.filter(e=>!info371(e)).sort(cmpName);
+    body = zkStatusHTML371() + attUnknownCodesHTML() + (notUp.length ? `
   <div class="card" style="margin-bottom:16px">
     <div style="font-weight:800;font-size:13.5px;margin-bottom:6px">👥 لسه مااترفعتلهمش بصمة للشهر ده (${notUp.length})</div>
-    <div class="muted" style="font-size:12px;margin-bottom:10px">موظفين بيبصموا (ليهم كود في الجهاز أو اترفعتلهم بصمات قبل كده) ومفيش ليهم ولا يوم حضور في الشهر ده — ارفع ملف البصمة بتاعهم.</div>
+    <div class="muted" style="font-size:12px;margin-bottom:10px">موظفين بيبصموا (ليهم كود في الجهاز أو اترفعتلهم بصمات قبل كده) ومفيش ليهم ولا يوم حضور في الشهر ده — ${zkDev371() ? 'اتأكد من أكوادهم.' : 'ارفع ملف البصمة بتاعهم.'}</div>
     <div class="mchips">${notUp.map(e=>`<span class="mchip">${escNote(e.name)}</span>`).join('')}</div>
   </div>` : '') + renderAttImport();
   }
@@ -37038,6 +37224,7 @@ function renderHrSettings(){
   return rulesCard + payCard;
 }
 function renderHR(){
+  zkSync371();   /* م371 */
   // التابات بتظهر حسب صلاحيات المستخدم (الملاحظة 32 · م254)
   const views = hrViews();
   if(!views.some(v=>v[0]===hrView)) hrView = views[0][0];
@@ -37314,11 +37501,12 @@ function employeeFormHTML(e){
     </div>
     <div class="dsec">🕒 الحضور والبصمة (الملاحظة 68)</div>
     <div class="grid g2">
-      <div class="form-row"><label class="f-label">رقم الموظف في جهاز البصمة</label><input class="f" id="emFpId" value="${e.fpId||''}" placeholder="زي ما هو في ملف البصمة"></div>
+      <div class="form-row"><label class="f-label">رقم الموظف في جهاز البصمة</label><input class="f" id="emFpId" value="${e.fpId||''}" placeholder="زي ما هو على جهاز البصمة"></div>
       <div class="form-row"><label class="f-label">نوع الحضور</label>
         <select class="f" id="emAttMode" onchange="(document.getElementById('emFixedBox')||{}).style.display=this.value==='fixed'?'block':'none'">
-          <option value="flexible" ${e.attMode!=='fixed'?'selected':''}>مرن (الافتراضي — للفنيين والصنايعية)</option>
+          <option value="flexible" ${attMode371(e)==='flexible'?'selected':''}>مرن (الافتراضي — للفنيين والصنايعية)</option>
           <option value="fixed" ${e.attMode==='fixed'?'selected':''}>مواعيد ثابتة</option>
+          <option value="info" ${info371(e)?'selected':''}>للعلم بس — من غير غياب ولا تأخير</option>
         </select></div>
     </div>
     <div id="emFixedBox" style="display:${e.attMode==='fixed'?'block':'none'}">
@@ -37370,6 +37558,7 @@ async function saveNewEmployee(){
   const f = readEmployeeForm();
   if(!f.name){ toast('اكتب اسم الموظف', true); return; }
   if(DB.employees.some(e=>e.name===f.name && e.status!=='مستقيل')){ toast('فيه موظف بنفس الاسم موجود بالفعل', true); return; }
+  const fx = zkCodeTaken371(f.fpId); if(fx){ toast('كود البصمة ' + f.fpId + ' متسجل لـ ' + fx.name, true); return; }   /* م371 */
   DB.employees.push({ id:uid('emp'), empNo: nextNo(DB.employees,'empNo'), ...f, absences:[], createdAt:new Date().toISOString() });
   await saveKey('employees');
   await logAction('إضافة موظف جديد: '+f.name+' ('+(f.job||'—')+')');
@@ -37388,6 +37577,8 @@ async function saveEmployeeEdit(id){
   if(!e) return;
   const f = readEmployeeForm();
   if(!f.name){ toast('اكتب اسم الموظف', true); return; }
+  const fx = f.fpId !== String(e.fpId || '').trim() && f.status !== 'مستقيل' && f.status !== 'أرشيف' && zkCodeTaken371(f.fpId, id);   /* م371 */
+  if(fx){ toast('كود البصمة ' + f.fpId + ' متسجل لـ ' + fx.name, true); return; }
   Object.assign(e, f);
   await saveKey('employees');
   await logAction('تعديل ملف الموظف: '+e.name);
