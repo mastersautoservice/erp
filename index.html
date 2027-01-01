@@ -860,6 +860,7 @@ table{font-size:14px;border-collapse:separate;border-spacing:0}th{font-weight:40
 .stat-card{background:var(--surface);border:1px solid var(--border);border-top:3px solid var(--accent);border-radius:30px;padding:24px 26px;min-height:128px;display:flex;flex-direction:column-reverse;justify-content:space-between;gap:12px}.stat-card .num{font-size:36px;font-weight:200;letter-spacing:-1px;line-height:1.1;overflow-wrap:anywhere}.stat-card .lbl{font-size:14px;margin:0;line-height:1.6}
 .stat-card .stat-eye{top:12px;left:12px;font-size:17px}.grid{gap:var(--gap)}.grid.g3:has(.ticket){gap:10px}.ks7{margin-top:26px}.ks7 .stat-card{min-height:104px;padding:20px 24px}.ks7 .num{font-size:28px}
 .overlay{backdrop-filter:blur(3px)}.modal{border-radius:36px;padding:30px;box-shadow:0 40px 90px rgba(0,0,0,.28)}.modal h3{font-weight:300;font-size:22px;padding-left:44px}.modal-close{width:42px;height:42px;left:20px;top:20px}
+@media(min-width:701px){.modal>.modal-close+.flex-between,.modal>.modal-close+.empc-big>.flex-between:first-child{padding-left:44px}}
 .toast{border-radius:20px;padding:16px 22px;border-right-width:6px}
 .est-cnt{font-weight:500}.est-h{font-weight:500}.est-box,.est-tot>div,.est-f,.est-hint,.est-stale,.est-det,.est-confirm,.pmsec,.dcell,.est-mini{border-radius:18px;padding:12px 16px}.est-box{padding:0}.est-h{padding:12px 16px}.est-r{padding:8px 12px}
 .est-row,.ap-card,.emp-card{border-radius:24px;padding:16px 20px}.emp-av{font-weight:500}.emp-tile,.emp-salary,.t276-c,.bal-card,.bal-wrap,.ch-car,.ch-tl,.ch-open,.htd-todo,.mstep{border-radius:20px;padding:14px 17px}.bal-wrap{border-radius:28px;padding:20px 22px}
@@ -3275,7 +3276,7 @@ let currentTab = 'dashboard';
 let loaded = false;
 
 /* رقم النسخة — بيظهر تحت في القايمة عشان تتأكد إن الجهاز فاتح آخر تحديث */
-const APP_VERSION = 'v381';
+const APP_VERSION = 'v383';
 
 const STATUSES = ['مستلمة','جاري الفحص','جاري الشغل','جاهزة للتسليم','تم التسليم'];
 const STATUS_TAGCLASS = {'مستلمة':'tag-received','جاري الفحص':'tag-inspect','جاري الشغل':'tag-working','جاهزة للتسليم':'tag-ready','تم التسليم':'tag-delivered','ملغاة':'tag-cancel'};
@@ -5750,12 +5751,43 @@ function _loadScript219(src){
     document.head.appendChild(s);
   });
 }
+/* م383: غلطة في مكتبة ZXing — بعد أول خطوة بتضيّع خانتين من العدّاد ⇐ باركود الليبلات (Code 128) مابيتقريش لو في أي حاجة غامقة على شماله في الصورة (صباع، حافة الليبل، الرف) */
+function fixZX383(Z){
+  const R = Z.Code128Reader;
+  R.findStartPattern = row=>{
+    const w = row.getSize(), c = new Int32Array(6); let from = row.getNextSet(0), n = 0, white = false;
+    for(let i=from; i<w; i++){
+      if(row.get(i) !== white){ c[n]++; continue; }
+      if(n === 5){
+        let best = R.MAX_AVG_VARIANCE, code = -1;
+        for(let k=103; k<=105; k++){ const v = R.patternMatchVariance(c, R.CODE_PATTERNS[k], R.MAX_INDIVIDUAL_VARIANCE); if(v < best){ best = v; code = k; } }
+        if(code > 0 && row.isRange(Math.max(0, from - ((i-from)>>1)), from, false)) return Int32Array.of(from, i, code);
+        from += c[0] + c[1]; c.copyWithin(0, 2); c[4] = c[5] = 0; n = 4;
+      } else n++;
+      c[n] = 1; white = !white;
+    }
+    throw new Z.NotFoundException();
+  };
+}
+/* قارئ الآيفون: الـQR بيتقري بأي زاوية، والباركود لازم يبقى معدول قدام القارئ ⇐ كل لقطة بنلف الصورة زاوية، ولما يقرا بيثبت على نفس الزاوية عشان القراية التانية تأكد على طول */
+function zxReader383(v){
+  const Z = ZXing, F = Z.BarcodeFormat, rd = new Z.MultiFormatReader(), cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently:true });
+  fixZX383(Z);
+  rd.setHints(new Map([[Z.DecodeHintType.POSSIBLE_FORMATS, [F.QR_CODE, F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR, F.DATA_MATRIX]]]));
+  const A = [0, 90, 30, 150, 0, 60, 120]; let k = 0;
+  return ()=>{
+    const w = cv.width = v.videoWidth, h = cv.height = v.videoHeight;
+    g.translate(w/2, h/2); g.rotate(A[k % A.length]*Math.PI/180); g.drawImage(v, -w/2, -h/2);
+    try { const r = rd.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(new Z.HTMLCanvasElementLuminanceSource(cv)))); return [r.getText(), r.getBarcodeFormat() === F.QR_CODE]; }
+    catch(e){ k++; return null; }   // مفيش كود في اللقطة
+  };
+}
 async function openCamScanner(inputId, fallbackCtx){
   if(!camAvailable()){ toast('📷 الكاميرا مش متاحة على المتصفح ده', true); return; }
   if(window.isSecureContext === false){ toast('📷 الكاميرا محتاجة السيستم يتفتح من اللينك (https) — مش من الفايل اللي على الجهاز', true); return; }
   camClose();
   const ov = document.createElement('div'); ov.id = 'camOverlay'; ov.className = 'cam-overlay';
-  ov.innerHTML = `<div class="cam-top"><b>📷 وجّه الكاميرا على الباركود</b><button class="btn btn-sm" onclick="camClose()">✕ قفل</button></div>
+  ov.innerHTML = `<div class="cam-top"><b>📷 وجّه الكاميرا على الباركود أو الـQR</b><button class="btn btn-sm" onclick="camClose()">✕ قفل</button></div>
     <div class="cam-box"><video id="camVideo" playsinline muted autoplay></video><div class="cam-frame"></div></div>
     <div class="cam-status" id="camStatus">بيشغّل الكاميرا...</div>
     <div class="cam-actions"><button class="btn btn-sm" id="camTorch" style="display:none" onclick="camTorch()">🔦 كشاف</button>
@@ -5770,31 +5802,26 @@ async function openCamScanner(inputId, fallbackCtx){
     try { const tr = stream.getVideoTracks()[0], caps = tr.getCapabilities && tr.getCapabilities(); if(caps && caps.torch){ const b = document.getElementById('camTorch'); if(b) b.style.display = ''; } } catch(e){}
     let fmts = [];
     if('BarcodeDetector' in window){ try { fmts = await BarcodeDetector.getSupportedFormats(); } catch(e){ fmts = []; } }
+    let read;
     if(fmts.length){
-      v.srcObject = stream;
-      try { await v.play(); } catch(e){}
       const want = ['ean_13', 'ean_8', 'code_128', 'code_39', 'code_93', 'upc_a', 'upc_e', 'itf', 'codabar', 'qr_code', 'data_matrix'].filter(f=>fmts.includes(f));
       const det = new BarcodeDetector({ formats: want.length ? want : fmts });
-      camSetStatus('خلّي الباركود جوه المربع');
-      const tick = async ()=>{
-        if(_cam !== me || !me.stream) return;
-        try { if(v.readyState >= 2){ const r = await det.detect(v); if(r && r.length) camGot(r[0].rawValue, r[0].format === 'qr_code'); } } catch(e){}
-        if(_cam === me && me.stream) me.timer = setTimeout(tick, 120);
-      };
-      tick();
+      read = async ()=>{ const r = await det.detect(v); return r && r.length ? [r[0].rawValue, r[0].format === 'qr_code'] : null; };
     } else {
       camSetStatus('بيحمّل قارئ الباركود...');
       if(!window.ZXing) await _loadScript219('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
       if(_cam !== me) return;
-      /* م372: الأنواع اللي بنستعملها بس، وبين القراية والتانية 80 بدل 500 جزء من الثانية */
-      const F = ZXing.BarcodeFormat;
-      const reader = new ZXing.BrowserMultiFormatReader(new Map([[ZXing.DecodeHintType.POSSIBLE_FORMATS, [F.QR_CODE, F.CODE_128, F.EAN_13, F.EAN_8, F.UPC_A, F.UPC_E, F.CODE_39, F.CODE_93, F.ITF, F.CODABAR, F.DATA_MATRIX]]]), 80);
-      me.reader = reader;
-      camSetStatus('خلّي الباركود جوه المربع');
-      /* ZXing بيشغّل الفيديو بنفسه ويستنى «playing» — لو الفيديو اشتغل قبله مش هيبدأ يقرا */
-      const pr = reader.decodeFromStream(stream, v, (res)=>{ if(res && _cam === me) camGot(res.getText ? res.getText() : res.text, res.getBarcodeFormat && res.getBarcodeFormat() === F.QR_CODE); });
-      if(pr && pr.catch) pr.catch(err=>{ if(_cam === me){ camClose(); toast(camErrText(err), true); } });   /* م221 */
+      read = zxReader383(v);
     }
+    v.srcObject = stream;
+    try { await v.play(); } catch(e){}
+    camSetStatus('خلّي الباركود أو الـQR جوه المربع');
+    const tick = async ()=>{
+      if(_cam !== me || !me.stream) return;
+      try { if(v.readyState >= 2){ const r = await read(); if(r && _cam === me) camGot(r[0], r[1]); } } catch(e){}
+      if(_cam === me && me.stream) me.timer = setTimeout(tick, 60);
+    };
+    tick();
   } catch(err){
     if(_cam === me){ camClose(); toast(camErrText(err), true); }
   }
@@ -5839,7 +5866,6 @@ function camClose(){
   const me = _cam; _cam = null;
   if(me){
     if(me.timer) clearTimeout(me.timer);
-    try { if(me.reader) me.reader.reset(); } catch(e){}
     try { if(me.stream) me.stream.getTracks().forEach(t=>t.stop()); } catch(e){}
   }
   const ov = document.getElementById('camOverlay'); if(ov && ov.parentNode) ov.parentNode.removeChild(ov);
@@ -13211,7 +13237,8 @@ function qrMatrix372(text){
    دلوقتي باركود لجهاز الليزر + QR للموبايل (نفس الكود في الاتنين)، وكل خط عدد صحيح من نقط المكينة (8 في المللي). شكل «أ» اللي اختاره سيف. */
 function barcodeSVG(text, cw, h){   /* cw = العرض المتاح بالمللي بالهامش الأبيض (10 خطوط من كل ناحية) */
   const w = code128Widths(text); if(!w) return '';
-  const n = w.split('').reduce((s,d)=>s+Number(d), 0), k = Math.min(4, Math.floor(cw*8/(n+20)));
+  const n = w.split('').reduce((s,d)=>s+Number(d), 0); let k = Math.min(4, Math.floor(cw*8/(n+20)));
+  if(k === 4 && (cw-6)*8 < 4*(n+20)) k = 3;   // م383: باركود طويل ⇐ يسيب 3 مم أمان من كل ناحية
   let x = 0, bar = true, rects = '';
   for(const d of w){ if(bar) rects += `<rect x="${x}" y="0" width="${d}" height="10"/>`; x += Number(d); bar = !bar; }
   return `<svg viewBox="0 0 ${n} 10" preserveAspectRatio="none" shape-rendering="crispEdges" style="width:${k ? n*k/8 : cw*n/(n+20)}mm;height:${h}mm;display:block;flex-shrink:0">${rects}</svg>`;
@@ -13223,27 +13250,31 @@ function qrSVG372(text, size){
   return `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges" style="width:${mm}mm;height:${mm}mm;display:block;flex-shrink:0"><path d="${d}"/></svg>`;
 }
 /* جسم الليبل — واحد في الرول وA4 والمعاينة. cw × h بالمللي */
-function labelHTML372(p, cw, h, cat){
-  const s = String(p.sku||'').trim(), name = String(p.name||''), size = Math.min(h*0.4, (cw-4)*0.42);
-  const codePx = Math.min(h*0.65, 26, Math.floor((cw - 7 - size)*3.78 / (Math.max(s.length, 1)*0.74)));
-  return `<div class="lb372" style="width:${cw}mm;height:${h}mm">
-    <div class="rl-name" style="font-size:${name.length > 50 ? 8.5 : name.length > 26 ? 10 : 11.5}px">${escNote(name)}</div>
-    <div class="rl-top"><div class="rl-inf"><div class="rl-code" style="font-size:${codePx}px">${escNote(s)}</div>
-      <div class="rl-brand"><img src="${LOGO}" alt=""><span>${escNote((DB.settings&&DB.settings.centerName)||'مركز ماسترز أوتو سيرفس')}</span></div>
+function labelHTML372(p, W, h, cat, off){
+  /* م383: كل المقاسات بتكبر وتصغر مع الاستيكر (f = 1 على 55×40)، وكله في النص وبعيد 12% عن حافة الاستيكر ⇐ لو المكينة مالت كام مللي الـQR مايتقصش.
+     off = ميل المكينة: المساحة cw بتقل من الناحيتين */
+  const s = String(p.sku||'').trim(), name = String(p.name||''), len = Math.max(name.length, 1), o = Math.abs(off||0), cw = W - 2*o, f = Math.min(1.6, Math.max(0.5, Math.min(h/40, W/46)));
+  const side = Math.max(0, W*0.12 - o), size = Math.min(h*0.4, (cw-4*f)*0.42), txt = cw - 2*side - size - 3*f, nw = Math.min(cw - 4*f, W*0.84);
+  const namePx = Math.min(f*(len > 50 ? 8.5 : len > 26 ? 10 : 11.5), 13*nw/len), codePx = Math.min(f*26, txt*3.78 / (Math.max(s.length, 1)*0.74));
+  return `<div class="lb372" style="width:${cw}mm;height:${h}mm;font-size:${10*f}px">
+    <div class="rl-name" style="font-size:${namePx}px;width:${nw}mm">${escNote(name)}</div>
+    <div class="rl-top"><div class="rl-inf" style="max-width:${txt}mm"><div class="rl-code" style="font-size:${codePx}px">${escNote(s)}</div>
+      ${h > 25 ? `<div class="rl-brand"><img src="${LOGO}" alt=""><span>${escNote((DB.settings&&DB.settings.centerName)||'مركز ماسترز أوتو سيرفس')}</span></div>` : ''}
       <div class="rl-date">${cat ? escNote(cat) + ' · ' : ''}${fmtDate(new Date().toISOString())}</div></div>${qrSVG372(s, size)}</div>
     ${barcodeSVG(s, cw, h*0.275)}</div>`;
 }
-const LBL_CSS372 = `.lb372{box-sizing:border-box;padding:1.5mm 2mm;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;overflow:hidden;background:#fff;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif}
-  .lb372 .rl-name{font-weight:800;line-height:1.3;max-height:2.6em;overflow:hidden;width:100%}
-  .lb372 .rl-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:3mm}
-  .lb372 .rl-inf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:.7mm}
+const LBL_CSS372 = `.lb372{box-sizing:border-box;padding:max(1mm,.57em) .76em;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;overflow:hidden;background:#fff;color:#000;direction:rtl;font-family:Tahoma,Arial,sans-serif}
+  .lb372 .rl-name{font-weight:800;line-height:1.3;max-height:2.6em;overflow:hidden;overflow-wrap:anywhere}
+  .lb372 .rl-top{display:flex;align-items:center;justify-content:center;width:100%;gap:1.13em}
+  .lb372 .rl-inf{min-width:0;display:flex;flex-direction:column;align-items:center;gap:.26em}
   .lb372 .rl-code{font-weight:900;line-height:1.2;direction:ltr;white-space:nowrap}
-  .lb372 .rl-brand{display:flex;align-items:center;justify-content:center;gap:1mm;font-size:6.8px;font-weight:800;line-height:1.3}
-  .lb372 .rl-brand span{text-wrap:balance}
-  .lb372 .rl-brand img{width:5mm;height:5mm;border-radius:1mm;flex-shrink:0}
-  .lb372 .rl-date{font-size:7.5px;font-weight:800;line-height:1.3;max-width:100%;white-space:nowrap;overflow:hidden}`;
-/* المحتوى من مكان الإزاحة لآخر الورقة — من غير زق (transform) عشان مايطلعش بره الورقة */
-function rollBoxCSS372(){ const o = rollOffX(); return `width:${rollW()-Math.abs(o)}mm;height:${rollH()}mm;box-sizing:border-box;margin-right:${Math.max(-o,0)}mm;overflow:hidden;page-break-after:always`; }
+  .lb372 .rl-brand{display:flex;align-items:center;justify-content:center;gap:.38em;font-weight:800;line-height:1.3}
+  .lb372 .rl-brand span{font-size:.68em;text-wrap:balance}
+  .lb372 .rl-brand img{width:1.89em;height:1.89em;border-radius:.38em;flex-shrink:0}
+  .lb372 .rl-date{font-size:.75em;font-weight:800;line-height:1.3;text-wrap:balance}`;
+/* م383: رأس الطباعة بيبدأ قبل الليبل بـ«الإزاحة» ⇐ اللي يتشال من ناحية يتشال زيه من التانية، فنص المحتوى = نص الليبل (كان بيطلع مزقوق شمال بنص الإزاحة).
+   من غير زق (transform) عشان مايطلعش بره الورقة */
+function rollBoxCSS372(){ return `width:${rollW() - 2*Math.abs(rollOffX())}mm;height:${rollH()}mm;box-sizing:border-box;margin-right:${Math.max(-2*rollOffX(),0)}mm;overflow:hidden;page-break-after:always`; }
 function barcodeLabelHTML(p){ return `<div class="bc-label">${labelHTML372(p, 59, 35, p.category)}</div>`; }
 function barcodeSheetHTML(entries){
   const labels = [];
@@ -13277,21 +13308,42 @@ function downloadBarcodeSheet(entries, filename){
    كل ليبل = صفحة مستقلة بمقاس الليبل بالظبط ⇒ المكينة بتطبع وتقف على
    أول الليبل اللي بعده. وضع شيتات A4 (م145) زي ما هو من غير أي تغيير.
    ============================================================ */
-function rollW(){ return Math.min(120, Math.max(20, parseFloat(DB.settings.labelRollW)||55)); }
-function rollH(){ return Math.min(120, Math.max(15, parseFloat(DB.settings.labelRollH)||40)); }
-/* م157: إزاحة أفقية بالمللي (موجب = يزُق المحتوى يمين) — علاج ميلان مكينة
-   الليبل لما رأس الطباعة مش متطابق مع مكان الليبل على الشريط */
-function rollOffX(){ const v = parseFloat(DB.settings.labelRollOffX); return isFinite(v) ? Math.min(20, Math.max(-20, v)) : 0; }
+/* م383: المقاس والإزاحة بيتحفظوا على الكمبيوتر نفسه — كل مكينة ليها ميلها، وظبط كمبيوتر مايبوّظش التاني. اللي لسه ماظبطش بياخد المتسجل القديم */
+let _roll383 = null;
+function rollCfg383(){ if(!_roll383){ try { _roll383 = JSON.parse(localStorage.getItem('roll383')); } catch(e){} } return _roll383 || DB.settings; }
+function rollW(){ return Math.min(120, Math.max(20, parseFloat(rollCfg383().labelRollW)||55)); }
+function rollH(){ return Math.min(120, Math.max(15, parseFloat(rollCfg383().labelRollH)||40)); }
+/* م157: إزاحة أفقية بالمللي (موجب = يمين) — لحد خُمس العرض، أكتر من كده الرول نفسه محتاج يتظبط في المكينة */
+function rollClampX383(v, w){ v = parseFloat(v); return isFinite(v) ? Math.min(w/5, Math.max(-w/5, v)) : 0; }
+function rollOffX(){ return rollClampX383(rollCfg383().labelRollOffX, rollW()); }
 async function saveRollSize(w, h, offX){
   const nw = Math.min(120, Math.max(20, parseFloat(w)||55));
   const nh = Math.min(120, Math.max(15, parseFloat(h)||40));
-  const nx = (offX===undefined || offX==='') ? rollOffX() : Math.min(20, Math.max(-20, parseFloat(offX)||0));
-  if(nw !== DB.settings.labelRollW || nh !== DB.settings.labelRollH || nx !== DB.settings.labelRollOffX){
-    DB.settings.labelRollW = nw; DB.settings.labelRollH = nh; DB.settings.labelRollOffX = nx;
-    await saveKey('settings');
-  }
+  const nx = rollClampX383((offX===undefined || offX==='') ? rollOffX() : offX, nw);
+  if(nw === rollW() && nh === rollH() && nx === rollOffX()) return;
+  _roll383 = { labelRollW:nw, labelRollH:nh, labelRollOffX:nx };
+  try { localStorage.setItem('roll383', JSON.stringify(_roll383)); } catch(e){}
 }
-function rollLabelHTML(p){ return `<div class="roll-label">${labelHTML372(p, rollW()-Math.abs(rollOffX()), rollH())}</div>`; }
+/* خانات المقاس + «الطباعة مش في النص؟» — واحدة في كل شاشات الليبل */
+function rollCfgHTML383(){
+  const inp = (id, lbl, v, x)=>`<div class="form-row" style="margin:0"><label class="f-label">${lbl}</label><input class="f" id="${id}" type="number" ${x} value="${v}"></div>`;
+  return `<div class="grid g3" style="gap:8px;max-width:400px;margin:8px 0">
+      ${inp('bcRollW', 'عرض الليبل (مم)', rollW(), 'min="20"')}${inp('bcRollH', 'ارتفاعه (مم)', rollH(), 'min="15"')}${inp('bcRollX', 'إزاحة يمين (مم)', rollOffX(), 'step="0.5"')}
+    </div>
+    <details style="font-size:12.5px;margin-bottom:10px;max-width:400px"><summary style="cursor:pointer;color:var(--accent)">🎯 الطباعة مش في نص الليبل؟</summary>
+      <div class="muted" style="margin:6px 0">قيس بالمسطرة على آخر ليبل طلع من المكينة دي:</div>
+      <div class="grid g2" style="gap:8px">${inp('bcGapR', 'الفراغ يمين الباركود (مم)', '', 'min="0" step="0.5" oninput="rollGap383()"')}${inp('bcGapL', 'الفراغ شماله (مم)', '', 'min="0" step="0.5" oninput="rollGap383()"')}</div>
+      <div id="bcGapMsg" style="margin-top:6px;font-weight:700"></div></details>`;
+}
+function rollGap383(){
+  const g = id=>document.getElementById(id), l = parseFloat(g('bcGapL').value), r = parseFloat(g('bcGapR').value);
+  if(!(l >= 0) || !(r >= 0)) return;
+  const w = parseFloat(g('bcRollW').value)||55, want = rollOffX() + (r - l)/2, x = Math.round(rollClampX383(want, w)*2)/2;
+  g('bcRollX').value = x;
+  g('bcGapMsg').textContent = Math.abs(want) > w/5 ? '⚠️ الفرق كبير — اظبط الرول في المكينة على الدليل الأول، وقيس تاني'
+    : r === l ? '✔ الطباعة في النص' : '✔ هتتظبط في النص من الطبعة الجاية وتتحفظ على الكمبيوتر ده';
+}
+function rollLabelHTML(p){ return `<div class="roll-label">${labelHTML372(p, rollW(), rollH(), '', rollOffX())}</div>`; }
 function downloadRollSheet(entries, filename){
   const W = rollW(), H = rollH();
   const labels = [];
@@ -13442,50 +13494,15 @@ function openBarcodePrintModal(partId){
   openModal(`
     <h3>🏷️ طباعة باركود — ${p.name}</h3>
     <style>${LBL_CSS372}</style>
-    <div class="card" style="background:#fff;width:fit-content;max-width:100%;overflow:hidden;margin:0 auto 12px;padding:0">${labelHTML372(p, rollW()-Math.abs(rollOffX()), rollH())}</div>
+    <div class="card" style="background:#fff;width:fit-content;max-width:100%;overflow:hidden;margin:0 auto 12px;padding:0">${labelHTML372(p, rollW(), rollH(), '', rollOffX())}</div>
     <div class="form-row"><label class="f-label">عدد الاستيكرات</label>
       <input class="f" id="bcCount" type="number" min="1" value="1"></div>
     <div class="grid g2" style="gap:8px">
       <button class="btn btn-accent" onclick="printItemBarcodeRoll('${p.id}')">🏷 مكينة الليبل (رول)</button>
       <button class="btn" onclick="printItemBarcode('${p.id}')">📄 شيت A4 (لاصق)</button>
     </div>
-    <div class="grid g3" style="gap:8px;margin-top:8px;max-width:400px">
-      <div class="form-row" style="margin:0"><label class="f-label">عرض الليبل (مم)</label><input class="f" id="bcRollW" type="number" min="20" value="${rollW()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">ارتفاعه (مم)</label><input class="f" id="bcRollH" type="number" min="15" value="${rollH()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">إزاحة يمين (مم)</label><input class="f" id="bcRollX" type="number" step="0.5" value="${rollOffX()}"></div>
-    </div>
-    <div class="muted" style="font-size:11px;margin-top:4px">المقاس والإزاحة محفوظين (${rollW()}×${rollH()} مم · إزاحة ${rollOffX()}) — الطباعة مايلة؟
-      <a style="cursor:pointer;color:var(--accent)" onclick="printRollCalib()">🎯 اطبع ليبل المعايرة</a> وقول لكلود الرقمين اللي عند طرفي الليبل.</div>
+    ${rollCfgHTML383()}
   `);
-}
-/* م157: ليبل معايرة — مسطرة مطبوعة كل 5مم. سيف بيقرا الرقم اللي عند أول
-   الليبل الفعلي وآخره، ومنهم بنحسب الإزاحة بالظبط بدل التخمين. */
-function printRollCalib(){
-  const W = rollW(), H = rollH();
-  const ticks = [];
-  for(let x=0; x<=W; x+=5){
-    ticks.push(`<div style="position:absolute;left:${x}mm;top:0;width:0.3mm;height:${x%10===0?6:3.5}mm;background:#000"></div>`);
-    if(x%10===0) ticks.push(`<div style="position:absolute;left:${Math.max(x-3,0)}mm;top:6.5mm;width:7mm;text-align:center;font-size:7.5px;font-weight:800">${x}</div>`);
-  }
-  const full = `<!DOCTYPE html><html dir="ltr"><head><meta charset="UTF-8"><title>معايرة</title>
-  <style>@page{size:${W}mm ${H}mm;margin:0}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:Tahoma,Arial}
-  .cal{position:relative;width:${W}mm;height:${H}mm;overflow:hidden}
-  </style></head><body>
-  <div class="cal">
-    ${ticks.join('')}
-    <div style="position:absolute;left:0;right:0;top:12mm;text-align:center;font-size:9px;font-weight:800">🎯 قول لكلود: أول رقم باين عند طرف الليبل الشمال وآخر رقم عند اليمين</div>
-    <div style="position:absolute;left:${W/2}mm;top:16mm;width:0.5mm;height:8mm;background:#000"></div>
-    <div style="position:absolute;left:${W/2-8}mm;top:24.5mm;width:16mm;text-align:center;font-size:8px;font-weight:800">النص (${W/2})</div>
-    <div style="position:absolute;left:0;top:0;width:100%;height:100%;border:0.4mm solid #000;box-sizing:border-box"></div>
-  </div>
-  <script>window.onload=()=>setTimeout(()=>window.print(),300);<\/script></body></html>`;
-  const blob = new Blob([full], {type:'text/html;charset=utf-8'});
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url; a.download = 'ليبل-معايرة.html';
-  document.body.appendChild(a); a.click(); a.remove();
-  URL.revokeObjectURL(url);
-  toast('اتحمّل ليبل المعايرة — اطبعه بنفس إعدادات الطباعة (Margins: None · Scale: 100)');
 }
 function printItemBarcode(partId){
   const p = DB.inventory.find(x=>x.id===partId); if(!p) return;
@@ -13541,12 +13558,7 @@ function openBarcodeBulkModal(){
     </div>
     <div class="muted" style="font-size:11.5px;margin-bottom:10px">صنف مش عايز تطبعله؟ خلّي عدده <b>صفر</b> وهيتعدى.</div>
     ${''/* م158: نفس خانات كارت الصنف بالظبط — المقاس والإزاحة قدامك هنا برضه */}
-    <div class="grid g3" style="gap:8px;max-width:400px;margin-bottom:8px">
-      <div class="form-row" style="margin:0"><label class="f-label">عرض الليبل (مم)</label><input class="f" id="bcRollW" type="number" min="20" value="${rollW()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">ارتفاعه (مم)</label><input class="f" id="bcRollH" type="number" min="15" value="${rollH()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">إزاحة يمين (مم)</label><input class="f" id="bcRollX" type="number" step="0.5" value="${rollOffX()}"></div>
-    </div>
-    <div class="muted" style="font-size:11px;margin-bottom:8px">الطباعة مايلة؟ <a style="cursor:pointer;color:var(--accent)" onclick="printRollCalib()">🎯 اطبع ليبل المعايرة</a></div>
+    ${rollCfgHTML383()}
     <div class="grid g2" style="gap:8px">
       <button class="btn btn-accent" onclick="printBulkBarcodesRoll()">🏷 مكينة الليبل (رول)</button>
       <button class="btn" onclick="printBulkBarcodes()">📄 شيت A4 (لاصق)</button>
@@ -13608,11 +13620,7 @@ function openNotePrintModal(){
       <textarea class="f" id="npText" rows="3" placeholder="مثال: رف 2B — فلاتر زيت هيونداي"></textarea></div>
     <div class="form-row" style="max-width:160px"><label class="f-label">عدد النسخ</label>
       <input class="f" id="npCount" type="number" min="1" value="1"></div>
-    <div class="grid g3" style="gap:8px;max-width:400px;margin-bottom:8px">
-      <div class="form-row" style="margin:0"><label class="f-label">عرض الليبل (مم)</label><input class="f" id="bcRollW" type="number" min="20" value="${rollW()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">ارتفاعه (مم)</label><input class="f" id="bcRollH" type="number" min="15" value="${rollH()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">إزاحة يمين (مم)</label><input class="f" id="bcRollX" type="number" step="0.5" value="${rollOffX()}"></div>
-    </div>
+    ${rollCfgHTML383()}
     <div class="grid g2" style="gap:8px">
       <button class="btn btn-accent" onclick="printNoteRoll()">🏷 مكينة الليبل (رول)</button>
       <button class="btn" onclick="printNoteA4()">📄 شيت A4 (لاصق)</button>
@@ -13713,12 +13721,7 @@ function openBarcodeAfterPurchase(purchaseId){
       ${can('inv.item_edit')&&noCode.some(p=>!String(p.sku||'').trim())?`<div style="margin-top:8px"><button class="btn btn-sm btn-accent" onclick="bcGenPurchase()">⚙️ ولّدلهم أكواد وارجع اسألني تاني</button></div>`:''}
     </div>`:''}
     ${''/* م160: نفس زرارين وخانات كل شاشات الباركود — كل صنف بكميته على المكينة */}
-    ${entries.length?`
-    <div class="grid g3" style="gap:8px;max-width:400px;margin-bottom:8px">
-      <div class="form-row" style="margin:0"><label class="f-label">عرض الليبل (مم)</label><input class="f" id="bcRollW" type="number" min="20" value="${rollW()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">ارتفاعه (مم)</label><input class="f" id="bcRollH" type="number" min="15" value="${rollH()}"></div>
-      <div class="form-row" style="margin:0"><label class="f-label">إزاحة يمين (مم)</label><input class="f" id="bcRollX" type="number" step="0.5" value="${rollOffX()}"></div>
-    </div>`:''}
+    ${entries.length ? rollCfgHTML383() : ''}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       ${entries.length?`<button class="btn btn-accent" style="flex:1;min-width:170px" onclick="printPurchaseBarcodesRoll()">🏷 مكينة الليبل (${total} ليبل — كل صنف بكميته)</button>`:''}
       ${entries.length?`<button class="btn" style="flex:1;min-width:120px" onclick="printPurchaseBarcodes()">📄 شيت A4 (${total} استيكر)</button>`:''}
@@ -20966,7 +20969,7 @@ function openSupInvoicesReport(supplierId, keep){
   <div id="supInvRepList308">${supInvRepListHTML308(supplierId)}</div>
   `, 'xwide');
 }
-function supInvRepQSet308(supplierId, v){ supInvRepQ308 = v; const b = document.getElementById('supInvRepList308'); if(b) b.innerHTML = supInvRepListHTML308(supplierId); }
+function supInvRepQSet308(supplierId, v){ supInvRepQ308 = v; supInvRepOpen331 = invFind384(supInvRepOpen331, supplierId, v); const b = document.getElementById('supInvRepList308'); if(b) b.innerHTML = supInvRepListHTML308(supplierId); }
 /* ============ م331 (طلب سيف 10/12): «تقرير فواتير المورد» = تاب «الفواتير» في صفحة المورد بالظبط ============
    نفس الحتت: علامة «↩ فيها مرتجع» و📷 والمتبقي وحالة السداد من برّه · جوه: supStmtItemsHTML (البنود والمخزن والسطر اللي اترجع
    واسم الصنف ⇐ كارت حركته) + purActsHTML308 (الأزرار بالصلاحيات) · الرجوع من الكارت/الشاشات ⇐ نفس التقرير والفاتورة مفتوحة.
@@ -20974,7 +20977,7 @@ function supInvRepQSet308(supplierId, v){ supInvRepQ308 = v; const b = document.
 var supInvRepOpen331 = new Set();
 function supInvRepTog331(pid){
   if(supInvRepOpen331.has(pid)) supInvRepOpen331.delete(pid); else supInvRepOpen331.add(pid);
-  const d = document.getElementById('supinv_' + pid); if(d) d.style.display = supInvRepOpen331.has(pid) ? 'block' : 'none';
+  invSync384(true, [pid]);
 }
 /* الزرار اللي بيفتح شاشة (مراجعة · سداد · كميات · سجل) ⇐ فوقها «↩️ رجوع لتقرير فواتير المورد» */
 function supInvRepGo331(f){
@@ -20991,10 +20994,10 @@ function supInvRepListHTML308(supplierId){
   const list = supInvRepRows(supplierId), q = supInvRepQ308, ctx = supCtx281(supplierId);
   const leftOf = p=>purLeft354(p, ctx);   /* نفس التاب: بعد السداد العام على الحساب */
   const totalSum = list.reduce((s,p)=>s+(p.total||0),0);
-  return `<div class="muted" style="font-size:12px;margin-bottom:8px">الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} · الإجمالي: <b>${money(totalSum)}</b> — اضغط على الفاتورة لفتح/قفل بنودها</div>
+  return `<div class="flex-between" style="gap:8px;flex-wrap:wrap;margin-bottom:8px"><span class="muted" style="font-size:12px">الفترة: <b>${supRepPeriodLabel()}</b> · ${list.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} · الإجمالي: <b>${money(totalSum)}</b> — اضغط على الفاتورة لفتح/قفل بنودها</span>${invAllBtn384(true, list)}</div>
   ${list.length? list.map(p=>{
     const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
-    const out = leftOf(p), st = purPayState354(p, out), open = supInvRepOpen331.has(p.id) || purInvHit308(p, q);
+    const out = leftOf(p), st = purPayState354(p, out), open = supInvRepOpen331.has(p.id);
     return `
     <div class="card" id="sirr331_${p.id}" style="padding:0;margin-bottom:6px;overflow:hidden">
       <div onclick="supInvRepTog331('${p.id}')" style="cursor:pointer;padding:9px 12px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center">
@@ -21095,8 +21098,30 @@ function purActsHTML308(p, back, go, ctx){
 let supInvOpen288 = new Set();
 function supInvToggle288(pid){
   if(supInvOpen288.has(pid)) supInvOpen288.delete(pid); else supInvOpen288.add(pid);
-  const d = document.getElementById('pu_' + pid); if(d) d.style.display = supInvOpen288.has(pid) ? 'block' : 'none';
+  invSync384(false, [pid]);
 }
+/* م384 (سيف 1/1/2027): «📋 اعرض كل البنود» في تاب «الفواتير» و«تقرير فواتير المورد» (rep) — زي كشف الحساب. عرض بس.
+   بيفتح كل فواتير المورد ⇐ لو غيّر الفترة أو الفلتر تفضل مفتوحة · set.all = داس الزرار ⇐ البحث مايقفلش اللي اتفتح */
+let invShown384 = [];
+function invSet384(rep){ return rep ? supInvRepOpen331 : supInvOpen288; }
+function invAllLbl384(rep){ return invShown384.every(id=>invSet384(rep).has(id)) ? '📋 اخفي كل البنود' : '📋 اعرض كل البنود'; }
+function invAllBtn384(rep, list){
+  invShown384 = list.map(p=>p.id);
+  return list.length ? `<button class="btn btn-sm" id="invAll384" onclick="invAllTog384(${rep})">${invAllLbl384(rep)}</button>` : '';
+}
+function invSync384(rep, ids){
+  const set = invSet384(rep);
+  ids.forEach(id=>{ const d = document.getElementById((rep ? 'supinv_' : 'pu_') + id); if(d) d.style.display = set.has(id) ? 'block' : 'none'; });
+  const b = document.getElementById('invAll384'); if(b) b.textContent = invAllLbl384(rep);
+}
+function invAllTog384(rep){
+  const set = invSet384(rep), on = !invShown384.every(id=>set.has(id)), sid = (_supRepCtx || {}).supplierId;
+  set.clear(); set.all = on;
+  if(on) DB.purchases.forEach(p=>{ if(p.supplierId === sid) set.add(p.id); });
+  invSync384(rep, invShown384);
+}
+/* البحث: الفواتير اللي فيها القطعة بس هي اللي بتتفتح */
+function invFind384(set, supplierId, q){ return set.all ? set : new Set(q ? DB.purchases.filter(p=>p.supplierId===supplierId && purInvHit308(p, q)).map(p=>p.id) : []); }
 /* تاب «المرتجعات»: دوسة على المرتجع ⇐ فاتورته تنزل تحته — بنودها والبند اللي رجع متعلّم */
 let supRetOpen288 = new Set();
 function supRetInvHTML288(r, ctx){
@@ -22125,7 +22150,7 @@ function supInvTabHTML281(sup, purchases, od){
 /* البحث بيحدّث القايمة بس (الخانة مابتتبنيش تاني ⇐ الكيبورد مايقفلش) · الفواتير اللي فيها القطعة بتتفتح */
 function supInvQSet308(supplierId, v){
   const sup = DB.suppliers.find(s=>s.id===supplierId); if(!sup) return;
-  if(v !== supInvQ308){ supInvQ308 = v; supInvOpen288 = new Set(v ? DB.purchases.filter(p=>p.supplierId===supplierId && purInvHit308(p, v)).map(p=>p.id) : []); }
+  if(v !== supInvQ308){ supInvQ308 = v; supInvOpen288 = invFind384(supInvOpen288, supplierId, v); }
   const purchases = [...DB.purchases.filter(p=>p.supplierId===supplierId)].sort((a,b)=>new Date(b.date)-new Date(a.date));
   const box = document.getElementById('supInvList308'); if(box) box.innerHTML = supInvListHTML308(sup, purchases, supOverdue281(supplierId));
 }
@@ -22133,7 +22158,7 @@ function supInvListHTML308(sup, purchases, od){
   const f = supInvFilter281, q = supInvQ308, ctx = supCtx281(sup.id);
   const leftOf = p=>purLeft354(p, ctx);   /* بعد السداد العام على الحساب */
   const invList = purchases.filter(p=>(f === 'open' ? (purCountsInDebt(p) && leftOf(p) > 0.005) : f === 'late' ? !!(od && od.byNo['#' + p.purchaseNo]) : true) && purInvMatch308(p, q));
-  return `<div class="muted" style="font-size:11.5px;margin:0 0 6px">${invList.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} — اضغط الفاتورة لبنودها</div>
+  return `<div class="flex-between" style="gap:8px;flex-wrap:wrap;margin:0 0 6px"><span class="muted" style="font-size:11.5px">${invList.length} فاتورة${q ? ' فيها «' + escNote(q) + '»' : ''} — اضغط الفاتورة لبنودها</span>${invAllBtn384(false, invList)}</div>
   <div class="card" style="margin:0;padding:6px">
   ${invList.length? invList.map(p=>{
     const paid = (p.payments||[]).reduce((s,x)=>s+x.amount,0);
